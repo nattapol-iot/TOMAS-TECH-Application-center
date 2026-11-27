@@ -552,7 +552,7 @@ function ContactTable({
   const company = (r: CrmRecord) =>
     openCustomer ? (
       <span className="grid gap-0.5">
-        <OpenLink className="w-fit" title={t("CRM.openCustomerContacts")} onOpen={() => openCustomer(Number(r.customerId))}>
+        <OpenLink className="w-fit max-w-full wrap-anywhere" title={t("CRM.openCustomerContacts")} onOpen={() => openCustomer(Number(r.customerId))}>
           {text(r.customerName) || "—"}
         </OpenLink>
         {r.siteName ? <span className="text-xs text-muted-foreground">{text(r.siteName)}</span> : null}
@@ -568,11 +568,17 @@ function ContactTable({
       render: (r) => (
         <span className="grid gap-1">
           <span className="flex flex-wrap items-center gap-1.5">
-            {writable ? <OpenLink onOpen={() => setEdit(r)}>{text(r.name) || "—"}</OpenLink> : <span className="font-medium text-foreground">{text(r.name) || "—"}</span>}
+            {writable ? (
+              <OpenLink className="max-w-full wrap-anywhere" onOpen={() => setEdit(r)}>
+                {text(r.name) || "—"}
+              </OpenLink>
+            ) : (
+              <span className="font-medium wrap-anywhere text-foreground">{text(r.name) || "—"}</span>
+            )}
             {r.isPrimary === true ? <StatusBadge code="Active" label={t("CRM.isPrimary")} /> : null}
           </span>
           {r.position || r.department ? <span className="text-xs text-muted-foreground">{[text(r.position), text(r.department)].filter(Boolean).join(" · ")}</span> : null}
-          <span className="grid gap-1 text-sm min-[721px]:hidden">
+          <span className="grid gap-1 text-sm min-[720px]:hidden">
             {openCustomer ? company(r) : r.siteName ? <span className="text-xs text-muted-foreground">{text(r.siteName)}</span> : null}
             <Reach contact={r} />
           </span>
@@ -802,15 +808,22 @@ function CompanyTable({
   const writable = bootstrap.permissions.includes("crm.contact.write"),
     rows = list.shown?.items ?? [];
   const columns: Column<CrmRecord>[] = [
-    { key: "code", label: t("CRM.code"), className: "font-mono text-xs", render: (r) => text(r.code) },
+    { key: "code", label: t("CRM.code"), className: "font-mono text-xs max-[460px]:hidden", render: (r) => text(r.code) },
     {
       key: "name",
       label: t("CRM.recordName"),
-      className: "max-w-0 w-[34%]",
+      /* A <button> sizes to its text, so the link is held to the cell (max-w-full) or a long name runs under the row's
+         buttons. Desktop keeps one line with an ellipsis and the full name as its tooltip; a phone wraps the name instead,
+         and below 460 px the code moves under it so the name keeps the width (Tailwind's max-[460px] is width < 460 px,
+         min-[460px] is width >= 460 px: one or the other shows). */
+      className: "max-w-0 w-[34%] max-[720px]:w-auto max-[720px]:max-w-none max-[720px]:whitespace-normal",
       render: (r) => (
-        <OpenLink className="block truncate" title={text(r.name)} onOpen={() => open(Number(r.id))}>
-          {text(r.name) || "—"}
-        </OpenLink>
+        <>
+          <OpenLink className="block max-w-full truncate max-[720px]:whitespace-normal max-[720px]:wrap-anywhere" title={text(r.name)} onOpen={() => open(Number(r.id))}>
+            {text(r.name) || "—"}
+          </OpenLink>
+          <span className="block font-mono text-xs text-muted-foreground min-[460px]:hidden">{text(r.code)}</span>
+        </>
       ),
     },
     // On a phone the ERP code gives way so code, name and the row's buttons fit without a side scroll.

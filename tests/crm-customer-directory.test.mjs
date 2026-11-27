@@ -51,6 +51,19 @@ test("a person shows company, site, phone and email; the company opens Customer 
   assert.match(pages, /\) : directoryView \? \(\s*<CustomerDirectory bootstrap=\{bootstrap\} refreshBootstrap=\{props\.refreshBootstrap\} state=\{directory\} openCustomer=\{openCustomer\} \/>/);
 });
 
+test("a company name stays in its cell: one line cut on desktop, wrapped with the code under it on a phone", () => {
+  // A <button> sizes to its text: without max-w-full a long name ran under the row's Edit button (Senior Dev QA, 390 px).
+  assert.match(people, /className: "max-w-0 w-\[34%\] max-\[720px\]:w-auto max-\[720px\]:max-w-none max-\[720px\]:whitespace-normal",/);
+  assert.match(people, /<OpenLink className="block max-w-full truncate max-\[720px\]:whitespace-normal max-\[720px\]:wrap-anywhere" title=\{text\(r\.name\)\}/);
+  // Below 460 px the code moves under the name (max-[460px] is width < 460 px, min-[460px] is width >= 460 px).
+  assert.match(people, /\{ key: "code", label: t\("CRM\.code"\), className: "font-mono text-xs max-\[460px\]:hidden", render: \(r\) => text\(r\.code\) \}/);
+  assert.match(people, /<span className="block font-mono text-xs text-muted-foreground min-\[460px\]:hidden">\{text\(r\.code\)\}<\/span>/);
+  // A contact's company and phone / email fold under the name below 720 px, exactly where their columns hide.
+  assert.match(people, /className: "whitespace-normal align-top max-\[720px\]:hidden", render: company/);
+  assert.match(people, /<span className="grid gap-1 text-sm min-\[720px\]:hidden">/);
+  assert.doesNotMatch(people, /min-\[721px\]|min-\[461px\]/);
+});
+
 test("empty, no match (pointing at the other list) and a failed read are three answers; Add follows the write right", () => {
   assert.match(people, /elsewhere \? t\(other === "contacts" \? "CRM\.matchesInContacts" : "CRM\.matchesInCompanies"\)/);
   assert.match(people, /onClick=\{\(\) => state\.setShow\(other\)\}/);
