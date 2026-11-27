@@ -627,6 +627,7 @@ function ContactTable({
       {remove ? (
         <RemoveDialog
           title="CRM.removeContact"
+          fitVisibleViewport
           name={text(remove.name)}
           hint="CRM.removeContactHint"
           blocked={remove.isPrimary === true ? "CRM.primary_contact_protected" : undefined}
@@ -769,6 +770,7 @@ function CustomerEditor({
   return (
     <CrmFormDialog
       title="CRM.editCustomer"
+      fitVisibleViewport
       description={`${text(customer.code)} · ${text(customer.name)}`}
       size="lg"
       initial={{ ...customer, nameEn: customer.nameEn || (!customer.nameTh && !customer.nameJa ? customer.name : "") }}
@@ -869,6 +871,7 @@ function CompanyTable({
       {remove ? (
         <RemoveDialog
           title="CRM.removeCustomer"
+          fitVisibleViewport
           name={text(remove.name)}
           hint="CRM.removeCustomerHint"
           onClose={() => setRemove(null)}

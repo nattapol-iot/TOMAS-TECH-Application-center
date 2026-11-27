@@ -76,13 +76,20 @@ test("on a phone the directory's dialogs stay on the screen; from 640 px up noth
   assert.match(frame, /transform: "translateZ\(0\)",/);
   assert.match(frame, /\{root \? <PortalContainerProvider container=\{root\}>\{children\}<\/PortalContainerProvider> : null\}/);
   assert.match(frame, /if \(!frame\) return <>\{children\}<\/>;/);
-  // Every CRM form and its unsaved-changes question; the company register's old Modal in the directory.
-  assert.match(forms, /<KitDialogFrame>\s*<Dialog\s+open/);
-  assert.match(forms, /<UnsavedChangesDialog[^]*?\/>\s*<\/KitDialogFrame>/);
+  // Only customer and contact dialogs opt in, including their unsaved-changes question.
+  assert.match(forms, /fitVisibleViewport = false/);
+  assert.match(forms, /const Frame = fitVisibleViewport \? KitDialogFrame : Fragment/);
+  assert.match(forms, /<Frame>\s*<Dialog\s+open/);
+  assert.match(forms, /title=\{t\(editing \? "CRM.editContact" : "CRM.newContact"\)\}\s*fitVisibleViewport/);
+  for (const title of ["editCustomer", "removeContact", "removeCustomer"]) {
+    assert.match(people, new RegExp('title="CRM\\.' + title + '"\\s*fitVisibleViewport'));
+  }
+  assert.doesNotMatch(people, /title=\{siteEdit \? "CRM.editSite" : "CRM.newSite"\}\s*fitVisibleViewport/);
+  assert.match(forms, /<UnsavedChangesDialog[^]*?\/>\s*<\/Frame>/);
   assert.match(people, /<AppDialogFrame>\s*<CustomerModal/);
   assert.match(css, /\[data-visible-frame\] > \.overlay > \.modal \{[^}]*max-height: calc\(var\(--frame-height\) - 48px\);/);
   // Height: the screen on a phone, min(92vh, 900px) on a desktop as before.
-  assert.match(forms, /className=\{`\$\{SIZE\[size\]\} flex max-h-\[min\(92vh,900px,calc\(100%-2rem\)\)\] flex-col gap-0 p-0`\}/);
+  assert.match(forms, /fitVisibleViewport \? "max-h-\[min\(92vh,900px,calc\(100%-2rem\)\)\]" : "max-h-\[min\(92vh,900px\)\]"/);
   // The button that opened a form gets the focus back.
   assert.match(forms, /onCloseAutoFocus=\{\(event\) => \{\s*if \(!opener\?\.isConnected\) return;\s*event\.preventDefault\(\);\s*opener\.focus\(\);\s*\}\}/);
 });

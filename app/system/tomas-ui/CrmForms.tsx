@@ -38,7 +38,7 @@ import {
   Textarea,
   UnsavedChangesDialog,
 } from "@tomas-tc/ui";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiClientError, apiRequest, type BootstrapData } from "../api-client";
 import { useLanguage, useT } from "../i18n";
 import {
@@ -382,6 +382,7 @@ export type DialogShellProps = {
   submitDisabled?: boolean;
   /** Marks Save for the click-through guides (guide-catalog.ts). */
   saveGuide?: string;
+  fitVisibleViewport?: boolean;
   formId: string;
   children: ReactNode;
 };
@@ -400,15 +401,18 @@ export function CrmDialog({
   destructive,
   submitDisabled,
   saveGuide = DEFAULT_SAVE.guide,
+  fitVisibleViewport = false,
   formId,
   children,
 }: DialogShellProps) {
   const t = useT();
   const [asking, setAsking] = useState(false);
   const failureRef = useRef<HTMLDivElement>(null);
+  const Frame = fitVisibleViewport ? KitDialogFrame : Fragment;
+  const maxHeight = fitVisibleViewport ? "max-h-[min(92vh,900px,calc(100%-2rem))]" : "max-h-[min(92vh,900px)]";
   /* The button that opened the form gets the focus back when it closes. These dialogs open from state, not a Radix
      DialogTrigger, so Radix had nothing to return to and the focus fell to the page (mobile acceptance 2026-11-27). */
-  const [opener] = useState(() => (typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null));
+  const [opener] = useState(() => (fitVisibleViewport && typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null));
   // Cancel, X, Escape and a click outside all come here; a changed form asks first, a running save is never left.
   const requestClose = () => {
     if (busy) return;
@@ -418,7 +422,7 @@ export function CrmDialog({
   return (
     <TomasUi>
       {/* On a phone the dialog and its question stay on the screen (VisibleFrame.tsx). */}
-      <KitDialogFrame>
+      <Frame>
         <Dialog
           open
           onOpenChange={(open) => {
@@ -428,7 +432,7 @@ export function CrmDialog({
           <DialogContent
             // 100% is the screen on a phone (the frame is the containing block) and the window elsewhere, so a phone
             // keyboard that shortens the screen keeps Save on it; on a desktop min() still gives min(92vh, 900px).
-            className={`${SIZE[size]} flex max-h-[min(92vh,900px,calc(100%-2rem))] flex-col gap-0 p-0`}
+            className={`${SIZE[size]} flex ${maxHeight} flex-col gap-0 p-0`}
             onInteractOutside={(event) => {
               if (onGuide(event.target)) event.preventDefault();
             }}
@@ -486,7 +490,7 @@ export function CrmDialog({
             onClose();
           }}
         />
-      </KitDialogFrame>
+      </Frame>
     </TomasUi>
   );
 }
@@ -542,6 +546,7 @@ export function CrmFormDialog({
   intro,
   guide,
   submitLabel,
+  fitVisibleViewport,
 }: {
   title: string;
   description?: string;
@@ -557,6 +562,7 @@ export function CrmFormDialog({
   /** Marks the field grid for a guide step. */
   guide?: string;
   submitLabel?: string;
+  fitVisibleViewport?: boolean;
 }) {
   const t = useT(),
     formId = useId(),
@@ -575,6 +581,7 @@ export function CrmFormDialog({
       onClose={onClose}
       formId={formId}
       submitLabel={submitLabel}
+      fitVisibleViewport={fitVisibleViewport}
       onSubmit={() => save.submit(list, check)}
     >
       {intro ? (
@@ -1138,6 +1145,7 @@ export function ContactDialog({
   return (
     <CrmDialog
       title={t(editing ? "CRM.editContact" : "CRM.newContact")}
+      fitVisibleViewport
       size="md"
       dirty={form.dirty}
       busy={save.busy}
@@ -1253,7 +1261,23 @@ export function ConfigurationDialog({ options, onSave, onClose }: { options: Crm
 
 /* ------------------------------------------------------------------ remove */
 
-export function RemoveDialog({ title, name, hint, blocked, onRemove, onClose }: { title: string; name: string; hint: string; blocked?: string; onRemove: () => Promise<void>; onClose: () => void }) {
+export function RemoveDialog({
+  title,
+  name,
+  hint,
+  blocked,
+  onRemove,
+  onClose,
+  fitVisibleViewport,
+}: {
+  title: string;
+  name: string;
+  hint: string;
+  blocked?: string;
+  onRemove: () => Promise<void>;
+  onClose: () => void;
+  fitVisibleViewport?: boolean;
+}) {
   const t = useT(),
     formId = useId(),
     form = useCrmForm({}),
@@ -1261,6 +1285,7 @@ export function RemoveDialog({ title, name, hint, blocked, onRemove, onClose }: 
   return (
     <CrmDialog
       title={t(title)}
+      fitVisibleViewport={fitVisibleViewport}
       size="sm"
       dirty={false}
       busy={save.busy}
