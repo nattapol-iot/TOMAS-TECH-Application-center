@@ -2,7 +2,7 @@
 
 [Module](../modules/downloads.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `3544e95b`; generated, do not edit. [backend-node/src/routes/skill-hub.ts](<../../../backend-node/src/routes/skill-hub.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `1538817d`; generated, do not edit. [backend-node/src/routes/skill-hub.ts](<../../../backend-node/src/routes/skill-hub.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 

@@ -1466,5 +1466,27 @@ export const CRM_COPY: Record<string, { en: string; th: string; jp: string }> = 
     ["CRM.funnelInquiry", "Inquiry", "Inquiry", "引合"],
     ["CRM.funnelEstimate", "Estimate", "Estimate", "見積"],
     ["CRM.funnelProject", "Project", "Project", "プロジェクト"],
+    // Customers & Contacts in one directory (owner 2026-11-27): one search box, a Companies / Contacts switch with counts.
+    ["CRM Customers & Contacts", "Customers & Contacts", "ลูกค้าและผู้ติดต่อ", "顧客・連絡先"],
+    [
+      "CRM.introDirectory",
+      "Find a company by name or code, or a person by name, phone or email.",
+      "ค้นหาบริษัทจากชื่อหรือรหัส หรือค้นหาคนจากชื่อ เบอร์โทร หรืออีเมล",
+      "会社は名称・コードで、人は氏名・電話・メールで探します。",
+    ],
+    ["CRM.directorySearch", "Search customers and contacts", "ค้นหาลูกค้าและผู้ติดต่อ", "顧客・連絡先を検索"],
+    ["CRM.directorySearchHint", "Company name or code, or a person's name, phone or email", "ชื่อหรือรหัสบริษัท หรือชื่อ เบอร์โทร อีเมลของผู้ติดต่อ", "会社名・コード、または氏名・電話・メール"],
+    ["CRM.directoryResults", "Search results", "ผลการค้นหา", "検索結果"],
+    ["CRM.companies", "Companies", "บริษัท", "会社"],
+    ["CRM.companyAndSite", "Company · site", "บริษัท · สถานที่", "会社・拠点"],
+    ["CRM.reach", "Phone / email", "โทร / อีเมล", "電話・メール"],
+    ["CRM.openCustomerContacts", "Open this customer's contacts", "เปิดผู้ติดต่อของลูกค้ารายนี้", "この顧客の連絡先を開く"],
+    ["CRM.matchesInContacts", "{n} contacts match this search.", "พบผู้ติดต่อที่ตรงกับคำค้น {n} รายการ", "この検索に一致する連絡先が{n}件あります。"],
+    ["CRM.matchesInCompanies", "{n} companies match this search.", "พบบริษัทที่ตรงกับคำค้น {n} รายการ", "この検索に一致する会社が{n}件あります。"],
+    ["CRM.showContacts", "Show contacts", "ดูผู้ติดต่อ", "連絡先を表示"],
+    ["CRM.showCompanies", "Show companies", "ดูบริษัท", "会社を表示"],
+    ["CRM.clearSearch", "Clear search", "ล้างคำค้น", "検索をクリア"],
+    // The save of the new-customer form (CustomerModal), the directory's Add customer; it showed English in every language.
+    ["Create customer", "Create customer", "สร้างลูกค้า", "顧客を作成"],
   ].map(([key, en, th, jp]) => [key, { en, th, jp }]),
 );
