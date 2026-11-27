@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { INQUIRY_STATUSES, SALES_LOOK_DEFAULT, SALES_LOOK_VIEWS, dealSummaryCells, inquiryStatusCell, parseSalesLook, salesLookKey } from "../lib/sales-look.ts";
-import { estimateLookKey } from "../lib/estimate-look.ts";
 
 // The Sales screens in two looks (owner 2026-11-21): V1 as before, V2 in the Pegasus ERP look, one switch per person.
 const root = new URL("../", import.meta.url);
@@ -14,7 +13,8 @@ test("everyone starts on V1 and the choice is kept per person, apart from the Es
   for (const value of [null, undefined, "", "V2", "v3", 2]) assert.equal(parseSalesLook(value), "v1");
   assert.equal(parseSalesLook("v2"), "v2");
   assert.equal(salesLookKey(42), "tomas-tech-sales-look:42");
-  assert.notEqual(salesLookKey(42), estimateLookKey(42));
+  // Estimating kept its own key until its switch was retired (2026-11-27); a Sales choice never lands on that old key.
+  assert.notEqual(salesLookKey(42), "tomas-tech-estimate-look:42");
 });
 
 test("every screen of the Sales menu group wears the switch", async () => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { estimateBusinessDate, estimateIssueTab, estimateNextAction } from "../lib/estimate-ux.ts";
+import { estimateBusinessDate, estimateEngineeringDiscipline, estimateIssueGroups, estimateIssueTab, estimateNextAction } from "../lib/estimate-ux.ts";
 
 const nextAction = (overrides = {}) =>
   estimateNextAction({
@@ -20,6 +20,40 @@ test("estimate-level missing engineering effort opens manhour instead of cost it
   assert.equal(estimateIssueTab({ code: "engineering_manhour_required", entityType: "Estimate" }), "manhour");
   assert.equal(estimateIssueTab({ code: "empty_estimate", entityType: "Estimate" }), "cost");
 });
+// QA 2026-11-27: the server counts only Engineering-cost man-hour, so the shortcut never opens Installation & service.
+test("missing engineering man-hour lands in an engineering discipline, never Installation", () => {
+  // Only site travel under Installation: before the fix the Labor tab opened Installation & service.
+  assert.equal(estimateEngineeringDiscipline({ usedDisciplines: ["Installation"] }), "Electrical");
+  assert.equal(estimateEngineeringDiscipline({ usedDisciplines: [] }), "Electrical");
+  assert.equal(estimateEngineeringDiscipline({ usedDisciplines: [null, "Installation", "Software"] }), "Software");
+  assert.equal(estimateEngineeringDiscipline({ usedDisciplines: ["Mechanical", "Electrical"] }), "Electrical");
+  // An engineer on assigned sections gets their own section, whatever else is on the estimate.
+  assert.equal(estimateEngineeringDiscipline({ ownSections: ["04 Mechanical"], usedDisciplines: ["Electrical"] }), "Mechanical");
+  assert.equal(estimateEngineeringDiscipline({ ownSections: ["02"], usedDisciplines: [] }), "Software");
+  assert.equal(estimateEngineeringDiscipline({ ownSections: ["99 Unknown"], usedDisciplines: ["Mechanical"] }), "Mechanical");
+  // No assignment of their own: the usual rule.
+  assert.equal(estimateEngineeringDiscipline({ ownSections: [], usedDisciplines: ["Installation"] }), "Electrical");
+});
+
+test("blocking and advisory issues are split on the server's own severity, order kept", () => {
+  const issues = [
+    { code: "a", severity: "Warning" },
+    { code: "b", severity: "Error" },
+    { code: "c", severity: " error " },
+    { code: "d", severity: "Info" },
+  ];
+  const { blocking, advisory } = estimateIssueGroups(issues);
+  assert.deepEqual(
+    blocking.map((issue) => issue.code),
+    ["b", "c"],
+  );
+  assert.deepEqual(
+    advisory.map((issue) => issue.code),
+    ["a", "d"],
+  );
+  assert.deepEqual(estimateIssueGroups([]), { blocking: [], advisory: [] });
+});
+
 test("line issues route to their owning tab and unknown issues stay in validation", () => {
   for (const [entityType, tab] of [
     ["CostItem", "cost"],

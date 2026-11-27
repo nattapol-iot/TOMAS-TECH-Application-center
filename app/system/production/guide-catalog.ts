@@ -4251,17 +4251,20 @@ const SALES_LOOK_V2: Guide = {
   ],
 };
 
-/* V1 / V2 look of the Estimating screens (owner 2026-11-19): everyone starts on V1; V2 is the Pegasus ERP look. */
-const ESTIMATE_LOOK_V2: Guide = {
-  id: "estimate-look-v2",
+/*
+ * Reading an estimate on the one Estimate Cost screen (owner 2026-11-27: V1 and the V1 / V2 switch retired; approved
+ * mockup B). Replaces the old estimate-look-v2 guide, whose V1 / V2 steps no longer exist.
+ */
+const ESTIMATE_WORKSPACE: Guide = {
+  id: "estimate-workspace",
   area: "estimate",
-  title: { th: "ใช้หน้าจอ Estimate แบบ V2 (Pegasus)", en: "Use the V2 (Pegasus) look of Estimate Cost", jp: "Estimate Cost の V2（Pegasus）表示を使う" },
+  title: { th: "อ่านหน้า Estimate และไปที่สิ่งที่ต้องแก้", en: "Read an estimate and go to what needs fixing", jp: "見積を読み、修正が必要な箇所へ移動する" },
   summary: {
-    th: "สลับหน้าจอกลุ่ม Estimating เป็นแบบ V2 หน้าตาเดียวกับ Pegasus ERP ข้อมูลและปุ่มทำงานเหมือน V1 ทุกอย่าง กลับไป V1 ได้ทุกเมื่อ",
-    en: "Switch the Estimating screens to V2, the Pegasus ERP look. The data and every action are the same as in V1, and you can go back to V1 at any time.",
-    jp: "Estimating グループの画面を Pegasus ERP と同じ V2 表示に切り替えます。データと操作は V1 と同じで、いつでも V1 に戻せます。",
+    th: "รายการ Estimate กรองตามสถานะจากแถบสรุป เปิด Estimate แล้วดูต้นทุนรวม ต้นทุนแยกตามหมวด และสิ่งที่ต้องแก้ก่อนส่งตรวจ ปุ่มสีแดงพาไปที่รายการที่ต้องแก้ได้ทันที ส่วนคำเตือนสีเหลืองไม่บังคับ",
+    en: "Filter the estimate list by status from its summary bar, open an estimate, and read its total, its cost by part and what must be fixed before submitting. The red button takes you straight to the line to fix; amber warnings are advisory.",
+    jp: "サマリーバーでステータス別に見積一覧を絞り込み、見積を開いて原価合計、区分別原価、提出前に修正が必要な項目を確認します。赤いボタンで修正対象の明細へ直接移動できます。黄色の注意は任意です。",
   },
-  minutes: 2,
+  minutes: 3,
   permissions: ["estimate.read"],
   views: ["estimates"],
   browse: true,
@@ -4270,22 +4273,11 @@ const ESTIMATE_LOOK_V2: Guide = {
       "estimates",
       { th: "เปิดเมนู Estimate Cost", en: "Open Estimate Cost", jp: "「Estimate Cost」を開く" },
       {
-        th: "ปุ่มสลับ V1 / V2 อยู่ทุกหน้าในกลุ่ม Estimating คลิกที่เมนูที่ไฮไลต์อยู่",
-        en: "Every screen of the Estimating group has the V1 / V2 switch. Click the highlighted menu.",
-        jp: "Estimating グループのすべての画面に V1 / V2 の切り替えがあります。強調表示のメニューをクリックします。",
+        th: "คลิกที่เมนูที่ไฮไลต์อยู่ หน้าจอกลุ่ม Estimating ใช้หน้าตาแบบ Pegasus แบบเดียว ไม่มีปุ่มสลับหน้าตาแล้ว",
+        en: "Click the highlighted menu. The Estimating screens have one look, the Pegasus one; there is no look switch any more.",
+        jp: "強調表示のメニューをクリックします。Estimating の画面は Pegasus 表示の1種類で、表示の切り替えはありません。",
       },
     ),
-    {
-      target: "estimate.lookV2",
-      action: "click",
-      view: "estimates",
-      title: { th: "กด V2", en: "Press V2", jp: "「V2」を押す" },
-      body: {
-        th: "หน้าจอเปลี่ยนเป็นแบบ Pegasus ทันที ระบบจำตัวเลือกไว้ในเครื่องนี้ ครั้งหน้าที่เปิดจะเป็น V2",
-        en: "The screen changes to the Pegasus look at once. The choice is kept on this computer, so the screen opens in V2 next time.",
-        jp: "画面がすぐに Pegasus 表示に変わります。選択はこのコンピューターに保存され、次回も V2 で開きます。",
-      },
-    },
     {
       target: "estimate.summary",
       action: "next",
@@ -4315,14 +4307,14 @@ const ESTIMATE_LOOK_V2: Guide = {
       },
     },
     {
-      target: "estimate.moreActions",
+      target: "estimate.total",
       action: "next",
       view: "estimates",
-      title: { th: "ปุ่มหลักหนึ่งปุ่ม ที่เหลืออยู่ใน 'การทำงานอื่น'", en: "One main button; the rest are under More actions", jp: "メインボタンは1つ、他は「その他の操作」に" },
+      title: { th: "ต้นทุนรวมและต้นทุนแยกตามหมวด", en: "Total cost and the cost by part", jp: "原価合計と区分別原価" },
       body: {
-        th: "ปุ่มสีน้ำเงินด้านขวาคือขั้นตอนที่ต้องทำตอนนี้ เช่น ส่งให้ตรวจสอบ หรืออนุมัติ ส่วน Export Excel รีเฟรช สร้าง Revision และจัดการเอกสาร อยู่ใน 'การทำงานอื่น' แถบตัวเลขใต้หัวข้อคือต้นทุนแยกตามหมวด กดช่องไหนจะเปิดแท็บของรายการนั้น",
-        en: "The blue button on the right is the step to take now, such as Submit Review or Approve. Export Excel, Refresh, Create Revision and Manage document are under More actions. The figures under the title are the cost by part; press one to open the tab that holds its lines.",
-        jp: "右の青いボタンが今行う手順（レビュー依頼や承認など）です。Excel出力、更新、改訂作成、文書管理は「その他の操作」にあります。タイトル下の数字は区分別の原価で、押すとその明細のタブが開きます。",
+        th: "ใต้ชื่องานคือเลข Estimate Revision สถานะ และต้นทุนรวม กด 'ดูต้นทุนแยกตามหมวด' เพื่อดูวัสดุ ค่าแรง Outsource เดินทาง และ Contingency กดช่องไหนจะเปิดแท็บของรายการนั้น กดอีกครั้งเพื่อซ่อน",
+        en: "Under the title are the estimate number, revision, state and total cost. Press Cost breakdown to see material, labor, outsource, travel and contingency; press a part to open the tab that holds its lines, and press the button again to hide it.",
+        jp: "タイトルの下に見積番号、改訂、ステータス、原価合計があります。「原価内訳を見る」で材料・労務・外注・旅費・予備費を表示し、区分を押すとその明細のタブが開きます。もう一度押すと隠れます。",
       },
       missing: {
         th: "เปิด Estimate ใบหนึ่งก่อน แล้วกด 'ถัดไป'",
@@ -4331,14 +4323,35 @@ const ESTIMATE_LOOK_V2: Guide = {
       },
     },
     {
-      target: "estimate.look",
+      target: "estimate.checks",
       action: "next",
       view: "estimates",
-      title: { th: "กลับไปแบบเดิมได้ทุกเมื่อ", en: "Go back to V1 at any time", jp: "いつでも V1 に戻せます" },
+      title: { th: "สิ่งที่ต้องแก้ก่อนส่ง และคำเตือน", en: "What must be fixed, and what is advisory", jp: "提出前の修正項目と注意" },
       body: {
-        th: "กด V1 เพื่อกลับไปหน้าตาเดิม งานที่เปิดอยู่ไม่หายและไม่ต้องบันทึกใหม่ เพราะ V1 กับ V2 ใช้ข้อมูลชุดเดียวกัน",
-        en: "Press V1 to return to the look you know. The work you have open stays as it is, because V1 and V2 use the same data.",
-        jp: "V1 を押すと従来の表示に戻ります。V1 と V2 は同じデータを使うので、開いている作業はそのまま残ります。",
+        th: "ปุ่มสีแดงบอกจำนวนที่ต้องแก้ก่อนส่งตรวจ กดแล้วจะไปที่รายการแรกที่ต้องแก้ในแท็บของมัน แถวนั้นจะถูกไฮไลต์ ถ้าขาดค่าแรงวิศวกรรมจะเปิดแท็บค่าแรงที่สาขาวิศวกรรมพร้อมแถวให้พิมพ์กิจกรรม ปุ่มสีเหลืองคือคำเตือนที่ไม่ขวางการส่ง กดเพื่อดูในแท็บตรวจสอบ",
+        en: "The red button counts what must be fixed before submitting; press it to go to the first such line on its tab, where the line is marked. Missing engineering man-hour opens the Labor tab in an engineering discipline with a new activity row ready. The amber button counts warnings that do not block submitting; press it to read them on the Validation tab.",
+        jp: "赤いボタンは提出前に修正が必要な件数です。押すと最初の対象明細のタブへ移動し、その行が強調表示されます。技術工数が不足している場合は、労務費タブの技術分野で新しい作業行が開きます。黄色のボタンは提出を妨げない注意で、押すと検証タブで確認できます。",
+      },
+      missing: {
+        th: "เปิด Estimate ใบหนึ่งก่อน แล้วกด 'ถัดไป'",
+        en: "Open an estimate first, then press Next.",
+        jp: "先に見積を開いてから「次へ」を押します。",
+      },
+    },
+    {
+      target: "estimate.moreActions",
+      action: "next",
+      view: "estimates",
+      title: { th: "ปุ่มหลักหนึ่งปุ่ม ที่เหลืออยู่ใน 'การทำงานอื่น'", en: "One main button; the rest are under More actions", jp: "メインボタンは1つ、他は「その他の操作」に" },
+      body: {
+        th: "ปุ่มสีน้ำเงินด้านขวาคือขั้นตอนที่ต้องทำตอนนี้ เช่น ส่งให้ตรวจสอบ หรืออนุมัติ ส่วน Export Excel รีเฟรช สร้าง Revision และจัดการเอกสาร อยู่ใน 'การทำงานอื่น'",
+        en: "The blue button on the right is the step to take now, such as Submit Review or Approve. Export Excel, Refresh, Create Revision and Manage document are under More actions.",
+        jp: "右の青いボタンが今行う手順（レビュー依頼や承認など）です。Excel出力、更新、改訂作成、文書管理は「その他の操作」にあります。",
+      },
+      missing: {
+        th: "เปิด Estimate ใบหนึ่งก่อน แล้วกด 'ถัดไป'",
+        en: "Open an estimate first, then press Next.",
+        jp: "先に見積を開いてから「次へ」を押します。",
       },
     },
   ],
@@ -5269,7 +5282,7 @@ export const GUIDES: readonly Guide[] = [
   ESTIMATE_APPROVE,
   ESTIMATE_REVISION_BACK,
   ESTIMATE_HISTORICAL_IMPORT,
-  ESTIMATE_LOOK_V2,
+  ESTIMATE_WORKSPACE,
   PROJECT_OVERVIEW,
   {
     id: "purchase-request",

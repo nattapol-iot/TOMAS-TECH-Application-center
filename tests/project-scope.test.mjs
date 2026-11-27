@@ -97,5 +97,5 @@ test("the overview guide walks the list and every step finds its element", async
   const block = guide.slice(guide.indexOf("const PROJECT_OVERVIEW: Guide"), guide.indexOf("export const GUIDES"));
   for (const target of ["project.summary", "project.pmFilter", "project.rowMenu"]) assert.match(block, new RegExp(`target: "${target.replace(".", "\\.")}"`), target);
   assert.doesNotMatch(block, /project\.look|\bV1\b|\bV2\b/);
-  assert.match(guide, /\n {2}ESTIMATE_LOOK_V2,\n {2}PROJECT_OVERVIEW,\n/);
+  assert.match(guide, /\n {2}ESTIMATE_WORKSPACE,\n {2}PROJECT_OVERVIEW,\n/);
 });

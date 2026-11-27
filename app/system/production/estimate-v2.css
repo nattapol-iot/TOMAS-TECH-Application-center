@@ -1,66 +1,21 @@
 /*
- * Estimating screens, V2: the Pegasus ERP look (owner 2026-11-19, "เอา skill นี้มาใช้ในฟีเจอร์ Estimate cost ... เก็บของเดิมไว้
- * เป็น V1 และอันใหม่เป็น V2"). Built from the pegasus-design kit spec (DESIGN.md B.1 tokens, B.2 type, B.4 radius and
- * borders, C.1.7 page header, C.2 summary bar, C.6 empty state, D.1 button, D.2 inputs, D.4 segmented radio, D.5 badge,
- * D.6 tabs, D.7 table, D.8 dialogs, D.9 menus, E rules), not the @tomas-tc/ui package, whose global stylesheet would
- * restyle the whole app.
+ * The Estimating screens' one look: the Pegasus ERP presentation. It arrived as "V2" beside the old screen on 2026-11-19
+ * ("เอา skill นี้มาใช้ในฟีเจอร์ Estimate cost"); on 2026-11-27 the owner retired the old screen and the V1 / V2 switch, so
+ * this is the only stylesheet of the look. Built from the pegasus-design kit spec (DESIGN.md B.1 tokens, B.2 type, B.4
+ * radius and borders, C.1.7 page header, C.2 summary bar, C.6 empty state, D.1 button, D.2 inputs, D.4 segmented radio,
+ * D.5 badge, D.6 tabs, D.7 table, D.8 dialogs, D.9 menus, E rules), not the @tomas-tc/ui package, whose global stylesheet
+ * would restyle the whole app.
  *
- * Every rule sits under .pge (EstimateLook.tsx puts it around an Estimating screen opened in V2) or under
- * html[data-est-look="v2"] for the few menus portalled to <body>. V1 has no .pge, so nothing here reaches it or any
- * other screen. Most of the look comes from re-pointing the app's own tokens inside .pge; the rules after that fix
- * sizes and shapes the tokens cannot reach (the template layer of globals.css hard-codes some colours).
- * The Punchlist page (issue-batch.css, .pg) is a separate Pegasus page with its own class names; the two do not share rules.
+ * Every rule sits under .pge (EstimateLook.tsx puts it around each Estimating screen) or under html[data-est-look] for
+ * the few menus portalled to <body>, so nothing here reaches any other screen. Most of the look comes from re-pointing
+ * the app's own tokens inside .pge; the rules after that fix sizes and shapes the tokens cannot reach (the template layer
+ * of globals.css hard-codes some colours). The Punchlist page (issue-batch.css, .pg) is a separate Pegasus page with its
+ * own class names; the two do not share rules.
  */
-
-.est-look-v1 {
-  display: contents;
-}
-
-/* ---------- The V1 / V2 switch (both looks) ---------- */
-.est-look-bar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-bottom: -6px;
-}
-.est-look-label {
-  color: var(--muted);
-  font-size: var(--fs-xs);
-}
-.est-look-switch {
-  display: inline-flex;
-  padding: 2px;
-  gap: 2px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: var(--n-100);
-}
-.est-look-switch button {
-  min-width: 36px;
-  height: 24px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--r-xs);
-  background: none;
-  color: var(--muted);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  cursor: pointer;
-}
-.est-look-switch button[aria-checked="true"] {
-  background: var(--surface);
-  color: var(--blue-text);
-  box-shadow: var(--shadow-xs);
-}
-.est-look-switch button:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 1px;
-}
 
 /* ---------- Tokens (B.1): the app's names, Pegasus values ---------- */
 .pge,
-html[data-est-look="v2"] .lookup-menu {
+html[data-est-look] .lookup-menu {
   --pg-primary: hsl(205 100% 38%);
   --pg-accent: hsl(205 100% 96%);
   --pg-muted: hsl(0 0% 96.1%);
@@ -173,26 +128,6 @@ html[data-est-look="v2"] .lookup-menu {
 }
 .pge > * {
   min-width: 0;
-}
-.pge .est-look-bar {
-  margin-bottom: 0;
-}
-.pge .est-look-switch {
-  padding: 3px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--pg-muted);
-}
-.pge .est-look-switch button {
-  height: 26px;
-  border-radius: 4px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--pg-muted-fg);
-}
-.pge .est-look-switch button[aria-checked="true"] {
-  color: var(--pg-fg);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
 }
 .pge ::selection {
   background: hsl(205 100% 85%);
@@ -867,7 +802,7 @@ html[data-est-look="v2"] .lookup-menu {
 /* ---------- Menus and popovers (D.9) ---------- */
 .pge .menu,
 .pge .est-filter-pop,
-html[data-est-look="v2"] .lookup-menu {
+html[data-est-look] .lookup-menu {
   border: 1px solid var(--pg-border);
   border-radius: 6px;
   box-shadow: var(--shadow-md);
@@ -970,10 +905,10 @@ html[data-est-look="v2"] .lookup-menu {
 }
 
 /* =====================================================================
-   V2 layout of the Estimate Cost screen (EstimateScreens.tsx, look === "v2")
+   Layout of the Estimate Cost list and workspace (EstimateScreens.tsx, EstimateV2Parts.tsx)
    ===================================================================== */
 
-/* List: the status summary bar replaces the status tabs; each cell is a filter (C.2). */
+/* List: the status summary bar is the status filter; each cell is a filter (C.2). */
 .pge .est-list {
   display: flex;
   flex-direction: column;
@@ -1122,17 +1057,30 @@ html[data-est-look="v2"] .lookup-menu {
 }
 .pge .pge-head-title {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  gap: 0;
   min-width: 0;
+  flex: 1 1 360px;
 }
 .pge .pge-head-title h1 {
   margin: 0;
   font-size: 18px;
   font-weight: 600;
-  line-height: 36px;
+  line-height: 28px;
   letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+.pge .pge-head-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+}
+.pge .pge-head-no {
+  color: var(--pg-muted-fg);
+  font-size: 13px;
+  font-weight: 500;
 }
 .pge .pge-head-actions {
   display: flex;
@@ -1222,24 +1170,111 @@ html[data-est-look="v2"] .lookup-menu {
   background: rgb(229 55 52 / 0.1);
 }
 
-/* The workflow line: steps, checks and the review note in one flat panel. */
-.pge .pge-flow {
+/* The status strip (mockup B): total, the breakdown toggle, what the checks found and the workflow steps on one flat
+   line; the review note under it; the breakdown folded below until asked for. */
+.pge .pge-strip {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
+  flex-direction: column;
+  gap: 8px;
   padding: 10px 16px;
   border: 1px solid var(--pg-divider);
   border-radius: 8px;
   background: #fff;
 }
-.pge .pge-flow .est-rail {
-  flex: 1 1 auto;
+.pge .pge-strip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.pge .pge-strip-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.pge .pge-strip-label {
+  color: var(--pg-muted-fg);
+  font-size: 13px;
+}
+.pge .pge-strip-total strong {
+  color: var(--pg-primary);
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pge .pge-strip-note {
+  color: var(--pg-muted-fg);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pge .pge-strip-toggle .icon {
+  transition: transform 150ms var(--pg-ease);
+}
+.pge .pge-strip-toggle[aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}
+.pge .pge-strip-checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.pge .pge-strip-checks .est-issue {
+  margin-left: 0;
+  max-width: 100%;
+}
+.pge .est-issue-go {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pge .est-issue-go::before {
+  content: "·";
+  margin-right: 6px;
+}
+.pge .pge-strip-rail {
+  margin-left: auto;
+}
+.pge .pge-strip-rail .est-rail {
   margin: 0;
 }
-.pge .pge-flow .est-review {
-  flex-basis: 100%;
+.pge .pge-strip .est-review {
   margin: 0;
+}
+.pge .pge-strip-breakdown {
+  margin: 0 -16px -10px;
+  padding: 0;
+  border-top: 1px solid var(--pg-divider);
+}
+.pge .pge-strip-breakdown .pge-summary {
+  border: 0;
+  border-radius: 0 0 8px 8px;
+}
+/* An issue shortcut's line, marked for a few seconds (QA 2026-11-27). */
+.pge .est-row-focus > td {
+  background: var(--pg-accent);
+  box-shadow:
+    inset 0 1px 0 var(--pg-primary),
+    inset 0 -1px 0 var(--pg-primary);
+}
+.pge .est-row-focus:focus {
+  outline: none;
+}
+.pge .est-issue-group + .est-issue-group {
+  margin-top: 16px;
+}
+.pge .est-issue-group > h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pge .est-issue-group > p {
+  margin: 0 0 4px;
 }
 .pge .est-step {
   color: var(--pg-muted-fg);
@@ -1289,12 +1324,19 @@ html[data-est-look="v2"] .lookup-menu {
     margin: 0 -12px;
     padding-inline: 12px;
   }
+  .pge .pge-strip {
+    padding-inline: 12px;
+  }
+  .pge .pge-strip-breakdown {
+    margin-inline: -12px;
+  }
+  .pge .pge-strip-rail {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
 }
 
 @media print {
-  .est-look-bar {
-    display: none;
-  }
   .pge .page-header,
   .pge .pge-head {
     position: static;

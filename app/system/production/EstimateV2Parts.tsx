@@ -1,11 +1,10 @@
 "use client";
 /*
- * The parts of the Estimate Cost screen that V2 lays out the Pegasus way (owner 2026-11-19, lib/estimate-look.ts):
- * the summary bars (DESIGN.md C.2) and the workspace header with one filled action and a More actions menu (C.1.7,
- * 0.4). V1 never renders these. They take what EstimateScreens.tsx already worked out, so both looks show the same
- * numbers and run the same handlers.
+ * The Pegasus-style parts of the Estimate Cost screens (lib/estimate-look.ts): the summary bars (DESIGN.md C.2), the
+ * workspace header with one filled action and a More actions menu (C.1.7, 0.4), and the status strip under it. They
+ * take what EstimateScreens.tsx already worked out, so they show the same numbers and run the same handlers.
  */
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "../ui";
 import { estimateStatusCell, type EstimateHeaderAction, type EstimateStatusCount } from "../../../lib/estimate-look";
 import { useLookCopy } from "./EstimateLook";
@@ -46,7 +45,7 @@ export function PegasusSummaryBar({ cells, label, guide }: { cells: readonly Sum
   );
 }
 
-/** The V2 list's status filter: one cell per status with how many estimates and their cost, over the other filters. */
+/** The list's status filter: one cell per status with how many estimates and their cost, over the other filters. */
 export function EstimateStatusSummary({
   tabs,
   counts,
@@ -84,11 +83,13 @@ export function EstimateStatusSummary({
 export type HeaderAction = { key: EstimateHeaderAction | "export-excel" | "refresh"; label: string; icon: IconName; onClick: () => void; disabled?: boolean; title?: string; guide?: string };
 
 /**
- * The V2 workspace header: title and status on the left; on the right who else is here, More actions (safe items, a
- * separator, then the destructive Manage document) and the one filled action that moves the estimate forward.
+ * The workspace header (approved mockup B, 2026-11-27): the estimate number, revision and state on a short line above the
+ * title; on the right who else is here, More actions (safe items, a separator, then the destructive Manage document)
+ * and the one filled action that moves the estimate forward.
  */
 export function EstimateHeaderV2({
   title,
+  code,
   badges,
   meta,
   viewers,
@@ -98,6 +99,7 @@ export function EstimateHeaderV2({
   destructive,
 }: {
   title: string;
+  code: ReactNode;
   badges: ReactNode;
   meta: ReactNode;
   viewers: ReactNode;
@@ -137,8 +139,11 @@ export function EstimateHeaderV2({
     <>
       <header className="pge-head">
         <div className="pge-head-title">
+          <div className="pge-head-code">
+            {code}
+            {badges}
+          </div>
           <h1>{title}</h1>
-          {badges}
         </div>
         <div className="pge-head-actions">
           {viewers}
@@ -168,5 +173,55 @@ export function EstimateHeaderV2({
       </header>
       <div className="pge-meta">{meta}</div>
     </>
+  );
+}
+
+/**
+ * The status strip under the workspace header (mockup B): the total cost always in view, the cost breakdown one press
+ * away (a real button with aria-expanded, so Enter or Space opens it), what the system checks found, and where the
+ * estimate is in its workflow. The breakdown starts folded so the tab content, the Cost Items table included, sits high
+ * on the page.
+ */
+export function EstimateWorkspaceStrip({
+  total,
+  totalNote,
+  breakdown,
+  checks,
+  rail,
+  review,
+}: {
+  total: string;
+  totalNote: ReactNode;
+  breakdown: readonly SummaryCell[];
+  checks: ReactNode;
+  rail: ReactNode;
+  review: ReactNode;
+}) {
+  const copy = useLookCopy();
+  const [open, setOpen] = useState(false);
+  const regionId = useId();
+  const label = copy("ภาพรวมต้นทุน", "Cost overview", "原価概要");
+  return (
+    <section className="pge-strip" aria-label={label}>
+      <div className="pge-strip-row">
+        <div className="pge-strip-total" data-guide="estimate.total">
+          <span className="pge-strip-label">{copy("ต้นทุนรวม", "Total cost", "原価合計")}</span>
+          <strong>{total}</strong>
+          <span className="pge-strip-note">{totalNote}</span>
+        </div>
+        <button type="button" className="btn default sm pge-strip-toggle" aria-expanded={open} aria-controls={regionId} data-guide="estimate.breakdown" onClick={() => setOpen((current) => !current)}>
+          {open ? copy("ซ่อนต้นทุนแยกตามหมวด", "Hide cost breakdown", "原価内訳を隠す") : copy("ดูต้นทุนแยกตามหมวด", "Cost breakdown", "原価内訳を見る")}
+          <Icon name="chevronDown" />
+        </button>
+        <div className="pge-strip-checks" data-guide="estimate.checks">
+          {checks}
+        </div>
+        <div className="pge-strip-rail">{rail}</div>
+      </div>
+      {review}
+      <div id={regionId} className="pge-strip-breakdown" hidden={!open}>
+        <PegasusSummaryBar label={label} cells={breakdown} />
+      </div>
+    </section>
   );
 }

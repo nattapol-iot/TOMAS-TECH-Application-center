@@ -1,31 +1,19 @@
 /*
- * Estimating screens in two looks (owner 2026-11-19): V1 is the screen as it was, V2 is the same screen in the Pegasus
- * ERP look with the main parts laid out the Pegasus way. Both read and write through the same API, so a feature added
- * later shows in both. Everyone starts on V1 and switches with the V1 / V2 control at the top of the screen; the choice
- * is kept per person in this browser.
+ * The Estimating screens in one look: the Pegasus ERP presentation. It arrived as "V2" beside the old screen on
+ * 2026-11-19; on 2026-11-27 the owner retired the old screen and the V1 / V2 switch ("ยกเลิก V1 ออกและไม่มี V1,V2"), so
+ * nothing here reads or stores a look any more. An old tomas-tech-estimate-look:<userId> value left in a browser is
+ * simply never read.
  */
 
-export type EstimateLook = "v1" | "v2";
-
-/** The menu screens of the Estimating group that carry the V1 / V2 switch. */
+/** The menu screens of the Estimating group, each wrapped in the Pegasus look by EstimateLookScope. */
 export const ESTIMATE_LOOK_VIEWS = ["estimates", "price", "quotations", "missing", "module-templates", "labor-packages"] as const;
-
-export const ESTIMATE_LOOK_DEFAULT: EstimateLook = "v1";
-
-export function estimateLookKey(userId: number | string): string {
-  return `tomas-tech-estimate-look:${userId}`;
-}
-
-/** Anything that is not exactly "v2" (nothing stored, an old value, a hand-edited one) reads as the default. */
-export function parseEstimateLook(value: unknown): EstimateLook {
-  return value === "v2" ? "v2" : ESTIMATE_LOOK_DEFAULT;
-}
 
 export type EstimateHeaderAction = "approve" | "submit" | "export-erp" | "create-revision" | "request-revision";
 
 /**
- * V2 shows one filled button: the step that moves the estimate forward now. Every other step goes into More actions.
- * Approve and Submit come first because the how-to guides point at them (estimate.approve, estimate.submit).
+ * The workspace header shows one filled button: the step that moves the estimate forward now. Every other step goes
+ * into More actions. Approve and Submit come first because the how-to guides point at them (estimate.approve,
+ * estimate.submit).
  */
 export function estimatePrimaryAction(can: { approve: boolean; submit: boolean; exportErp: boolean; createRevision: boolean; requestRevision: boolean }): EstimateHeaderAction | null {
   if (can.approve) return "approve";

@@ -7,6 +7,43 @@ export function estimateIssueTab(issue: { code: string; entityType: string }): "
   return "validation";
 }
 
+/*
+ * Where "add at least one engineering activity" is fixed (QA 2026-11-27). The server counts only man-hour lines with the
+ * Engineering cost type (fn_estimate_validation, engineering_manhour_required), and in the labor sheet that is every
+ * discipline but Installation. Before this the Labor tab opened its first discipline that held any line, which on an
+ * estimate with only site travel was Installation & service: adding an activity there could never clear the error.
+ *
+ * An engineer who works on assigned sections only lands in the discipline of their own assignment (Electrical 03,
+ * Mechanical 04, Software 02); otherwise the first engineering discipline that already holds a line, else Electrical.
+ * The workspace's editableSections cannot say this: they are cost categories, and an assigned engineer may write all of
+ * them (lib/estimate-sections.ts).
+ */
+export type EstimateEngineeringDiscipline = "Electrical" | "Mechanical" | "Software";
+const ENGINEERING_DISCIPLINES: readonly EstimateEngineeringDiscipline[] = ["Electrical", "Mechanical", "Software"];
+const SECTION_DISCIPLINES: Record<string, EstimateEngineeringDiscipline> = { "03": "Electrical", "04": "Mechanical", "02": "Software" };
+
+export function estimateEngineeringDiscipline(input: {
+  /** Sections assigned to the current user (owner or support) when they may not write every section: "04" or "04 Mechanical". */
+  ownSections?: readonly string[];
+  /** The discipline of each man-hour and site-expense line already on the estimate. */
+  usedDisciplines: readonly (string | null | undefined)[];
+}): EstimateEngineeringDiscipline {
+  for (const section of input.ownSections ?? []) {
+    const own = SECTION_DISCIPLINES[section.trim().slice(0, 2)];
+    if (own) return own;
+  }
+  return ENGINEERING_DISCIPLINES.find((discipline) => input.usedDisciplines.includes(discipline)) ?? "Electrical";
+}
+
+/*
+ * Blocking first, advisory after, each in the order the server listed them. The split reads the server's own severity
+ * (an "Error" blocks submit and approve, anything else is advisory) and changes nothing about it.
+ */
+export function estimateIssueGroups<T extends { severity: string }>(issues: readonly T[]): { blocking: T[]; advisory: T[] } {
+  const blocking = issues.filter((issue) => issue.severity.trim().toLowerCase() === "error");
+  return { blocking, advisory: issues.filter((issue) => !blocking.includes(issue)) };
+}
+
 export type EstimateNextActionKind = "resolve-blockers" | "address-revision" | "add-cost" | "add-effort" | "submit-review" | "approve" | "review-warnings" | "review-summary";
 
 export function estimateNextAction(input: {
