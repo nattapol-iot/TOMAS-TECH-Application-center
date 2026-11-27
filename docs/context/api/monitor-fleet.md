@@ -2,7 +2,7 @@
 
 [Module](../modules/site-monitor.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `ceaedfc0`; generated, do not edit. [backend-node/src/routes/monitor-fleet.ts](<../../../backend-node/src/routes/monitor-fleet.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `0cd954a3`; generated, do not edit. [backend-node/src/routes/monitor-fleet.ts](<../../../backend-node/src/routes/monitor-fleet.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 
