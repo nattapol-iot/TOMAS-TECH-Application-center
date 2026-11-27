@@ -822,6 +822,11 @@ export const ESTIMATE_WORKSPACE_COPY: Record<string, { th: string; jp: string; e
     th: "เลขที่อ้างอิง",
     jp: "参照番号",
   },
+  // The set price dialog's required quotation field (EstimatePriceSetEditor.tsx); its label is "Quotation reference *".
+  "Quotation reference": {
+    th: "อ้างอิงใบเสนอราคา",
+    jp: "見積参照番号",
+  },
   "Reference project": {
     th: "โครงการอ้างอิง",
     jp: "参照プロジェクト",

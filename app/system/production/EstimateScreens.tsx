@@ -29,6 +29,8 @@ import { currentLocale, useT as useUiText } from "../i18n";
 import { LocalizedText } from "../LocalizedText";
 import { CostItemFields, COST_CATEGORIES, PRICE_SOURCES, UNITS } from "./CostItemFields";
 import { CostItemLookupInput, SupplierLookupInput } from "./CostItemLookup";
+import { SearchSelect } from "./SearchSelect";
+import { customerPickerOptions, pickedId, pickerValueOf, supplierPickerOptions } from "../../../lib/estimate-picker-options";
 import type { CostItemLookupPatch } from "../../../lib/cost-item-lookup";
 import { validCostItemNumbers } from "../../../lib/cost-item-validation";
 import { estimateApplyOwnerId, estimateIssueTab, estimateNextAction, estimateUxCopy, estimateIssueMessage, moduleTemplateApplyBlocker } from "../../../lib/estimate-ux";
@@ -592,19 +594,23 @@ export function ProductionEstimates({
           {advancedFiltersOpen ? (
             <div className="est-filter-pop" role="group" aria-label={copy("ตัวกรองเพิ่มเติม", "More filters", "詳細フィルター")}>
               <div className="est-filter-grid">
-                <div className="est-filter-field">
+                {/* Searches name (TH/EN/JP), short name, code and ERP code; an empty box (or ×) means every customer (QA 2026-11-27).
+                    "field" gives the search box the shared form input look, in V1 and in V2, like the selects beside it. */}
+                <div className="est-filter-field field">
                   <span>{copy("ลูกค้า", "Customer", "顧客")}</span>
-                  <FilterSelect
-                    label="Customer"
-                    value={customerId}
+                  <SearchSelect
+                    value={customerId === "All customers" ? "" : customerId}
+                    options={customerPickerOptions(bootstrap.customers, Number(customerId) || undefined, (id) => `${copy("ลูกค้า #", "Customer #", "顧客 #")}${id}`)}
                     onChange={(value) => {
-                      setCustomerId(value);
+                      setCustomerId(value || "All customers");
                       resetPage();
                     }}
-                    options={[
-                      { value: "All customers", label: "All customers" },
-                      ...bootstrap.customers.map((customer) => ({ value: String(customer.id), label: `${customer.code} — ${customer.name}` })),
-                    ]}
+                    label={copy("ลูกค้า", "Customer", "顧客")}
+                    placeholder={copy("ลูกค้าทั้งหมด · ค้นชื่อหรือรหัส", "All customers · name or code", "全顧客 · 名称・コードで検索")}
+                    noMatchText={uiText("CRM.noMatch")}
+                    clearLabel={uiText("CRM.clearChoice")}
+                    showLabel={uiText("CRM.showOptions")}
+                    moreText={uiText("CRM.listCut")}
                   />
                 </div>
                 <div className="est-filter-field">
@@ -7376,17 +7382,19 @@ function ExpenseEditor({
         <Field label="Description *" span={2}>
           <input required maxLength={500} value={form.description} onChange={(event) => update("description", event.target.value)} />
         </Field>
+        {/* Optional: found by name, code or ERP code; cleared with ×, an empty box saves with no supplier (QA 2026-11-27). */}
         <Field label="Supplier">
-          <select value={form.supplierId ?? ""} onChange={(event) => update("supplierId", event.target.value ? Number(event.target.value) : undefined)}>
-            <option value="">
-              <LocalizedText text={"No supplier"} />
-            </option>
-            {bootstrap.suppliers.map((supplier) => (
-              <option key={supplier.id} value={supplier.id}>
-                {supplier.code} — {supplier.name}
-              </option>
-            ))}
-          </select>
+          <SearchSelect
+            value={pickerValueOf(form.supplierId)}
+            options={supplierPickerOptions(bootstrap.suppliers, form.supplierId, (id) => `${copy("ผู้ขาย #", "Supplier #", "仕入先 #")}${id} ${copy("(ไม่ใช้งานแล้ว)", "(inactive)", "(無効)")}`)}
+            onChange={(value) => update("supplierId", pickedId(value))}
+            label={uiText("Supplier")}
+            placeholder={copy("ไม่ระบุผู้ขาย · พิมพ์ชื่อหรือรหัสเพื่อค้นหา", "No supplier · type a name or code", "仕入先なし · 名称またはコードで検索")}
+            noMatchText={copy("ไม่พบผู้ขายนี้ในทะเบียน เพิ่มได้ที่ Master Data", "No such supplier in the register; add it under Master Data.", "登録にない仕入先です。マスタデータで追加してください。")}
+            clearLabel={uiText("CRM.clearChoice")}
+            showLabel={copy("แสดงรายชื่อผู้ขาย", "Show supplier list", "仕入先リストを表示")}
+            moreText={uiText("CRM.listCut")}
+          />
         </Field>
         <Field label="Reference number">
           <input maxLength={200} value={form.referenceNumber ?? ""} onChange={(event) => update("referenceNumber", event.target.value)} />

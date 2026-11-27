@@ -2,7 +2,7 @@
 
 [Module](../modules/projects.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `1538817d`; generated, do not edit. [backend-node/src/routes/erp-projects.ts](<../../../backend-node/src/routes/erp-projects.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `3ddcd0cf`; generated, do not edit. [backend-node/src/routes/erp-projects.ts](<../../../backend-node/src/routes/erp-projects.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 

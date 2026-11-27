@@ -681,9 +681,9 @@ const ESTIMATE_REVISION_BACK: Guide = {
       view: "estimates",
       title: { th: "เปิด Estimate ที่มีมากกว่าหนึ่ง Revision", en: "Open an estimate with more than one revision", jp: "改訂が2つ以上ある見積を開く" },
       body: {
-        th: "เลือก Estimate ที่เคยอนุมัติ ถูกส่งกลับ หรือเปิด Revision ใหม่มาแล้ว เลข Revision อยู่ในคอลัมน์ของรายการ",
-        en: "Pick an estimate that was approved, sent back or revised before. The list shows each estimate's revision.",
-        jp: "承認、差し戻し、または改訂されたことのある見積を選びます。一覧に改訂番号が表示されます。",
+        th: "เลือก Estimate ที่เคยอนุมัติ ถูกส่งกลับ หรือเปิด Revision ใหม่มาแล้ว เลข Revision อยู่ในคอลัมน์ของรายการ ถ้าจะหาเฉพาะของลูกค้ารายหนึ่ง กด 'ตัวกรอง' แล้วพิมพ์ชื่อหรือรหัสลูกค้าในช่องลูกค้า",
+        en: "Pick an estimate that was approved, sent back or revised before. The list shows each estimate's revision. To see one customer's estimates only, press Filters and type the customer's name or code under Customer.",
+        jp: "承認、差し戻し、または改訂されたことのある見積を選びます。一覧に改訂番号が表示されます。特定の顧客の見積だけを見るには「フィルター」を押し、「顧客」に顧客の名称またはコードを入力します。",
       },
       missing: {
         th: "รอให้รายการโหลดสักครู่ ถ้ายังเปิด Estimate อื่นอยู่ ให้กดย้อนกลับด้านบนของหน้า",
@@ -5187,9 +5187,9 @@ export const GUIDES: readonly Guide[] = [
         view: "estimates",
         title: { th: "เพิ่มโมดูลและรายการ", en: "Add modules and lines", jp: "モジュールと明細を追加" },
         body: {
-          th: "'เพิ่มโมดูล' สร้างกลุ่มงาน แล้วเพิ่มรายการทีละแถว หรือใช้ 'นำเข้า / คัดลอก' จาก Excel, Price Library และ Template",
-          en: "Add module creates a group; then add lines one by one, or use Import / copy from Excel, the Price Library or a template.",
-          jp: "「モジュールを追加」でグループを作り明細を追加します。「インポート / コピー」でExcel・価格ライブラリ・テンプレートから取り込めます。",
+          th: "'เพิ่มโมดูล' สร้างกลุ่มงาน แล้วเพิ่มรายการทีละแถว หรือใช้ 'นำเข้า / คัดลอก' จาก Excel, Price Library และ Template ถ้าซื้อหลายรายการเป็นชุดเดียว ให้ติ๊กรายการเหล่านั้นแล้วกด 'รวมเป็นเซ็ต' ต้องเลือกผู้ขาย (พิมพ์ชื่อหรือรหัสเพื่อค้นหา) และใส่อ้างอิงใบเสนอราคา ช่องที่ยังว่างจะบอกไว้ใต้ช่องว่าขาดอะไร",
+          en: "Add module creates a group; then add lines one by one, or use Import / copy from Excel, the Price Library or a template. For lines bought as one set, tick them and press Set price: the supplier (type its name or code to find it) and the quotation reference are required, and an empty one says underneath what is missing.",
+          jp: "「モジュールを追加」でグループを作り明細を追加します。「インポート / コピー」でExcel・価格ライブラリ・テンプレートから取り込めます。まとめて1セットで購入する明細はチェックして「セット化」を押します。仕入先（名称またはコードで検索）と見積参照番号は必須で、空欄のときは欄の下に不足内容が表示されます。",
         },
         missing: {
           th: "ปุ่มเพิ่มรายการจะขึ้นเมื่อคุณมีสิทธิ์แก้ Estimate นี้และยังเป็นฉบับร่าง",
@@ -5214,9 +5214,9 @@ export const GUIDES: readonly Guide[] = [
         view: "estimates",
         title: { th: "ค่าใช้จ่ายอื่น", en: "Other costs", jp: "その他費用" },
         body: {
-          th: "ค่าเดินทาง ที่พัก และค่าใช้จ่ายอื่นของงาน",
-          en: "Travel, accommodation and the work's other expenses.",
-          jp: "交通費・宿泊費などその他の費用です。",
+          th: "ค่าเดินทาง ที่พัก และค่าใช้จ่ายอื่นของงาน ในหน้าต่างเพิ่มค่าเดินทาง ที่พัก หรือเบี้ยเลี้ยง ช่องผู้ขายค้นหาได้ด้วยชื่อหรือรหัส ถ้าไม่มีผู้ขายให้เว้นว่าง หรือกด × เพื่อล้าง",
+          en: "Travel, accommodation and the work's other expenses. In Add travel, hotel or per diem, find the supplier by typing its name or code; leave it empty, or press × to clear it, when there is none.",
+          jp: "交通費・宿泊費などその他の費用です。「旅費・宿泊・日当を追加」では仕入先を名称またはコードで検索できます。仕入先がない場合は空欄のままにするか、×でクリアします。",
         },
       },
       {
