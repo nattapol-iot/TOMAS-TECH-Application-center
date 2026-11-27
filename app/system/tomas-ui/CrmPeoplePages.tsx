@@ -50,6 +50,7 @@ import {
   type TableStates,
 } from "./CrmKitParts";
 import { TomasUi } from "./TomasUi";
+import { AppDialogFrame } from "./VisibleFrame";
 
 const params = (values: Record<string, string>) => new URLSearchParams(Object.entries(values).filter(([, v]) => v !== ""));
 export const ACTIVITY_TYPES = ["Meeting", "Call", "Email", "SiteVisit", "CustomerUpdate", "InternalDiscussion", "MessageLINE", "Note", "Other"];
@@ -1095,16 +1096,19 @@ export function CustomerDirectory({
         </div>
       </TomasUi>
       {adding === "customer" ? (
-        <CustomerModal
-          customer={null}
-          onClose={() => setAdding(null)}
-          onSaved={async () => {
-            setAdding(null);
-            state.setShow("companies");
-            await refreshBootstrap?.();
-            lists.companies.refresh();
-          }}
-        />
+        // The company register's form is an old app Modal; on a phone it stays on the screen (VisibleFrame.tsx).
+        <AppDialogFrame>
+          <CustomerModal
+            customer={null}
+            onClose={() => setAdding(null)}
+            onSaved={async () => {
+              setAdding(null);
+              state.setShow("companies");
+              await refreshBootstrap?.();
+              lists.companies.refresh();
+            }}
+          />
+        </AppDialogFrame>
       ) : null}
       {adding === "contact" ? (
         <ContactEditor

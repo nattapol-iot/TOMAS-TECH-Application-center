@@ -64,6 +64,29 @@ test("a company name stays in its cell: one line cut on desktop, wrapped with th
   assert.doesNotMatch(people, /min-\[721px\]|min-\[461px\]/);
 });
 
+test("on a phone the directory's dialogs stay on the screen; from 640 px up nothing is wrapped", () => {
+  // The shell's top bar widens a 390 px page to 742 px, so fixed dialogs centred on that box (Senior Dev mobile acceptance).
+  const frame = read("app/system/tomas-ui/VisibleFrame.tsx");
+  const forms = read("app/system/tomas-ui/CrmForms.tsx");
+  const css = read("app/system/production/crm.css");
+  assert.match(frame, /const PHONE_WIDTH = 640;/);
+  assert.match(frame, /if \(!viewport \|\| viewport\.width >= PHONE_WIDTH\) return "";/);
+  assert.match(frame, /viewport\?\.addEventListener\("scroll", change\);/);
+  // The frame's transform makes it the containing block of the dialog's fixed layers.
+  assert.match(frame, /transform: "translateZ\(0\)",/);
+  assert.match(frame, /\{root \? <PortalContainerProvider container=\{root\}>\{children\}<\/PortalContainerProvider> : null\}/);
+  assert.match(frame, /if \(!frame\) return <>\{children\}<\/>;/);
+  // Every CRM form and its unsaved-changes question; the company register's old Modal in the directory.
+  assert.match(forms, /<KitDialogFrame>\s*<Dialog\s+open/);
+  assert.match(forms, /<UnsavedChangesDialog[^]*?\/>\s*<\/KitDialogFrame>/);
+  assert.match(people, /<AppDialogFrame>\s*<CustomerModal/);
+  assert.match(css, /\[data-visible-frame\] > \.overlay > \.modal \{[^}]*max-height: calc\(var\(--frame-height\) - 48px\);/);
+  // Height: the screen on a phone, min(92vh, 900px) on a desktop as before.
+  assert.match(forms, /className=\{`\$\{SIZE\[size\]\} flex max-h-\[min\(92vh,900px,calc\(100%-2rem\)\)\] flex-col gap-0 p-0`\}/);
+  // The button that opened a form gets the focus back.
+  assert.match(forms, /onCloseAutoFocus=\{\(event\) => \{\s*if \(!opener\?\.isConnected\) return;\s*event\.preventDefault\(\);\s*opener\.focus\(\);\s*\}\}/);
+});
+
 test("empty, no match (pointing at the other list) and a failed read are three answers; Add follows the write right", () => {
   assert.match(people, /elsewhere \? t\(other === "contacts" \? "CRM\.matchesInContacts" : "CRM\.matchesInCompanies"\)/);
   assert.match(people, /onClick=\{\(\) => state\.setShow\(other\)\}/);

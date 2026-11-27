@@ -70,3 +70,10 @@
     gap: 8px;
   }
 }
+
+/* An old app Modal held to the phone's screen (VisibleFrame.tsx, AppDialogFrame): its overlay fills the frame, and the
+   form is no taller than the frame, so a phone keyboard that shortens the screen keeps the save button on it. */
+[data-visible-frame] > .overlay > .modal {
+  /* --frame-height is the screen's height (AppDialogFrame); 48px is the overlay's padding. */
+  max-height: calc(var(--frame-height) - 48px);
+}
