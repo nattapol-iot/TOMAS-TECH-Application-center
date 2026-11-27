@@ -93,6 +93,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Set price: a required field that is still empty says so underneath, in the field's own colour of trouble. */
+.est-price-set-form .field small.field-error {
+  color: var(--red-text);
+}
+.est-price-set-form .field input[aria-invalid="true"] {
+  border-color: var(--red-line);
+}
 .est-filter-actions {
   display: flex;
   justify-content: flex-end;
