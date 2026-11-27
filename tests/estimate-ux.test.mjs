@@ -2,25 +2,32 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { estimateBusinessDate, estimateIssueTab, estimateNextAction } from "../lib/estimate-ux.ts";
 
-const nextAction = (overrides = {}) => estimateNextAction({
-  criticalCount: 0,
-  warningCount: 0,
-  costItemCount: 3,
-  manhourLineCount: 2,
-  canEditCostItems: true,
-  canEditManhour: true,
-  canSubmit: false,
-  canApprove: false,
-  status: "Engineering Input",
-  ...overrides,
-});
+const nextAction = (overrides = {}) =>
+  estimateNextAction({
+    criticalCount: 0,
+    warningCount: 0,
+    costItemCount: 3,
+    manhourLineCount: 2,
+    canEditCostItems: true,
+    canEditManhour: true,
+    canSubmit: false,
+    canApprove: false,
+    status: "Engineering Input",
+    ...overrides,
+  });
 
 test("estimate-level missing engineering effort opens manhour instead of cost items", () => {
   assert.equal(estimateIssueTab({ code: "engineering_manhour_required", entityType: "Estimate" }), "manhour");
   assert.equal(estimateIssueTab({ code: "empty_estimate", entityType: "Estimate" }), "cost");
 });
 test("line issues route to their owning tab and unknown issues stay in validation", () => {
-  for (const [entityType, tab] of [["CostItem", "cost"], ["ManhourLine", "manhour"], ["ExpenseLine", "manhour"], ["OtherCostLine", "other"], ["Estimate", "validation"]]) {
+  for (const [entityType, tab] of [
+    ["CostItem", "cost"],
+    ["ManhourLine", "manhour"],
+    ["ExpenseLine", "manhour"],
+    ["OtherCostLine", "other"],
+    ["Estimate", "validation"],
+  ]) {
     assert.equal(estimateIssueTab({ code: "future_validation_rule", entityType }), tab);
   }
 });

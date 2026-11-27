@@ -43,17 +43,35 @@ export function estimateBusinessDate(date = new Date(), timeZone = "Asia/Bangkok
 
 export function estimateIssueMessage(issue: { code: string; message: string }, locale: string): string {
   const messages: Record<string, [string, string, string]> = {
-    duplicate_cost_item: ["พบรายการซ้ำใน Module เดียวกัน โปรดตรวจรายละเอียด (ไม่บล็อกการส่งตรวจหรืออนุมัติ)", "Review repeated items within this module (does not block submission or approval).", "同じモジュール内の重複明細を確認してください（提出・承認は可能です）。"],
-    engineering_manhour_required: ["เพิ่มกิจกรรมวิศวกรรมอย่างน้อย 1 รายการ พร้อมจำนวนคนและวันทำงาน", "Add at least one engineering activity with staffing and work days.", "技術作業を1件以上追加し、人数と作業日数を入力してください。"],
+    duplicate_cost_item: [
+      "พบรายการซ้ำใน Module เดียวกัน โปรดตรวจรายละเอียด (ไม่บล็อกการส่งตรวจหรืออนุมัติ)",
+      "Review repeated items within this module (does not block submission or approval).",
+      "同じモジュール内の重複明細を確認してください（提出・承認は可能です）。",
+    ],
+    engineering_manhour_required: [
+      "เพิ่มกิจกรรมวิศวกรรมอย่างน้อย 1 รายการ พร้อมจำนวนคนและวันทำงาน",
+      "Add at least one engineering activity with staffing and work days.",
+      "技術作業を1件以上追加し、人数と作業日数を入力してください。",
+    ],
     empty_estimate: ["เริ่มเพิ่มอุปกรณ์หรือค่าแรง เพื่อให้ประมาณการมีต้นทุน", "Start by adding equipment or effort to this estimate.", "機器または工数を追加してください。"],
     missing_unit_cost: ["ตรวจและใส่ราคาต่อหน่วยให้รายการนี้", "Check and enter the unit price for this item.", "この明細の単価を確認・入力してください。"],
-    internal_rate_mismatch: ["ตรวจอัตราค่าแรงให้ตรงกับแผนก ระดับ และประเภทงาน หากไม่มีอัตราให้ผู้ดูแลตั้งค่าข้อมูลกลาง", "Match the rate to the department, level and work type. Ask an administrator to configure missing rates.", "部署・職位・作業種別の単価を確認してください。未設定の場合は管理者に設定を依頼してください。"],
-    supplier_quote_required: ["เลือกผู้ขายและใส่เลขใบเสนอราคาสำหรับค่าแรงจ้างภายนอก", "Select a supplier and enter the quotation number for supplier effort.", "外注工数の仕入先と見積番号を入力してください。"],
+    internal_rate_mismatch: [
+      "ตรวจอัตราค่าแรงให้ตรงกับแผนก ระดับ และประเภทงาน หากไม่มีอัตราให้ผู้ดูแลตั้งค่าข้อมูลกลาง",
+      "Match the rate to the department, level and work type. Ask an administrator to configure missing rates.",
+      "部署・職位・作業種別の単価を確認してください。未設定の場合は管理者に設定を依頼してください。",
+    ],
+    supplier_quote_required: [
+      "เลือกผู้ขายและใส่เลขใบเสนอราคาสำหรับค่าแรงจ้างภายนอก",
+      "Select a supplier and enter the quotation number for supplier effort.",
+      "外注工数の仕入先と見積番号を入力してください。",
+    ],
   };
   // The line's own name is in the API message; keep it rather than a generic sentence.
   const named = issue.message.match(/"(.+)"/)?.[1];
-  if (named && issue.code === "labor_discipline_missing") return estimateUxCopy(locale, `เลือกสาขาของงาน "${named}"`, `Choose the discipline of activity "${named}".`, `作業「${named}」の分野を選択してください。`);
-  if (named && issue.code === "expense_discipline_missing") return estimateUxCopy(locale, `เลือกสาขาของค่าใช้จ่าย "${named}"`, `Choose the discipline of expense "${named}".`, `費用「${named}」の分野を選択してください。`);
+  if (named && issue.code === "labor_discipline_missing")
+    return estimateUxCopy(locale, `เลือกสาขาของงาน "${named}"`, `Choose the discipline of activity "${named}".`, `作業「${named}」の分野を選択してください。`);
+  if (named && issue.code === "expense_discipline_missing")
+    return estimateUxCopy(locale, `เลือกสาขาของค่าใช้จ่าย "${named}"`, `Choose the discipline of expense "${named}".`, `費用「${named}」の分野を選択してください。`);
   const message = messages[issue.code];
   return message ? estimateUxCopy(locale, ...message) : issue.message;
 }
@@ -74,19 +92,12 @@ export type EstimateSectionCapabilities = {
 };
 
 /** The owner a picker must send for a new estimate line, given who is looking at it. */
-export function estimateApplyOwnerId(
-  capabilities: EstimateSectionCapabilities,
-  estimateOwnerId: number,
-  currentUserId: number,
-): number {
+export function estimateApplyOwnerId(capabilities: EstimateSectionCapabilities, estimateOwnerId: number, currentUserId: number): number {
   return capabilities.canEditAllSections ? estimateOwnerId : currentUserId;
 }
 
 /** Sections in `sections` the current user is not allowed to write, in first-seen order. */
-export function estimateForbiddenSections(
-  capabilities: EstimateSectionCapabilities,
-  sections: readonly string[],
-): string[] {
+export function estimateForbiddenSections(capabilities: EstimateSectionCapabilities, sections: readonly string[]): string[] {
   if (capabilities.canEditAllSections) return [];
   const seen = new Set<string>();
   return sections.filter((section) => {
@@ -97,12 +108,7 @@ export function estimateForbiddenSections(
 }
 
 /** Reasons a module template cannot be applied to the estimate in front of the user. */
-export function moduleTemplateApplyBlocker(input: {
-  status: string;
-  lineSections: readonly string[];
-  canEditCostItems: boolean;
-  capabilities: EstimateSectionCapabilities;
-}): string | null {
+export function moduleTemplateApplyBlocker(input: { status: string; lineSections: readonly string[]; canEditCostItems: boolean; capabilities: EstimateSectionCapabilities }): string | null {
   if (!input.canEditCostItems) return "You cannot add cost lines to this estimate.";
   if (input.status === "Retired") return "This template has been retired.";
   if (input.status !== "Active") return "Only published templates can be applied. Ask the template maintainer to publish this draft.";

@@ -77,7 +77,7 @@ test("the six Estimating screens carry the switch, and V1 renders as before", as
     assert.match(app, new RegExp(`view === "${view}" \\? \\(?\\s*<EstimateLookScope userId=\\{bootstrap\\.user\\.id\\}>`), view);
   }
   // One element in both looks, so switching keeps the open estimate, its tab and a typed draft mounted.
-  assert.match(look, /<div className=\{look === "v2" \? "pge" : "est-look-v1"\} data-est-look=\{look\}>\{bar\}\{children\}<\/div>/);
+  assert.match(look, /<div className=\{look === "v2" \? "pge" : "est-look-v1"\} data-est-look=\{look\}>\s*\{bar\}\s*\{children\}\s*<\/div>/);
   assert.match(look, /data-guide="estimate\.look"/);
   assert.match(look, /data-guide="estimate\.lookV2"/);
   // V1 keeps its status tabs, its status column after the cost and its open arrow.
