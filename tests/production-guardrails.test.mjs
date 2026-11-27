@@ -75,8 +75,8 @@ test("production workspace exposes API-backed menus with Inquiry as the intake e
     // English and Japanese readers.
     // Pipeline is the board mode inside CRM Opportunities, not a menu entry of its own.
     "CRM Dashboard",
-    "CRM Customers",
-    "CRM Contacts",
+    // Customers and contacts are one directory (2026-11-27); the old Contacts link opens it on its contacts.
+    "CRM Customers & Contacts",
     "CRM Opportunities",
     "CRM Activities",
     "Site Visit",

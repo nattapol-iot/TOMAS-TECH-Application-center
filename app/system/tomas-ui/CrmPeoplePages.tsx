@@ -1,19 +1,35 @@
 "use client";
 /*
- * Customers, Customer 360, contacts, activities and documents on @tomas-tc/ui (CRM list and detail pages, owner
+ * Customers & Contacts, Customer 360, contacts, activities and documents on @tomas-tc/ui (CRM list and detail pages, owner
  * 2026-11-26: "ย้ายหน้ารายการและรายละเอียด CRM ไปใช้ @tomas-tc/ui"). The calls, permissions, row versions and screen links
  * are the ones the old pages used; only the markup is the kit's. The company register panel (ErpMasterPanel) and the
  * new-customer dialog (CustomerModal) are old app parts, so they sit beside the kit's roots, never inside one.
+ *
+ * Customers and contacts are one directory since 2026-11-27 (owner: "ลูกค้ากับผู้ติดต่อ อยากยุบรวมกัน และทำให้ UI ใช้ได้แบบง่ายๆ"):
+ * one search reaches both server lists, and Customer 360 stays the company's page. No record is merged or moved.
  */
-import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input, Label, NamedIcon, SearchInput, Tabs, TabsList, TabsTrigger } from "@tomas-tc/ui";
-import { useRef, useState, type ReactNode } from "react";
+import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input, Label, NamedIcon, SearchInput, Tabs, TabsContent, TabsList, TabsTrigger } from "@tomas-tc/ui";
+import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import { apiRequest, downloadCrmDocument, uploadCrmDocument, type BootstrapData } from "../api-client";
 import { useLanguage, useT } from "../i18n";
 import { useLinkedControl } from "../screen-link";
 import { CustomerModal } from "../production/AdminAnalyticsScreens";
 import { ErpMasterPanel } from "../production/ErpMasterPanel";
 import { CRM_COPY } from "../production/crm-copy";
-import { crmFailure, crmRequest, customerOptions, formatDay, formatMoment, teamOptions, text, useCrmData, type CrmPage, type CrmRecord, type CustomerDetail } from "../production/crm-records";
+import {
+  crmFailure,
+  crmRequest,
+  customerOptions,
+  formatDay,
+  formatMoment,
+  teamOptions,
+  text,
+  useCrmData,
+  useDebounced,
+  type CrmPage,
+  type CrmRecord,
+  type CustomerDetail,
+} from "../production/crm-records";
 import { ActivityDialog, ContactDialog, CrmFormDialog, EntityPicker, RemoveDialog, type FieldSpec } from "./CrmForms";
 import {
   Chips,
@@ -30,6 +46,7 @@ import {
   Toolbar,
   money,
   type Column,
+  type Paging,
   type TableStates,
 } from "./CrmKitParts";
 import { TomasUi } from "./TomasUi";
@@ -457,37 +474,125 @@ export function ActivitiesPanel({
 
 /* ------------------------------------------------------------------ contacts */
 
-export function ContactsPanel({ bootstrap, customerId }: { bootstrap: BootstrapData; customerId?: number }) {
+/** The number a phone dials: the field's first number, digits and a leading plus only ("02-123 4567 ต่อ 12" → 021234567). */
+const dialable = (phone: string) => (phone.split(/[,;/]|ext|ต่อ/i)[0] ?? "").replace(/(?!^\+)\D/g, "");
+
+/** Phone and email as links that call and write, one under the other; a dash when the person has neither. */
+function Reach({ contact }: { contact: CrmRecord }) {
+  const phone = text(contact.phone).trim(),
+    email = text(contact.email).trim();
+  if (!phone && !email) return <span className="text-muted-foreground">—</span>;
+  return (
+    <span className="grid gap-0.5">
+      {phone ? (
+        <a className="w-fit text-primary hover:underline" href={`tel:${dialable(phone)}`}>
+          {phone}
+        </a>
+      ) : null}
+      {email ? (
+        <a className="w-fit break-all text-primary hover:underline" href={`mailto:${email}`}>
+          {email}
+        </a>
+      ) : null}
+    </span>
+  );
+}
+
+/** The contact form; this side keeps the call. A new contact names its customer (preselected from a customer's page). */
+function ContactEditor({ bootstrap, contact, onClose, onSaved }: { bootstrap: BootstrapData; contact: CrmRecord; onClose: () => void; onSaved: () => void }) {
+  return (
+    <ContactDialog
+      bootstrap={bootstrap}
+      initial={{ ...contact, nameEn: contact.nameEn || (!contact.nameTh && !contact.nameJa ? contact.name : "") }}
+      onClose={onClose}
+      onReload={() => {
+        onClose();
+        onSaved();
+      }}
+      onSave={async (v) => {
+        await crmRequest(`/api/v1/sales/customers/${v.customerId}/contacts${contact.id ? `/${contact.id}` : ""}`, contact.id ? "PUT" : "POST", { ...v, siteId: v.siteId || undefined });
+        onSaved();
+      }}
+    />
+  );
+}
+
+/**
+ * Contacts as a table: the person (position and department under the name, Main contact marked), the company and site,
+ * phone and email that call and write, the role, and delete for those who keep customer records (the name opens the
+ * edit form for them). In the directory the company opens that customer's Contacts tab; inside a customer only the site
+ * is shown. On a phone the company and the phone / email fold under the name, so the table keeps two columns.
+ */
+function ContactTable({
+  bootstrap,
+  list,
+  paging,
+  empty,
+  openCustomer,
+  onRemoved,
+  guide,
+}: {
+  bootstrap: BootstrapData;
+  list: ReturnType<typeof useCrmData<CrmPage>>;
+  paging: Paging | null;
+  empty: ReactNode;
+  /** The directory: the company is a link to its customer page, on the Contacts tab. */
+  openCustomer?: (id: number) => void;
+  /** After a delete, with the rows the page held, so the page can step back when it emptied. */
+  onRemoved: (rowsOnPage: number) => void;
+  guide?: string;
+}) {
   const t = useT(),
     states = useTableStates(),
     codeLabel = useCodeLabel();
-  const [search, setSearch] = useState(""),
-    [page, setPage] = useState(1),
-    [perPage, setPerPage] = useState(10),
-    [edit, setEdit] = useState<CrmRecord | null>(null),
+  const [edit, setEdit] = useState<CrmRecord | null>(null),
     [remove, setRemove] = useState<CrmRecord | null>(null);
-  useLinkedControl(customerId ? null : "q", search, (v) => {
-    setSearch(v);
-    setPage(1);
-  });
-  const state = useCrmData<CrmPage>(`/api/v1/crm/contacts?${params({ search, page: String(page), pageSize: String(perPage), customerId: customerId ? String(customerId) : "" })}`),
-    writable = bootstrap.permissions.includes("crm.contact.write");
-  const shown = state.shown,
-    rows = shown?.items ?? [];
+  const writable = bootstrap.permissions.includes("crm.contact.write"),
+    rows = list.shown?.items ?? [];
+  const company = (r: CrmRecord) =>
+    openCustomer ? (
+      <span className="grid gap-0.5">
+        <OpenLink className="w-fit" title={t("CRM.openCustomerContacts")} onOpen={() => openCustomer(Number(r.customerId))}>
+          {text(r.customerName) || "—"}
+        </OpenLink>
+        {r.siteName ? <span className="text-xs text-muted-foreground">{text(r.siteName)}</span> : null}
+      </span>
+    ) : (
+      text(r.siteName) || "—"
+    );
   const columns: Column<CrmRecord>[] = [
-    { key: "name", label: t("CRM.recordName"), render: (r) => (writable ? <OpenLink onOpen={() => setEdit(r)}>{text(r.name) || "—"}</OpenLink> : text(r.name) || "—") },
-    ...(customerId ? [] : [{ key: "customer", label: t("CRM.customerName"), render: (r: CrmRecord) => text(r.customerName) || "—" }]),
-    { key: "position", label: t("CRM.position"), className: "max-[720px]:hidden", render: (r) => text(r.position) || "—" },
-    { key: "department", label: t("CRM.department"), className: "max-[720px]:hidden", render: (r) => text(r.department) || "—" },
-    { key: "email", label: t("CRM.email"), render: (r) => text(r.email) || "—" },
-    { key: "phone", label: t("CRM.phone"), className: "max-[720px]:hidden", render: (r) => text(r.phone) || "—" },
-    { key: "role", label: t("CRM.contactRole"), render: (r) => (r.contactRole ? <StatusBadge code={text(r.contactRole)} label={codeLabel(text(r.contactRole))} /> : "—") },
+    {
+      key: "name",
+      label: t("CRM.recordName"),
+      className: "min-w-40 whitespace-normal align-top",
+      render: (r) => (
+        <span className="grid gap-1">
+          <span className="flex flex-wrap items-center gap-1.5">
+            {writable ? <OpenLink onOpen={() => setEdit(r)}>{text(r.name) || "—"}</OpenLink> : <span className="font-medium text-foreground">{text(r.name) || "—"}</span>}
+            {r.isPrimary === true ? <StatusBadge code="Active" label={t("CRM.isPrimary")} /> : null}
+          </span>
+          {r.position || r.department ? <span className="text-xs text-muted-foreground">{[text(r.position), text(r.department)].filter(Boolean).join(" · ")}</span> : null}
+          <span className="grid gap-1 text-sm min-[721px]:hidden">
+            {openCustomer ? company(r) : r.siteName ? <span className="text-xs text-muted-foreground">{text(r.siteName)}</span> : null}
+            <Reach contact={r} />
+          </span>
+        </span>
+      ),
+    },
+    { key: "company", label: t(openCustomer ? "CRM.companyAndSite" : "CRM.siteId"), className: "whitespace-normal align-top max-[720px]:hidden", render: company },
+    { key: "reach", label: t("CRM.reach"), className: "whitespace-normal align-top max-[720px]:hidden", render: (r) => <Reach contact={r} /> },
+    {
+      key: "role",
+      label: t("CRM.contactRole"),
+      className: "align-top max-[980px]:hidden",
+      render: (r) => (r.contactRole ? <StatusBadge code={text(r.contactRole)} label={codeLabel(text(r.contactRole))} /> : "—"),
+    },
     ...(writable
       ? [
           {
             key: "actions",
             label: t("Actions"),
-            className: "w-12",
+            className: "w-12 align-top",
             render: (r: CrmRecord) => (
               <Button type="button" variant="ghost" size="icon-sm" aria-label={`${t("CRM.remove")} ${text(r.name)}`} title={t("CRM.remove")} onClick={() => setRemove(r)}>
                 <NamedIcon name="trash-2" className="size-4" />
@@ -497,14 +602,58 @@ export function ContactsPanel({ bootstrap, customerId }: { bootstrap: BootstrapD
         ]
       : []),
   ];
-  const newContact = () => setEdit({ customerId: customerId ?? "" });
+  return (
+    <>
+      <RecordTable
+        label={t("CRM.contacts")}
+        columns={columns}
+        rows={rows}
+        rowKey={(r) => text(r.id)}
+        loading={list.loading}
+        failed={list.error}
+        onRetry={list.refresh}
+        states={states}
+        paging={paging}
+        empty={empty}
+        guide={guide}
+      />
+      {remove ? (
+        <RemoveDialog
+          title="CRM.removeContact"
+          name={text(remove.name)}
+          hint="CRM.removeContactHint"
+          blocked={remove.isPrimary === true ? "CRM.primary_contact_protected" : undefined}
+          onClose={() => setRemove(null)}
+          onRemove={async () => {
+            await apiRequest(`/api/v1/sales/customers/${remove.customerId}/contacts/${remove.id}?${new URLSearchParams({ rowVersion: text(remove.rowVersion) })}`, { method: "DELETE" });
+            onRemoved(rows.length);
+          }}
+        />
+      ) : null}
+      {edit ? <ContactEditor bootstrap={bootstrap} contact={edit} onClose={() => setEdit(null)} onSaved={list.refresh} /> : null}
+    </>
+  );
+}
+
+/** A customer's own contacts (Customer 360's Contacts tab): search within them, and add one with the customer chosen. */
+export function ContactsPanel({ bootstrap, customerId }: { bootstrap: BootstrapData; customerId: number }) {
+  const t = useT();
+  const [search, setSearch] = useState(""),
+    [page, setPage] = useState(1),
+    [perPage, setPerPage] = useState(10),
+    [add, setAdd] = useState(false);
+  const term = useDebounced(search.trim(), 250);
+  const list = useCrmData<CrmPage>(`/api/v1/crm/contacts?${params({ search: term, page: String(page), pageSize: String(perPage), customerId: String(customerId) })}`),
+    writable = bootstrap.permissions.includes("crm.contact.write");
+  const shown = list.shown;
+  const newContact = () => setAdd(true);
   return (
     <>
       <TomasUi>
         <div className="grid gap-3">
           <Toolbar>
             <SearchInput
-              className="w-72"
+              className="w-72 max-w-full"
               value={search}
               placeholder={t("CRM.searchContacts")}
               aria-label={t("CRM.searchContacts")}
@@ -515,22 +664,16 @@ export function ContactsPanel({ bootstrap, customerId }: { bootstrap: BootstrapD
             />
             <span className="flex-1" />
             {writable ? (
-              <Button type="button" onClick={newContact}>
+              <Button type="button" data-guide="crm.contact.add" onClick={newContact}>
                 <NamedIcon name="plus" className="size-4" />
                 {t("CRM.newContact")}
               </Button>
             ) : null}
           </Toolbar>
-          <Section title={`${shown?.total ?? 0} ${t("CRM Contacts")}`} flush>
-            <RecordTable
-              label={t("CRM Contacts")}
-              columns={columns}
-              rows={rows}
-              rowKey={(r) => text(r.id)}
-              loading={state.loading}
-              failed={state.error}
-              onRetry={state.refresh}
-              states={states}
+          <Section title={`${shown?.total ?? 0} ${t("CRM.contacts")}`} flush>
+            <ContactTable
+              bootstrap={bootstrap}
+              list={list}
               paging={
                 shown
                   ? {
@@ -545,14 +688,18 @@ export function ContactsPanel({ bootstrap, customerId }: { bootstrap: BootstrapD
                     }
                   : null
               }
+              onRemoved={(left) => {
+                setPage((p) => (left === 1 ? Math.max(1, p - 1) : p));
+                list.refresh();
+              }}
               empty={
-                search ? (
+                term ? (
                   <EmptyBlock
                     title={t("CRM.empty")}
                     hint={t("CRM.emptyHintSearch")}
                     action={
                       <Button type="button" variant="outline" size="sm" onClick={() => setSearch("")}>
-                        {t("CRM.clearFilters")}
+                        {t("CRM.clearSearch")}
                       </Button>
                     }
                   />
@@ -575,35 +722,7 @@ export function ContactsPanel({ bootstrap, customerId }: { bootstrap: BootstrapD
           </Section>
         </div>
       </TomasUi>
-      {remove ? (
-        <RemoveDialog
-          title="CRM.removeContact"
-          name={text(remove.name)}
-          hint="CRM.removeContactHint"
-          blocked={remove.isPrimary === true ? "CRM.primary_contact_protected" : undefined}
-          onClose={() => setRemove(null)}
-          onRemove={async () => {
-            await apiRequest(`/api/v1/sales/customers/${remove.customerId}/contacts/${remove.id}?${new URLSearchParams({ rowVersion: text(remove.rowVersion) })}`, { method: "DELETE" });
-            setPage((p) => (rows.length === 1 ? Math.max(1, p - 1) : p));
-            state.refresh();
-          }}
-        />
-      ) : null}
-      {edit ? (
-        <ContactDialog
-          bootstrap={bootstrap}
-          initial={{ ...edit, nameEn: edit.nameEn || (!edit.nameTh && !edit.nameJa ? edit.name : "") }}
-          onClose={() => setEdit(null)}
-          onReload={() => {
-            setEdit(null);
-            state.refresh();
-          }}
-          onSave={async (v) => {
-            await crmRequest(`/api/v1/sales/customers/${v.customerId}/contacts${edit.id ? `/${edit.id}` : ""}`, edit.id ? "PUT" : "POST", { ...v, siteId: v.siteId || undefined });
-            state.refresh();
-          }}
-        />
-      ) : null}
+      {add ? <ContactEditor bootstrap={bootstrap} contact={{ customerId }} onClose={() => setAdd(false)} onSaved={list.refresh} /> : null}
     </>
   );
 }
@@ -658,23 +777,30 @@ function CustomerEditor({
   );
 }
 
-export function CustomerListPage({ bootstrap, open, refreshBootstrap }: { bootstrap: BootstrapData; refreshBootstrap?: () => Promise<void>; open: (id: number) => void }) {
+/** The companies of the directory: code, name (opens Customer 360), ERP code, and edit / delete for those who keep them. */
+function CompanyTable({
+  bootstrap,
+  refreshBootstrap,
+  list,
+  paging,
+  empty,
+  open,
+  onRemoved,
+}: {
+  bootstrap: BootstrapData;
+  refreshBootstrap?: () => Promise<void>;
+  list: ReturnType<typeof useCrmData<CrmPage>>;
+  paging: Paging | null;
+  empty: ReactNode;
+  open: (id: number) => void;
+  onRemoved: (rowsOnPage: number) => void;
+}) {
   const t = useT(),
     states = useTableStates();
-  const [search, setSearch] = useState(""),
-    [page, setPage] = useState(1),
-    [perPage, setPerPage] = useState(10),
-    [add, setAdd] = useState(false),
-    [edit, setEdit] = useState<CrmRecord | null>(null),
+  const [edit, setEdit] = useState<CrmRecord | null>(null),
     [remove, setRemove] = useState<CrmRecord | null>(null);
-  useLinkedControl("q", search, (v) => {
-    setSearch(v);
-    setPage(1);
-  });
-  const state = useCrmData<CrmPage>(`/api/v1/crm/customers?${params({ search, page: String(page), pageSize: String(perPage) })}`),
-    writable = bootstrap.permissions.includes("crm.contact.write");
-  const shown = state.shown,
-    rows = shown?.items ?? [];
+  const writable = bootstrap.permissions.includes("crm.contact.write"),
+    rows = list.shown?.items ?? [];
   const columns: Column<CrmRecord>[] = [
     { key: "code", label: t("CRM.code"), className: "font-mono text-xs", render: (r) => text(r.code) },
     {
@@ -687,7 +813,8 @@ export function CustomerListPage({ bootstrap, open, refreshBootstrap }: { bootst
         </OpenLink>
       ),
     },
-    { key: "erp", label: t("CRM.erpCustomerCode"), className: "font-mono text-xs", render: (r) => text(r.erpCustomerCode) || "—" },
+    // On a phone the ERP code gives way so code, name and the row's buttons fit without a side scroll.
+    { key: "erp", label: t("CRM.erpCustomerCode"), className: "font-mono text-xs max-[460px]:hidden", render: (r) => text(r.erpCustomerCode) || "—" },
     { key: "industry", label: t("CRM.industry"), className: "max-[720px]:hidden", render: (r) => text(r.industry) || "—" },
     { key: "site", label: t("CRM.site"), className: "max-[720px]:hidden", render: (r) => text(r.site) || "—" },
     { key: "owner", label: t("CRM.accountOwnerName"), className: "max-[720px]:hidden", render: (r) => text(r.accountOwnerName) || "—" },
@@ -713,77 +840,18 @@ export function CustomerListPage({ bootstrap, open, refreshBootstrap }: { bootst
   ];
   return (
     <>
-      <ErpMasterPanel
-        kind="customers"
-        onChanged={async () => {
-          state.refresh();
-          await refreshBootstrap?.();
-        }}
+      <RecordTable
+        label={t("CRM.companies")}
+        columns={columns}
+        rows={rows}
+        rowKey={(r) => text(r.id)}
+        loading={list.loading}
+        failed={list.error}
+        onRetry={list.refresh}
+        states={states}
+        paging={paging}
+        empty={empty}
       />
-      <TomasUi>
-        <div className="grid gap-3">
-          <Toolbar>
-            <SearchInput
-              className="w-80"
-              value={search}
-              placeholder={t("CRM.searchCustomers")}
-              aria-label={t("CRM.searchCustomers")}
-              onValueChange={(v) => {
-                setSearch(v);
-                setPage(1);
-              }}
-            />
-            <span className="flex-1" />
-            {writable ? (
-              <Button type="button" onClick={() => setAdd(true)}>
-                <NamedIcon name="plus" className="size-4" />
-                {t("CRM.newCustomer")}
-              </Button>
-            ) : null}
-          </Toolbar>
-          <Section title={`${shown?.total ?? 0} ${t("CRM Customers")}`} guide="crm.customer-list" flush>
-            <RecordTable
-              label={t("CRM Customers")}
-              columns={columns}
-              rows={rows}
-              rowKey={(r) => text(r.id)}
-              loading={state.loading}
-              failed={state.error}
-              onRetry={state.refresh}
-              states={states}
-              paging={
-                shown
-                  ? {
-                      page,
-                      perPage,
-                      total: shown.total,
-                      onPage: setPage,
-                      onPerPage: (n) => {
-                        setPerPage(n);
-                        setPage(1);
-                      },
-                    }
-                  : null
-              }
-              empty={
-                search ? (
-                  <EmptyBlock
-                    title={t("CRM.empty")}
-                    hint={t("CRM.emptyHintSearch")}
-                    action={
-                      <Button type="button" variant="outline" size="sm" onClick={() => setSearch("")}>
-                        {t("CRM.clearFilters")}
-                      </Button>
-                    }
-                  />
-                ) : (
-                  <EmptyBlock icon="building-2" title={t("CRM.noCustomers")} hint={t("CRM.noCustomersHint")} />
-                )
-              }
-            />
-          </Section>
-        </div>
-      </TomasUi>
       {remove ? (
         <RemoveDialog
           title="CRM.removeCustomer"
@@ -792,20 +860,8 @@ export function CustomerListPage({ bootstrap, open, refreshBootstrap }: { bootst
           onClose={() => setRemove(null)}
           onRemove={async () => {
             await apiRequest(`/api/v1/crm/customers/${remove.id}?${new URLSearchParams({ rowVersion: text(remove.rowVersion) })}`, { method: "DELETE" });
-            setPage((p) => (rows.length === 1 ? Math.max(1, p - 1) : p));
-            state.refresh();
+            onRemoved(rows.length);
             await refreshBootstrap?.();
-          }}
-        />
-      ) : null}
-      {add ? (
-        <CustomerModal
-          customer={null}
-          onClose={() => setAdd(false)}
-          onSaved={async () => {
-            setAdd(false);
-            await refreshBootstrap?.();
-            state.refresh();
           }}
         />
       ) : null}
@@ -816,11 +872,235 @@ export function CustomerListPage({ bootstrap, open, refreshBootstrap }: { bootst
           onClose={() => setEdit(null)}
           onReload={() => {
             setEdit(null);
-            state.refresh();
+            list.refresh();
           }}
           onSaved={async () => {
             await refreshBootstrap?.();
-            state.refresh();
+            list.refresh();
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ customers & contacts */
+
+export type DirectoryShow = "companies" | "contacts";
+const DIRECTORY_SHOWS: readonly string[] = ["companies", "contacts"];
+const FIRST_PAGES: Record<DirectoryShow, number> = { companies: 1, contacts: 1 };
+export type DirectoryState = ReturnType<typeof useDirectoryState>;
+
+/**
+ * The directory's search, the results on show and each list's page. The screen (CrmPages) holds them, so Back from a
+ * customer returns to the same words, results and page. `start` is the results a view opens on: Contacts for an old
+ * "#/crm-contacts" link, Companies otherwise; null keeps them off the screen's link on the CRM views with no directory.
+ */
+export function useDirectoryState(start: DirectoryShow | null) {
+  const [search, setSearchValue] = useState(""),
+    [show, setShowValue] = useState<DirectoryShow>(start ?? "companies"),
+    [pages, setPages] = useState(FIRST_PAGES),
+    [perPage, setPerPageValue] = useState(10);
+  const setSearch = useCallback((value: string) => {
+    setSearchValue(value);
+    setPages(FIRST_PAGES);
+  }, []);
+  const setShow = useCallback((value: string) => setShowValue(value === "contacts" ? "contacts" : "companies"), []);
+  // Both are on the screen's link: a copied link opens the same words and results. A free-text search is not remembered.
+  useLinkedControl(start ? "q" : null, search, setSearch);
+  useLinkedControl(start ? "show" : null, show, setShow, { empty: start ?? "companies", valid: (value) => DIRECTORY_SHOWS.includes(value) });
+  return {
+    search,
+    setSearch,
+    show,
+    setShow,
+    pages,
+    perPage,
+    setPage: (list: DirectoryShow, page: number | ((current: number) => number)) => setPages((current) => ({ ...current, [list]: typeof page === "function" ? page(current[list]) : page })),
+    setPerPage: (value: number) => {
+      setPerPageValue(value);
+      setPages(FIRST_PAGES);
+    },
+  };
+}
+
+/**
+ * Customers & Contacts in one place: one search box finds companies by name or code and people by name, phone or email.
+ * Both server lists answer the same words; the switch shows how many each found, so a person is never behind a guess,
+ * and a search that finds nothing on one side points at the other. A company opens Customer 360; a person's company opens
+ * it on the Contacts tab.
+ */
+export function CustomerDirectory({
+  bootstrap,
+  refreshBootstrap,
+  state,
+  openCustomer,
+}: {
+  bootstrap: BootstrapData;
+  refreshBootstrap?: () => Promise<void>;
+  state: DirectoryState;
+  openCustomer: (id: number, tab?: string) => void;
+}) {
+  const t = useT(),
+    searchId = useId();
+  const [adding, setAdding] = useState<"customer" | "contact" | null>(null);
+  const term = useDebounced(state.search.trim(), 250);
+  const query = (list: DirectoryShow) => params({ search: term, page: String(state.pages[list]), pageSize: String(state.perPage) });
+  // Both lists read the same words, a page each, so the counts on the switch are the server's totals for that search.
+  const companies = useCrmData<CrmPage>(`/api/v1/crm/customers?${query("companies")}`),
+    contacts = useCrmData<CrmPage>(`/api/v1/crm/contacts?${query("contacts")}`);
+  const lists: Record<DirectoryShow, typeof companies> = { companies, contacts };
+  // Contacts are kept with crm.contact.write. A new customer is saved by the company register's form (CustomerModal,
+  // POST /api/v1/master/customers), which the API allows with master.write only: the button follows that right, so
+  // nobody is offered a save the server refuses.
+  const writable = bootstrap.permissions.includes("crm.contact.write"),
+    addsCustomers = bootstrap.permissions.includes("master.write");
+  const paging = (list: DirectoryShow) => {
+    const shown = lists[list].shown;
+    return shown ? { page: state.pages[list], perPage: state.perPage, total: shown.total, onPage: (page: number) => state.setPage(list, page), onPerPage: state.setPerPage } : null;
+  };
+  const removed = (list: DirectoryShow) => (left: number) => {
+    state.setPage(list, (page) => (left === 1 ? Math.max(1, page - 1) : page));
+    lists[list].refresh();
+  };
+  const count = (list: DirectoryShow) => {
+    const total = lists[list].shown?.total;
+    return total == null ? null : <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{total.toLocaleString("en-US")}</span>;
+  };
+  /* Nothing at all, nothing for these words (pointing at the other list when it found some), and a failed read (the
+     table's own retry) are three different answers. */
+  const empty = (list: DirectoryShow) => {
+    const other: DirectoryShow = list === "companies" ? "contacts" : "companies",
+      elsewhere = lists[other].shown?.total ?? 0;
+    if (term)
+      return (
+        <EmptyBlock
+          title={t("CRM.empty")}
+          hint={elsewhere ? t(other === "contacts" ? "CRM.matchesInContacts" : "CRM.matchesInCompanies").replace("{n}", elsewhere.toLocaleString("en-US")) : t("CRM.emptyHintSearch")}
+          action={
+            elsewhere ? (
+              <Button type="button" size="sm" onClick={() => state.setShow(other)}>
+                {t(other === "contacts" ? "CRM.showContacts" : "CRM.showCompanies")}
+              </Button>
+            ) : (
+              <Button type="button" variant="outline" size="sm" onClick={() => state.setSearch("")}>
+                {t("CRM.clearSearch")}
+              </Button>
+            )
+          }
+        />
+      );
+    return list === "companies" ? (
+      <EmptyBlock icon="building-2" title={t("CRM.noCustomers")} hint={t("CRM.noCustomersHint")} />
+    ) : (
+      <EmptyBlock
+        icon="users"
+        title={t("CRM.noContacts")}
+        hint={t(writable ? "CRM.noContactsHint" : "CRM.noRecordsHint")}
+        action={
+          writable ? (
+            <Button type="button" size="sm" onClick={() => setAdding("contact")}>
+              {t("CRM.newContact")}
+            </Button>
+          ) : null
+        }
+      />
+    );
+  };
+  return (
+    <>
+      <ErpMasterPanel
+        kind="customers"
+        onChanged={async () => {
+          lists.companies.refresh();
+          await refreshBootstrap?.();
+        }}
+      />
+      <TomasUi>
+        <div className="grid gap-3">
+          <Toolbar>
+            <div className="grid w-full min-w-0 gap-1 sm:w-[28rem]">
+              <Label htmlFor={searchId} className="text-xs font-medium text-muted-foreground">
+                {t("CRM.directorySearch")}
+              </Label>
+              <SearchInput id={searchId} data-guide="crm.directory.search" value={state.search} placeholder={t("CRM.directorySearchHint")} onValueChange={state.setSearch} />
+            </div>
+            <span className="flex-1" />
+            {writable || addsCustomers ? (
+              <div className="flex flex-wrap items-center gap-2 self-end" data-guide="crm.directory.add">
+                {addsCustomers ? (
+                  <Button type="button" onClick={() => setAdding("customer")}>
+                    <NamedIcon name="plus" className="size-4" />
+                    {t("CRM.newCustomer")}
+                  </Button>
+                ) : null}
+                {writable ? (
+                  <Button type="button" variant={addsCustomers ? "outline" : "default"} onClick={() => setAdding("contact")}>
+                    <NamedIcon name="user-plus" className="size-4" />
+                    {t("CRM.newContact")}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+          </Toolbar>
+          <Tabs value={state.show} onValueChange={state.setShow} className="gap-3">
+            <TabsList aria-label={t("CRM.directoryResults")} data-guide="crm.directory.results">
+              {(["companies", "contacts"] as const).map((list) => (
+                <TabsTrigger key={list} value={list} className="gap-1.5">
+                  <NamedIcon name={list === "companies" ? "building-2" : "users"} className="size-4" />
+                  {t(list === "companies" ? "CRM.companies" : "CRM.contacts")}
+                  {count(list)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            <TabsContent value="companies">
+              <Section guide="crm.customer-list" flush>
+                <CompanyTable
+                  bootstrap={bootstrap}
+                  refreshBootstrap={refreshBootstrap}
+                  list={lists.companies}
+                  paging={paging("companies")}
+                  empty={empty("companies")}
+                  open={(id) => openCustomer(id)}
+                  onRemoved={removed("companies")}
+                />
+              </Section>
+            </TabsContent>
+            <TabsContent value="contacts">
+              <Section guide="crm.contact-list" flush>
+                <ContactTable
+                  bootstrap={bootstrap}
+                  list={lists.contacts}
+                  paging={paging("contacts")}
+                  empty={empty("contacts")}
+                  openCustomer={(id) => openCustomer(id, "contacts")}
+                  onRemoved={removed("contacts")}
+                />
+              </Section>
+            </TabsContent>
+          </Tabs>
+        </div>
+      </TomasUi>
+      {adding === "customer" ? (
+        <CustomerModal
+          customer={null}
+          onClose={() => setAdding(null)}
+          onSaved={async () => {
+            setAdding(null);
+            state.setShow("companies");
+            await refreshBootstrap?.();
+            lists.companies.refresh();
+          }}
+        />
+      ) : null}
+      {adding === "contact" ? (
+        <ContactEditor
+          bootstrap={bootstrap}
+          contact={{ customerId: "" }}
+          onClose={() => setAdding(null)}
+          onSaved={() => {
+            state.setShow("contacts");
+            lists.contacts.refresh();
           }}
         />
       ) : null}
@@ -839,6 +1119,7 @@ export function CustomerPage({
   openInquiry,
   openEstimate,
   openProject,
+  initialTab,
 }: {
   id: number;
   bootstrap: BootstrapData;
@@ -847,12 +1128,14 @@ export function CustomerPage({
   openInquiry: (id: number) => void;
   openEstimate: (id: number) => void;
   openProject: (id: number) => void;
+  /** The tab it opens on: Contacts when a person in the directory led here. */
+  initialTab?: string;
 }) {
   const t = useT(),
     { lang } = useLanguage(),
     states = useTableStates(),
     codeLabel = useCodeLabel();
-  const [tab, setTab] = useState("overview"),
+  const [tab, setTab] = useState(() => (initialTab && CUSTOMER_TABS.includes(initialTab) ? initialTab : "overview")),
     [year, setYear] = useState(""),
     [oppPage, setOppPage] = useState(1),
     [oppSize, setOppSize] = useState(10),

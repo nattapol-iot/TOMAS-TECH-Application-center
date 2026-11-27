@@ -45,7 +45,7 @@ import { CRM_COPY } from "../production/crm-copy";
 import { crmRequest, formatDay, formatMoment, teamOptions, text, useCrmData, useCrmPages, type CrmOption, type CrmPage, type CrmRecord } from "../production/crm-records";
 import { ConfigurationDialog, CrmFormDialog, EntityPicker, OpportunityDialog, type FieldSpec } from "./CrmForms";
 import { Chips, EmptyBlock, LoadError, LoadingRows, OpenLink, RecordTable, Section, StatusBadge, SummaryBar, Toolbar, money, toneOf, type Column } from "./CrmKitParts";
-import { ActivitiesPanel, ActivityEditor, ActivityTimeline, ContactsPanel, CustomerListPage, CustomerPage, DocumentsPanel, useCodeLabel, useTableStates } from "./CrmPeoplePages";
+import { ActivitiesPanel, ActivityEditor, ActivityTimeline, ContactsPanel, CustomerDirectory, CustomerPage, DocumentsPanel, useCodeLabel, useDirectoryState, useTableStates } from "./CrmPeoplePages";
 import { TONE_BADGE } from "./tones";
 import { TomasUi } from "./TomasUi";
 
@@ -108,8 +108,17 @@ export function CrmPages(props: CrmPagesProps) {
   // The open deal and customer are on the screen's link (screen-link.tsx); the screen remounts for each CRM view.
   const [opportunityId, setOpportunityId] = useLinkedState("opportunity", preferredOpportunityId ?? null, idLink, { remember: false }),
     [customerId, setCustomerId] = useLinkedState("customer", null, idLink, { remember: false }),
+    [customerTab, setCustomerTab] = useState<string | undefined>(undefined),
     [create, setCreate] = useState(false),
     [config, setConfig] = useState(false);
+  // Customers & Contacts is one directory (owner 2026-11-27). An old "#/crm-contacts" link opens it on its contacts. The
+  // search, results and page live here, so Back from a customer returns to the same list.
+  const directoryView = view === "crm-customers" || view === "crm-contacts";
+  const directory = useDirectoryState(directoryView ? (view === "crm-contacts" ? "contacts" : "companies") : null);
+  const openCustomer = (id: number, tab?: string) => {
+    setCustomerTab(tab);
+    setCustomerId(id);
+  };
   const options = useCrmData<CrmRecord[]>("/api/v1/crm/options");
   // A deal opened from elsewhere replaces the one on show; the first pass keeps what the link opened.
   const shownDeal = useRef(preferredOpportunityId);
@@ -127,19 +136,19 @@ export function CrmPages(props: CrmPagesProps) {
   const title = opportunityId
     ? "CRM Opportunities"
     : customerId
-      ? "CRM Customers"
+      ? "CRM Customers & Contacts"
       : {
           "crm-dashboard": "CRM Dashboard",
-          "crm-customers": "CRM Customers",
-          "crm-contacts": "CRM Contacts",
+          "crm-customers": "CRM Customers & Contacts",
+          "crm-contacts": "CRM Customers & Contacts",
           "crm-opportunities": "CRM Opportunities",
           "crm-activities": "CRM Activities",
           "crm-pipeline": "CRM Opportunities",
         }[view];
   const descriptions: Record<CrmView, string> = {
     "crm-dashboard": "CRM.introDashboard",
-    "crm-customers": "CRM.introCustomers",
-    "crm-contacts": "CRM.introContacts",
+    "crm-customers": "CRM.introDirectory",
+    "crm-contacts": "CRM.introDirectory",
     "crm-opportunities": "CRM.introOpportunities",
     "crm-activities": "CRM.introActivities",
     "crm-pipeline": "CRM.introPipeline",
@@ -215,13 +224,15 @@ export function CrmPages(props: CrmPagesProps) {
           id={opportunityId}
           options={options.data ?? []}
           openCustomer={(id) => {
-            setCustomerId(id);
+            openCustomer(id);
             setOpportunityId(null);
           }}
         />
       ) : customerId ? (
         <CustomerPage
+          key={customerId}
           id={customerId}
+          initialTab={customerTab}
           bootstrap={bootstrap}
           refreshBootstrap={props.refreshBootstrap}
           openOpportunity={setOpportunityId}
@@ -229,12 +240,10 @@ export function CrmPages(props: CrmPagesProps) {
           openEstimate={props.openEstimate}
           openProject={props.openProject}
         />
-      ) : view === "crm-customers" ? (
-        <CustomerListPage bootstrap={bootstrap} refreshBootstrap={props.refreshBootstrap} open={setCustomerId} />
-      ) : view === "crm-contacts" ? (
-        <ContactsPanel bootstrap={bootstrap} />
+      ) : directoryView ? (
+        <CustomerDirectory bootstrap={bootstrap} refreshBootstrap={props.refreshBootstrap} state={directory} openCustomer={openCustomer} />
       ) : view === "crm-activities" ? (
-        <ActivitiesPanel bootstrap={bootstrap} openOpportunity={setOpportunityId} openCustomer={setCustomerId} />
+        <ActivitiesPanel bootstrap={bootstrap} openOpportunity={setOpportunityId} openCustomer={openCustomer} />
       ) : (
         <DealListPage
           bootstrap={bootstrap}

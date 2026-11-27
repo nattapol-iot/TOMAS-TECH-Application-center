@@ -3785,8 +3785,12 @@ const ERP_MASTER_DATA: Guide = {
   steps: [
     menu(
       "crm-customers",
-      { th: "เปิดเมนูลูกค้า · 360°", en: "Open Customers · 360°", jp: "「顧客 · 360°」を開く" },
-      { th: "ลูกค้าทุกรายอยู่ที่นี่ คลิกที่เมนูที่ไฮไลต์อยู่", en: "Every customer is here. Click the highlighted menu entry.", jp: "すべての顧客がここにあります。強調表示のメニューをクリックします。" },
+      { th: "เปิดเมนูลูกค้าและผู้ติดต่อ", en: "Open Customers & Contacts", jp: "「顧客・連絡先」を開く" },
+      {
+        th: "ลูกค้าทุกรายอยู่ที่นี่ ในผลลัพธ์ 'บริษัท' คลิกที่เมนูที่ไฮไลต์อยู่",
+        en: "Every customer is here, under Companies. Click the highlighted menu entry.",
+        jp: "すべての顧客がここの「会社」にあります。強調表示のメニューをクリックします。",
+      },
     ),
     {
       target: "erp.status",
@@ -4105,7 +4109,6 @@ const KPI_REVIEW: Guide = {
 
 export const NO_GUIDE: Readonly<Record<string, string>> = {
   dashboard: "Read-only overview; each tile opens a screen that has its own guide.",
-  "crm-contacts": "Contacts are searched and added from the deal form (crm-deal-create).",
   missing: "Read-only list of estimate lines still waiting for a supplier price; prices arrive through supplier-quotation.",
   stamps: "Company stamp authority set up by admins.",
   "design-system": "Developer reference of tokens and shared components; nothing to learn as a workflow.",
@@ -4600,11 +4603,94 @@ const CRM_FIND_ACTIVITY: Guide = {
   ],
 };
 
+/* Customers & Contacts in one directory (owner 2026-11-27): one search box for companies and people, the results switch
+   with its counts, a person's company opening Customer 360 on its Contacts tab, and the Add buttons. */
+const CRM_FIND_CONTACT: Guide = {
+  id: "crm-find-contact",
+  area: "sales",
+  title: { th: "ค้นหาลูกค้าและผู้ติดต่อ", en: "Find a customer or a contact", jp: "顧客・連絡先を探す" },
+  summary: {
+    th: "ช่องค้นหาเดียวหาได้ทั้งบริษัท (ชื่อหรือรหัส) และคน (ชื่อ เบอร์โทร อีเมล) แล้วเปิดหน้าลูกค้าที่แท็บผู้ติดต่อได้ทันที",
+    en: "One search box finds companies by name or code and people by name, phone or email, and opens the customer's page on its Contacts tab.",
+    jp: "一つの検索欄で、会社を名称・コードで、人を氏名・電話・メールで探し、顧客ページの連絡先タブを開きます。",
+  },
+  minutes: 2,
+  permissions: ["crm.read"],
+  views: ["crm-customers"],
+  browse: true,
+  steps: [
+    menu(
+      "crm-customers",
+      { th: "เปิดเมนูลูกค้าและผู้ติดต่อ", en: "Open Customers & Contacts", jp: "「顧客・連絡先」を開く" },
+      {
+        th: "บริษัทและผู้ติดต่อทุกคนอยู่ในหน้าเดียวนี้ คลิกที่เมนูที่ไฮไลต์อยู่",
+        en: "Every company and every contact person is on this one page. Click the highlighted menu entry.",
+        jp: "すべての会社と連絡先がこの一つの画面にあります。強調表示のメニューをクリックします。",
+      },
+    ),
+    {
+      target: "crm.directory.search",
+      action: "next",
+      view: "crm-customers",
+      title: { th: "ช่องค้นหาเดียว", en: "One search box", jp: "一つの検索欄" },
+      body: {
+        th: "พิมพ์ชื่อหรือรหัสบริษัท หรือชื่อ เบอร์โทร อีเมลของคน ระบบค้นทั้งบริษัทและผู้ติดต่อพร้อมกันจากข้อมูลทั้งหมด ไม่ใช่เฉพาะหน้านี้ กด Esc เพื่อล้างคำค้น",
+        en: "Type a company's name or code, or a person's name, phone or email. Companies and contacts are both searched, across every record rather than this page only. Press Esc to clear it.",
+        jp: "会社の名称・コード、または人の氏名・電話・メールを入力します。会社と連絡先の両方を、この画面だけでなく全件から検索します。Escで消去します。",
+      },
+    },
+    {
+      target: "crm.directory.results",
+      action: "next",
+      view: "crm-customers",
+      title: { th: "บริษัท หรือ ผู้ติดต่อ", en: "Companies or Contacts", jp: "会社か連絡先か" },
+      body: {
+        th: "ตัวเลขข้าง 'บริษัท' และ 'ผู้ติดต่อ' คือจำนวนที่ตรงกับคำค้น กด 'ผู้ติดต่อ' เพื่อดูรายชื่อคน ถ้าฝั่งที่เปิดอยู่ไม่พบ หน้าจอจะบอกว่าอีกฝั่งพบกี่รายการพร้อมปุ่มให้กดดู",
+        en: "The numbers beside Companies and Contacts are how many match the search. Press Contacts to see the people. When the side on show finds nothing, the page says how many the other side found, with a button to show them.",
+        jp: "「会社」と「連絡先」の横の数字は検索に一致した件数です。「連絡先」を押すと人の一覧が出ます。表示中の側で見つからないときは、もう一方の件数と表示ボタンが出ます。",
+      },
+    },
+    {
+      target: "crm.contact-list",
+      action: "next",
+      view: "crm-customers",
+      title: { th: "ผู้ติดต่อแต่ละคน", en: "Each contact", jp: "連絡先ごとの表示" },
+      body: {
+        th: "แต่ละคนแสดงตำแหน่ง บริษัทและสถานที่ กดเบอร์โทรหรืออีเมลเพื่อโทรหรือเขียนอีเมลได้เลย กดชื่อบริษัทเพื่อเปิดหน้าลูกค้าที่แท็บผู้ติดต่อ แล้วกด 'กลับ' จะกลับมาที่รายการเดิมพร้อมคำค้นเดิม",
+        en: "Each person shows their position, company and site. Press the phone or email to call or write. Press the company to open the customer's page on its Contacts tab; Back returns to this list with the same search.",
+        jp: "各人の役職・会社・拠点が表示されます。電話番号やメールを押すと発信・メール作成ができます。会社名を押すと顧客ページの連絡先タブが開き、「戻る」で同じ検索のこの一覧に戻ります。",
+      },
+      missing: {
+        th: "กด 'ผู้ติดต่อ' ที่ตัวสลับผลลัพธ์ก่อน แล้วกด 'ถัดไป'",
+        en: "Press Contacts on the results switch first, then press Next.",
+        jp: "先に結果の切り替えで「連絡先」を押してから「次へ」を押します。",
+      },
+    },
+    {
+      target: "crm.directory.add",
+      action: "next",
+      view: "crm-customers",
+      title: { th: "เพิ่มลูกค้าหรือผู้ติดต่อ", en: "Add a customer or a contact", jp: "顧客・連絡先を追加" },
+      body: {
+        th: "'เพิ่มผู้ติดต่อ' ให้เลือกบริษัทและสถานที่ก่อน ถ้าเพิ่มจากแท็บผู้ติดต่อในหน้าลูกค้า ระบบเลือกบริษัทให้แล้ว ผู้ติดต่อหลักของแต่ละสถานที่ตั้งได้ตอนแก้ไขผู้ติดต่อ 'เพิ่มลูกค้า' สร้างบริษัทใหม่ในทะเบียนลูกค้า แสดงเฉพาะคนที่มีสิทธิ์แก้ข้อมูลหลัก",
+        en: "Add contact asks for the company and site first; from the Contacts tab of a customer's page the company is already chosen. A site's main contact is set when editing a contact. Add customer creates a company in the customer register and appears only for people who may change master data.",
+        jp: "「連絡先を追加」はまず会社と拠点を選びます。顧客ページの連絡先タブから追加すると会社は選択済みです。拠点の主担当者は連絡先の編集で設定します。「顧客を追加」は顧客台帳に会社を作成し、マスタデータを変更できる人にだけ表示されます。",
+      },
+      missing: {
+        th: "ปุ่มเพิ่มแสดงเฉพาะคนที่มีสิทธิ์ดูแลข้อมูลลูกค้า บัญชีนี้ดูและค้นหาได้อย่างเดียว จบบทสอนได้เลย",
+        en: "The Add buttons appear only for people who keep customer records; this account can view and search only. You can finish here.",
+        jp: "追加ボタンは顧客情報を管理する権限がある人にだけ表示されます。このアカウントは閲覧・検索のみです。ここで終了できます。",
+      },
+    },
+  ],
+};
+
 export const GUIDES: readonly Guide[] = [
   CRM_FIND_WORK,
   CRM_DEAL_CREATE,
   CRM_ACTIVITY,
   CRM_FIND_ACTIVITY,
+  CRM_FIND_CONTACT,
   CRM_SEND_ESTIMATE,
   {
     id: "inquiry-create",

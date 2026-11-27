@@ -21,7 +21,8 @@ test("every screen of the Sales menu group wears the switch", async () => {
   const shell = await read("app/system/ProductionApp.tsx");
   const group = /\{\s*group: "NavGroup\.sales",\s*items: \[([\s\S]*?)\],?\s*\},/.exec(shell)?.[1] ?? "";
   const views = [...group.matchAll(/"?view"?:\s*"([^"]+)"/g)].map((match) => match[1]);
-  assert.equal(views.length, 10, "the Sales group was read");
+  // Nine since Customers and Contacts became one entry (2026-11-27).
+  assert.equal(views.length, 9, "the Sales group was read");
   // CRM is built on @tomas-tc/ui for everyone (owner 2026-11-26): its screens left the switch; the rest of the group keeps it.
   for (const view of views) assert.equal(SALES_LOOK_VIEWS.includes(view), !view.startsWith("crm-"), `${view}`);
   assert.ok(!SALES_LOOK_VIEWS.includes("crm-pipeline"), "nor the board tab of CRM Opportunities");

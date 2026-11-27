@@ -212,8 +212,8 @@ const NAV: { group?: string; items: NavItem[] }[] = [
     group: "NavGroup.sales",
     items: [
       { view: "crm-dashboard", label: "CRM Dashboard", icon: "grid", permission: "crm.read" },
-      { view: "crm-customers", label: "CRM Customers", icon: "users", permission: "crm.read" },
-      { view: "crm-contacts", label: "CRM Contacts", icon: "user", permission: "crm.read" },
+      // Customers and contacts are one directory (owner 2026-11-27); "#/crm-contacts" still opens it, on its contacts.
+      { view: "crm-customers", label: "CRM Customers & Contacts", icon: "users", permission: "crm.read" },
       { view: "crm-opportunities", label: "CRM Opportunities", icon: "folder", permission: "crm.read" },
       { view: "crm-activities", label: "CRM Activities", icon: "calendar", permission: "crm.read" },
       { view: "inquiries", label: "RFQ intake & estimating", icon: "inbox", permission: "inquiry.read" },
@@ -302,8 +302,8 @@ function landingView(next: View, permissions: readonly string[]): View {
   const target = next === "master" ? "customers" : next === "boms" ? "purchase" : next;
   return target === "customers" && permissions.includes("crm.read") ? "crm-customers" : target;
 }
-/** Board and Timeline modes highlight the menu of their parent workspace. */
-const navView = (view: View): View => (view === "crm-pipeline" ? "crm-opportunities" : view === "project-timeline" ? "projects" : view);
+/** Board and Timeline modes, and an old Contacts link, highlight the menu of their parent workspace. */
+const navView = (view: View): View => (view === "crm-pipeline" ? "crm-opportunities" : view === "crm-contacts" ? "crm-customers" : view === "project-timeline" ? "projects" : view);
 
 /** Help screens: open to everyone from the "?" menu in the top bar, not from the sidebar, and so not starrable. */
 const HELP_NAV: NavItem[] = [
@@ -319,6 +319,8 @@ function allowedViews(data: BootstrapData): View[] {
   allowed.push("profile", "signature", ...HELP_NAV.map((item) => item.view));
   if (data.permissions.includes("inquiry.read")) allowed.push("sales-intake");
   if (data.permissions.includes("crm.read")) allowed.push("crm-pipeline");
+  // Contacts left the menu for Customers & Contacts (2026-11-27); bookmarks and remembered tabs of it still open there.
+  if (data.permissions.includes("crm.read")) allowed.push("crm-contacts");
   // Older bookmarks still open Timeline mode, with the permissions its former menu required.
   if (data.permissions.includes("project.read") && data.permissions.includes("schedule.read")) allowed.push("project-timeline");
   // Site Monitor opens these by link (#/command-center from its header) rather than from the menu, so they are not in

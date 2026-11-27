@@ -8,7 +8,8 @@ const source = (path) => readFile(new URL(path, root), "utf8");
 /* Lean menu phase 1 (owner request 2026-11-12): the sidebar in the order the work flows. Only grouping moved. */
 const GROUPS = [
   [null, ["dashboard", "my-work", "resources"]],
-  ["NavGroup.sales", ["crm-dashboard", "crm-customers", "crm-contacts", "crm-opportunities", "crm-activities", "inquiries", "site-visits", "my-assignments", "visit-master", "customers"]],
+  // Customers and contacts are one entry since 2026-11-27 ("#/crm-contacts" still opens it).
+  ["NavGroup.sales", ["crm-dashboard", "crm-customers", "crm-opportunities", "crm-activities", "inquiries", "site-visits", "my-assignments", "visit-master", "customers"]],
   ["NavGroup.estimating", ["estimates", "price", "quotations", "missing", "module-templates", "labor-packages", "rates"]],
   ["NavGroup.projects", ["projects", "reports", "signing", "documents", "stamps", "schedule-templates", "installed-base", "monitor"]],
   // Lean procurement (owner 2026-11-19): the PR list and Approvals; BOM is a tab of the PR screen, the rest is done in Pegasus ERP.
@@ -19,7 +20,7 @@ const GROUPS = [
 const HELP = ["manual", "support"];
 const viewsIn = (text) => [...text.matchAll(/\{ view: "([a-z-]+)"|\{"view":"([a-z-]+)"/g)].map((match) => match[1] ?? match[2]);
 
-test("the sidebar holds the 41 entries in seven work-order groups; nothing is twice", async () => {
+test("the sidebar holds the 40 entries in seven work-order groups; nothing is twice", async () => {
   const shell = await source("app/system/ProductionApp.tsx");
   const nav = shell.slice(shell.indexOf("const NAV:"), shell.indexOf("/** The one rule for which menu entries"));
   const sections = nav.split(/\n {2}\{\s+(?=items: \[|group: ")/).slice(1);
@@ -29,13 +30,13 @@ test("the sidebar holds the 41 entries in seven work-order groups; nothing is tw
     assert.deepEqual(viewsIn(sections[index]), views, group ?? "top");
   }
   const all = viewsIn(nav);
-  assert.equal(all.length, 41);
-  assert.equal(new Set(all).size, 41);
+  assert.equal(all.length, 40);
+  assert.equal(new Set(all).size, 40);
   // The two help screens are entries of the "?" menu, and stay open to everyone.
   const help = shell.slice(shell.indexOf("const HELP_NAV"), shell.indexOf("function allowedViews"));
   assert.deepEqual(viewsIn(help), HELP);
   assert.match(shell, /allowed\.push\("profile", "signature", \.\.\.HELP_NAV\.map\(\(?item\)? => item\.view\)\);/);
-  // Every one of the 45 is still a view the shell knows.
+  // Every one of the 42 is still a view the shell knows.
   const viewType = shell.slice(shell.indexOf("type View ="), shell.indexOf("/** unlessPermission hides"));
   for (const view of [...all, ...HELP]) assert.ok(view.startsWith("crm-") || viewType.includes(`"${view}"`), `unknown view ${view}`);
 });
