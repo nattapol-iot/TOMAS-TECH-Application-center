@@ -1,7 +1,7 @@
 # Manager and executive dashboard
 
 The production app selects the management overview for primary roles Admin,
-Management (the current CEO-level role), CEO, Engineering Manager, Project Manager,
+Management (the current CEO-level role), Engineering Manager, Project Manager, Leader
 and Sales Manager. The personal dashboard, including Master-backed start date and
 tenure, remains available through the **My dashboard** tab. No role records or
 employee Master data are changed by this feature.
@@ -11,7 +11,7 @@ employee Master data are changed by this feature.
 `GET /api/v1/dashboard/management` is a read-only Node API endpoint. The server
 restricts projects and related records before returning any data:
 
-- Admin, Management and CEO: company reporting summary.
+- Admin and Management: company reporting summary.
 - Project Manager: projects they manage or lead, and related permitted sources.
 - Engineering Manager: assigned projects plus projects staffed by their department.
 - Sales Manager: assigned projects plus projects from inquiries created by their department.

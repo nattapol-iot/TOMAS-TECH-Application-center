@@ -311,11 +311,13 @@ the `IoT Department` share), and `deploy.sh` skips TMTHub with a warning until N
 
 ## Automatic deploys
 
-Every push to `main` runs `.github/workflows/ci-cd.yml`. The `deploy-macmini` job waits for
-`checks` (lint, typecheck, unit tests) and then runs `scripts/macos/deploy.sh` on the
-self-hosted runner labelled `iot-team-center-macmini`. It deliberately does not wait for
-`sql-integration` (a throwaway SQL 2022 service container that has been flaky) and has no
-approval environment: merging a PR is the approval.
+Every push to `main` runs CI (`.github/workflows/ci.yml`). When that CI run succeeds,
+`.github/workflows/deploy.yml` starts from its `workflow_run` event and runs
+`scripts/macos/deploy.sh` on the self-hosted runner labelled `iot-team-center-macmini`,
+checking out the commit CI tested. On a push CI runs lint, typecheck, unit tests and the Node API
+build; the Docker build and SQL acceptance jobs run only on PRs into `main`. The deploy job
+declares `environment: production`; that environment has a branch policy and no required
+reviewer, so merging a PR is the approval. `workflow_dispatch` deploys a chosen ref without CI.
 
 Runner facts: `/Users/tomastc/actions-runner`, launchd service
 `actions.runner.pattana1902-IoT-Team-Center.macmini-1`, runs as `tomastc` and so can reach both
@@ -332,9 +334,9 @@ version serving.
 
 Three layers, meant to be used together rather than chosen between:
 
-1. **CI, no shell access.** `.github/workflows/ci-cd.yml` already runs on a self-hosted runner
-   behind a GitHub Environment with a required reviewer, and calls `deploy.sh` through a
-   narrowly scoped sudoers entry. On macOS the sudoers part is unnecessary because the colima
+1. **CI, no shell access.** `.github/workflows/deploy.yml` already runs on a self-hosted runner
+   behind the `production` GitHub Environment (add a required reviewer there to gate it), and
+   calls `deploy.sh` through a narrowly scoped sudoers entry. On macOS the sudoers part is unnecessary because the colima
    socket is user-owned, which is also the catch: anyone who can run as `tomastc` reaches
    every VM.
 2. **A separate macOS user with their own colima profile.** This is what turns the isolation

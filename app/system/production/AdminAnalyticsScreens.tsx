@@ -1015,7 +1015,7 @@ export function CustomerModal({ customer, onClose, onSaved }: { customer: Bootst
             </button>
             <button className="btn primary" type="submit" disabled={busy || !companyName}>
               <Icon name="check" />
-              {busy ? <LocalizedText text={"Saving…"} /> : customer ? "Save changes" : "Create customer"}
+              {busy ? <LocalizedText text={"Saving…"} /> : <LocalizedText text={customer ? "Save changes" : "Create customer"} />}
             </button>
           </div>
         </div>

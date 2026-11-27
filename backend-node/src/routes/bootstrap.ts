@@ -79,7 +79,6 @@ export const MENU_VIEWS: readonly string[] = [
   "resources",
   "crm-dashboard",
   "crm-customers",
-  "crm-contacts",
   "crm-opportunities",
   "crm-activities",
   "inquiries",

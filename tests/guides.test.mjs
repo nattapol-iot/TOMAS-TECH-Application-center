@@ -94,6 +94,8 @@ test("the catalog holds the guides the owner chose, in the order the work happen
       "crm-deal-create",
       "crm-activity-followup",
       "crm-find-activity",
+      // Customers & Contacts: one search box for companies and people (2026-11-27).
+      "crm-find-contact",
       "crm-send-estimate",
       "inquiry-create",
       "inquiry-attach",
@@ -215,7 +217,7 @@ test("a guide is offered only to people who can do the task", () => {
   // An engineer reads CRM and logs activities (053_crm.sql); sales also write deals and send them for estimating.
   assert.deepEqual(
     guidesFor(["crm.read", "crm.activity.write"]).map((guide) => guide.id),
-    ["crm-find-work", "crm-activity-followup", "crm-find-activity", "downloads-skill", "menu-favorites", "support-ticket", "support-follow"],
+    ["crm-find-work", "crm-activity-followup", "crm-find-activity", "crm-find-contact", "downloads-skill", "menu-favorites", "support-ticket", "support-follow"],
   );
   assert.deepEqual(
     guidesFor(["crm.read", "crm.write", "crm.activity.write", "crm.convert"]).map((guide) => guide.id),
@@ -224,6 +226,7 @@ test("a guide is offered only to people who can do the task", () => {
       "crm-deal-create",
       "crm-activity-followup",
       "crm-find-activity",
+      "crm-find-contact",
       "crm-send-estimate",
       "crm-proposal-won",
       "downloads-skill",

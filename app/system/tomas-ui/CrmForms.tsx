@@ -38,7 +38,7 @@ import {
   Textarea,
   UnsavedChangesDialog,
 } from "@tomas-tc/ui";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiClientError, apiRequest, type BootstrapData } from "../api-client";
 import { useLanguage, useT } from "../i18n";
 import {
@@ -59,6 +59,7 @@ import {
   type CustomerDetail,
 } from "../production/crm-records";
 import { TomasUi } from "./TomasUi";
+import { KitDialogFrame } from "./VisibleFrame";
 
 type Translate = (key: string) => string;
 
@@ -381,6 +382,7 @@ export type DialogShellProps = {
   submitDisabled?: boolean;
   /** Marks Save for the click-through guides (guide-catalog.ts). */
   saveGuide?: string;
+  fitVisibleViewport?: boolean;
   formId: string;
   children: ReactNode;
 };
@@ -399,12 +401,18 @@ export function CrmDialog({
   destructive,
   submitDisabled,
   saveGuide = DEFAULT_SAVE.guide,
+  fitVisibleViewport = false,
   formId,
   children,
 }: DialogShellProps) {
   const t = useT();
   const [asking, setAsking] = useState(false);
   const failureRef = useRef<HTMLDivElement>(null);
+  const Frame = fitVisibleViewport ? KitDialogFrame : Fragment;
+  const maxHeight = fitVisibleViewport ? "max-h-[min(92vh,900px,calc(100%-2rem))]" : "max-h-[min(92vh,900px)]";
+  /* The button that opened the form gets the focus back when it closes. These dialogs open from state, not a Radix
+     DialogTrigger, so Radix had nothing to return to and the focus fell to the page (mobile acceptance 2026-11-27). */
+  const [opener] = useState(() => (fitVisibleViewport && typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null));
   // Cancel, X, Escape and a click outside all come here; a changed form asks first, a running save is never left.
   const requestClose = () => {
     if (busy) return;
@@ -413,66 +421,76 @@ export function CrmDialog({
   };
   return (
     <TomasUi>
-      <Dialog
-        open
-        onOpenChange={(open) => {
-          if (!open) requestClose();
-        }}
-      >
-        <DialogContent
-          className={`${SIZE[size]} flex max-h-[min(92vh,900px)] flex-col gap-0 p-0`}
-          onInteractOutside={(event) => {
-            if (onGuide(event.target)) event.preventDefault();
+      {/* On a phone the dialog and its question stay on the screen (VisibleFrame.tsx). */}
+      <Frame>
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) requestClose();
           }}
         >
-          <DialogHeader className="border-b px-6 pt-5 pb-3 pr-12">
-            <DialogTitle>{title}</DialogTitle>
-            {description ? <DialogDescription>{description}</DialogDescription> : <DialogDescription className="sr-only">{title}</DialogDescription>}
-          </DialogHeader>
-          <form
-            id={formId}
-            noValidate
-            className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-6 py-4"
-            onSubmit={(event) => {
+          <DialogContent
+            // 100% is the screen on a phone (the frame is the containing block) and the window elsewhere, so a phone
+            // keyboard that shortens the screen keeps Save on it; on a desktop min() still gives min(92vh, 900px).
+            className={`${SIZE[size]} flex ${maxHeight} flex-col gap-0 p-0`}
+            onInteractOutside={(event) => {
+              if (onGuide(event.target)) event.preventDefault();
+            }}
+            onCloseAutoFocus={(event) => {
+              if (!opener?.isConnected) return;
               event.preventDefault();
-              if (!busy && !submitDisabled) onSubmit();
+              opener.focus();
             }}
           >
-            {failure ? (
-              <div ref={failureRef} role="alert" className="grid gap-1">
-                <Notice tone="error">
-                  <span>{t(failure.key)}</span>
-                  {failure.detail ? <span className="text-muted-foreground block text-xs">{failure.detail}</span> : null}
-                  {failure.conflict && onReload ? (
-                    <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={onReload}>
-                      {t("CRM.reloadLatest")}
-                    </Button>
-                  ) : null}
-                </Notice>
-              </div>
-            ) : null}
-            {children}
-          </form>
-          <DialogFooter className="border-t px-6 py-3">
-            <Button type="button" variant="outline" disabled={busy} onClick={requestClose}>
-              {t("Cancel")}
-            </Button>
-            <Button type="submit" form={formId} variant={destructive ? "destructive" : "default"} disabled={busy || submitDisabled} aria-busy={busy || undefined} data-guide={saveGuide}>
-              {busy ? <NamedIcon name="loader-circle" className="size-4 animate-spin" /> : null}
-              {t(submitLabel ?? "Save")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <UnsavedChangesDialog
-        open={asking}
-        description={t("CRM.unsavedHint")}
-        onStay={() => setAsking(false)}
-        onDiscard={() => {
-          setAsking(false);
-          onClose();
-        }}
-      />
+            <DialogHeader className="border-b px-6 pt-5 pb-3 pr-12">
+              <DialogTitle>{title}</DialogTitle>
+              {description ? <DialogDescription>{description}</DialogDescription> : <DialogDescription className="sr-only">{title}</DialogDescription>}
+            </DialogHeader>
+            <form
+              id={formId}
+              noValidate
+              className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-6 py-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!busy && !submitDisabled) onSubmit();
+              }}
+            >
+              {failure ? (
+                <div ref={failureRef} role="alert" className="grid gap-1">
+                  <Notice tone="error">
+                    <span>{t(failure.key)}</span>
+                    {failure.detail ? <span className="text-muted-foreground block text-xs">{failure.detail}</span> : null}
+                    {failure.conflict && onReload ? (
+                      <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={onReload}>
+                        {t("CRM.reloadLatest")}
+                      </Button>
+                    ) : null}
+                  </Notice>
+                </div>
+              ) : null}
+              {children}
+            </form>
+            <DialogFooter className="border-t px-6 py-3">
+              <Button type="button" variant="outline" disabled={busy} onClick={requestClose}>
+                {t("Cancel")}
+              </Button>
+              <Button type="submit" form={formId} variant={destructive ? "destructive" : "default"} disabled={busy || submitDisabled} aria-busy={busy || undefined} data-guide={saveGuide}>
+                {busy ? <NamedIcon name="loader-circle" className="size-4 animate-spin" /> : null}
+                {t(submitLabel ?? "Save")}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+        <UnsavedChangesDialog
+          open={asking}
+          description={t("CRM.unsavedHint")}
+          onStay={() => setAsking(false)}
+          onDiscard={() => {
+            setAsking(false);
+            onClose();
+          }}
+        />
+      </Frame>
     </TomasUi>
   );
 }
@@ -528,6 +546,7 @@ export function CrmFormDialog({
   intro,
   guide,
   submitLabel,
+  fitVisibleViewport,
 }: {
   title: string;
   description?: string;
@@ -543,6 +562,7 @@ export function CrmFormDialog({
   /** Marks the field grid for a guide step. */
   guide?: string;
   submitLabel?: string;
+  fitVisibleViewport?: boolean;
 }) {
   const t = useT(),
     formId = useId(),
@@ -561,6 +581,7 @@ export function CrmFormDialog({
       onClose={onClose}
       formId={formId}
       submitLabel={submitLabel}
+      fitVisibleViewport={fitVisibleViewport}
       onSubmit={() => save.submit(list, check)}
     >
       {intro ? (
@@ -1124,6 +1145,7 @@ export function ContactDialog({
   return (
     <CrmDialog
       title={t(editing ? "CRM.editContact" : "CRM.newContact")}
+      fitVisibleViewport
       size="md"
       dirty={form.dirty}
       busy={save.busy}
@@ -1239,7 +1261,23 @@ export function ConfigurationDialog({ options, onSave, onClose }: { options: Crm
 
 /* ------------------------------------------------------------------ remove */
 
-export function RemoveDialog({ title, name, hint, blocked, onRemove, onClose }: { title: string; name: string; hint: string; blocked?: string; onRemove: () => Promise<void>; onClose: () => void }) {
+export function RemoveDialog({
+  title,
+  name,
+  hint,
+  blocked,
+  onRemove,
+  onClose,
+  fitVisibleViewport,
+}: {
+  title: string;
+  name: string;
+  hint: string;
+  blocked?: string;
+  onRemove: () => Promise<void>;
+  onClose: () => void;
+  fitVisibleViewport?: boolean;
+}) {
   const t = useT(),
     formId = useId(),
     form = useCrmForm({}),
@@ -1247,6 +1285,7 @@ export function RemoveDialog({ title, name, hint, blocked, onRemove, onClose }: 
   return (
     <CrmDialog
       title={t(title)}
+      fitVisibleViewport={fitVisibleViewport}
       size="sm"
       dirty={false}
       busy={save.busy}
