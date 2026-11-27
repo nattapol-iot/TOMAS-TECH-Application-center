@@ -584,8 +584,8 @@ test("estimate revisions remain immutable and writes are record-scoped", async (
   assert.match(estimateScreen, /capabilities\.canEditOtherCosts/);
   assert.match(estimateScreen, /const \[pageSize, setPageSize\] = useState\(50\)/);
   assert.match(estimateScreen, /<TablePageSize\s+value=\{pageSize\}/);
-  // Status tabs replace the colour legend: they name the statuses and filter by them.
-  assert.match(estimateScreen, /ESTIMATE_STATUS_TABS\.map\(\(\[value, th, en, ja\]\)/);
+  // The status summary bar replaces the colour legend: its cells name the statuses and filter by them (one look since 2026-11-27).
+  assert.match(estimateScreen, /<EstimateStatusSummary\s+tabs=\{ESTIMATE_STATUS_TABS\}/);
   for (const tab of ["Cost summary", "Cost Items", "Labor", "Other costs", "Assignment", "Validation", "Revision history", "Compare Revision", "Engineering Review"]) {
     assert.match(estimateScreen, new RegExp(tab.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }

@@ -18,12 +18,11 @@ import { insertCostLine, moveModule, moveSibling, placeModule, type ReorderEstim
 
 import { EstimateErpSheetPanel } from "./EstimateErpSheet";
 import { EstimateRevisionView } from "./EstimateRevisionView";
-import { useEstimateLook } from "./EstimateLook";
-import { EstimateHeaderV2, EstimateStatusSummary, PegasusSummaryBar, type HeaderAction } from "./EstimateV2Parts";
+import { EstimateHeaderV2, EstimateStatusSummary, EstimateWorkspaceStrip, type HeaderAction } from "./EstimateV2Parts";
 import { estimatePrimaryAction, type EstimateHeaderAction } from "../../../lib/estimate-look";
 import "./estimate-flow.css";
 import { ALL_START_LEDGERS, EstimateSourcePicker, StartFromChoice, anyStartLedger, startFromCreatedMessage, startFromInput, type StartLedgers } from "./EstimateStartFrom";
-import { EstimateLaborTab, defaultWorkPackage, disciplineLabel, disciplineRates, useEngineeringRateOptions, type LaborExpenseSeed, type LaborSeed } from "./EstimateLaborSheet";
+import { EstimateLaborTab, defaultWorkPackage, disciplineLabel, disciplineRates, useEngineeringRateOptions, type LaborExpenseSeed, type LaborFocus, type LaborSeed } from "./EstimateLaborSheet";
 import { ESTIMATE_DISCIPLINES, costTypeOfDiscipline, isEstimateDiscipline, type EstimateDiscipline } from "../../../lib/estimate-disciplines";
 import { currentLocale, useT as useUiText } from "../i18n";
 import { LocalizedText } from "../LocalizedText";
@@ -33,7 +32,16 @@ import { SearchSelect } from "./SearchSelect";
 import { customerPickerOptions, pickedId, pickerValueOf, supplierPickerOptions } from "../../../lib/estimate-picker-options";
 import type { CostItemLookupPatch } from "../../../lib/cost-item-lookup";
 import { validCostItemNumbers } from "../../../lib/cost-item-validation";
-import { estimateApplyOwnerId, estimateIssueTab, estimateNextAction, estimateUxCopy, estimateIssueMessage, moduleTemplateApplyBlocker } from "../../../lib/estimate-ux";
+import {
+  estimateApplyOwnerId,
+  estimateEngineeringDiscipline,
+  estimateIssueGroups,
+  estimateIssueTab,
+  estimateNextAction,
+  estimateUxCopy,
+  estimateIssueMessage,
+  moduleTemplateApplyBlocker,
+} from "../../../lib/estimate-ux";
 import { afterBeat, afterLoad, collisions, parseEditingKey, reloadDecision, type LiveSyncState, type RecordViewer } from "../../../lib/record-live-sync";
 import { DraftHoldProvider, RecordViewers, anyDialogOpen, typingInside, useDraftHolds, useHeartbeat } from "./RecordPresence";
 
@@ -406,7 +414,6 @@ export function ProductionEstimates({
   const [error, setError] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [historicalOpen, setHistoricalOpen] = useState(false);
-  const v2 = useEstimateLook() === "v2";
   const [statusSummary, setStatusSummary] = useState<EstimateStatusCount[] | null>(null);
 
   const load = useCallback(async () => {
@@ -425,7 +432,8 @@ export function ProductionEstimates({
         department: department === "All departments" ? undefined : department,
         revision: revision === "All revisions" ? undefined : Number(revision),
         historical: historicalOnly || undefined,
-        summary: v2 || undefined,
+        // The status summary bar is the list's status filter, with each status's count and cost.
+        summary: true,
       });
       setResult(next);
       setStatusSummary(next.statusSummary ?? null);
@@ -434,7 +442,7 @@ export function ProductionEstimates({
     } finally {
       setLoading(false);
     }
-  }, [customerId, department, historicalOnly, mine, ownerId, page, pageSize, projectType, revision, search, status, v2]);
+  }, [customerId, department, historicalOnly, mine, ownerId, page, pageSize, projectType, revision, search, status]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -595,7 +603,7 @@ export function ProductionEstimates({
             <div className="est-filter-pop" role="group" aria-label={copy("ตัวกรองเพิ่มเติม", "More filters", "詳細フィルター")}>
               <div className="est-filter-grid">
                 {/* Searches name (TH/EN/JP), short name, code and ERP code; an empty box (or ×) means every customer (QA 2026-11-27).
-                    "field" gives the search box the shared form input look, in V1 and in V2, like the selects beside it. */}
+                    "field" gives the search box the shared form input look, like the selects beside it. */}
                 <div className="est-filter-field field">
                   <span>{copy("ลูกค้า", "Customer", "顧客")}</span>
                   <SearchSelect
@@ -731,46 +739,25 @@ export function ProductionEstimates({
           }}
         />
       ) : null}
-      {/* V2: the status tabs become a summary bar whose cells are the same filters, with each status's count and cost. */}
-      {v2 ? (
-        <EstimateStatusSummary
-          tabs={ESTIMATE_STATUS_TABS}
-          counts={statusSummary}
-          status={status}
-          onStatus={(value) => {
-            setStatus(value);
-            resetPage();
-          }}
-          formatMoney={formatMoney}
-        />
-      ) : null}
+      {/* The status filter is a summary bar: each cell is one status with its count and cost under the other filters. */}
+      <EstimateStatusSummary
+        tabs={ESTIMATE_STATUS_TABS}
+        counts={statusSummary}
+        status={status}
+        onStatus={(value) => {
+          setStatus(value);
+          resetPage();
+        }}
+        formatMoney={formatMoney}
+      />
       <section className="panel est-list-panel" data-guide="estimate.list">
-        {v2 ? null : (
-          <div className="tabs est-status-tabs" role="tablist" aria-label={copy("สถานะ", "Status", "ステータス")}>
-            {ESTIMATE_STATUS_TABS.map(([value, th, en, ja]) => (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                aria-selected={status === value}
-                className={status === value ? "tab active" : "tab"}
-                onClick={() => {
-                  setStatus(value);
-                  resetPage();
-                }}
-              >
-                {copy(th, en, ja)}
-              </button>
-            ))}
-          </div>
-        )}
         {result.items.length ? (
           <div className="table-wrap">
             <table className="est-list-table">
               <thead>
                 <tr>
-                  {/* V2 (DESIGN.md 0.3): status first; the estimate number is the link that opens it, so no open arrow at the end. */}
-                  {v2 ? <th className="est-status-col">{copy("สถานะ", "Status", "ステータス")}</th> : null}
+                  {/* DESIGN.md 0.3: status first; the estimate number is the link that opens it, so no open arrow at the end. */}
+                  <th className="est-status-col">{copy("สถานะ", "Status", "ステータス")}</th>
                   <th>Estimate</th>
                   <th>{copy("งาน / ลูกค้า", "Project / customer", "案件 / 顧客")}</th>
                   <th>{copy("ผู้ประเมิน", "Estimator", "見積担当")}</th>
@@ -786,9 +773,7 @@ export function ProductionEstimates({
                     </span>
                     {copy("ต้นทุนรวม", "Total cost", "原価合計")}
                   </th>
-                  {v2 ? null : <th>{copy("สถานะ", "Status", "ステータス")}</th>}
                   <th>{copy("อัปเดต", "Updated", "更新")}</th>
-                  {v2 ? null : <th aria-label={uiText("Action")} />}
                 </tr>
               </thead>
               <tbody>
@@ -804,19 +789,16 @@ export function ProductionEstimates({
                   ];
                   const base = parts.reduce((sum, value) => sum + Math.max(0, value), 0);
                   const breakdown = costKey.map((key, index) => `${key.label} ${formatMoney(parts[index])}`).join(" · ");
-                  const statusCell = (
-                    <td>
-                      <Badge tone={view.tone}>
-                        <span>{view.label}</span>
-                      </Badge>
-                      <span className="est-progress" aria-hidden="true">
-                        <i style={{ width: `${Math.min(100, Math.max(0, numberOf(item.progress)))}%` }} />
-                      </span>
-                    </td>
-                  );
                   return (
                     <tr key={item.id} className={`clickable${late ? " row-late" : ""}`} onClick={() => setSelectedEstimateId(item.id)}>
-                      {v2 ? statusCell : null}
+                      <td>
+                        <Badge tone={view.tone}>
+                          <span>{view.label}</span>
+                        </Badge>
+                        <span className="est-progress" aria-hidden="true">
+                          <i style={{ width: `${Math.min(100, Math.max(0, numberOf(item.progress)))}%` }} />
+                        </span>
+                      </td>
                       <td>
                         <a
                           className="mono est-no"
@@ -861,23 +843,7 @@ export function ProductionEstimates({
                           <span className="est-sub">{copy("ยังไม่มีต้นทุน", "No cost yet", "原価なし")}</span>
                         )}
                       </td>
-                      {v2 ? null : statusCell}
                       <td className="est-sub">{formatDateTime(item.updatedAt)}</td>
-                      {v2 ? null : (
-                        <td>
-                          <button
-                            className="row-action"
-                            type="button"
-                            aria-label={`Open ${item.number}`}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              setSelectedEstimateId(item.id);
-                            }}
-                          >
-                            <Icon name="chevronRight" />
-                          </button>
-                        </td>
-                      )}
                     </tr>
                   );
                 })}
@@ -1169,7 +1135,11 @@ function CreateEstimateModal({
   return (
     <Modal
       title={uiText("New estimate from inquiry")}
-      subtitle="SQL Server ออกเลข Estimate และสร้าง R00 ภายใน transaction เดียว"
+      subtitle={estimateCopy(
+        "SQL Server ออกเลข Estimate และสร้าง R00 ภายใน transaction เดียว",
+        "SQL Server issues the estimate number and creates R00 in one transaction",
+        "SQL Server が見積番号を発行し、R00 を1回のトランザクションで作成します",
+      )}
       size="lg"
       onClose={onClose}
       footer={
@@ -1240,9 +1210,7 @@ function CreateEstimateModal({
             </span>
           </div>
           <details className="span-2">
-            <summary>
-              <LocalizedText text={"ปรับผู้ประเมิน กำหนดส่ง หรือ Contingency"} />
-            </summary>
+            <summary>{estimateCopy("ปรับผู้ประเมิน กำหนดส่ง หรือ Contingency", "Change the estimator, due date or contingency", "見積担当・期限・予備費を変更")}</summary>
             <div className="form-grid two" style={{ marginTop: 12 }}>
               <Field label="Estimate owner *" hint="Also becomes the inquiry's owner">
                 <select value={form.ownerId} onChange={(event) => setForm((current) => ({ ...current, ownerId: Number(event.target.value) }))}>
@@ -1287,7 +1255,6 @@ function ProductionEstimateWorkspace({
   onBack,
   onListChanged,
 }: Props & { estimateId: number; tab: WorkspaceTab; setTab: (tab: WorkspaceTab) => void; onBack: () => void; onListChanged: () => Promise<void> }) {
-  const v2 = useEstimateLook() === "v2";
   const uiText = useUiText();
   const [workspace, setWorkspace] = useState<EstimateCostWorkspace | null>(null);
   const [classificationDirty, setClassificationDirty] = useState(false);
@@ -1304,6 +1271,12 @@ function ProductionEstimateWorkspace({
   }, []);
   const [costFocus, setCostFocus] = useState<string | null>(null);
   const clearCostFocus = useCallback(() => setCostFocus(null), []);
+  /* Where an issue shortcut sends the Labor tab: a line to show, or the engineering discipline to add an activity in. */
+  const [laborFocus, setLaborFocus] = useState<LaborFocus | null>(null);
+  const clearLaborFocus = useCallback(() => setLaborFocus(null), []);
+  /* Which group of the Validation tab a header pill asked for. */
+  const [validationFocus, setValidationFocus] = useState<"blocking" | "advisory" | null>(null);
+  const clearValidationFocus = useCallback(() => setValidationFocus(null), []);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -1579,10 +1552,65 @@ Remove this module and all ${group.lines.length} cost items?`,
   const lineCount = workspace.costItems.length + workspace.manhourLines.length + workspace.expenseLines.length + workspace.otherCostLines.length;
   const currentLate = header.dueDate < businessDate() && !["Approved", "Locked"].includes(header.status);
   const validationCount = workspace.validationIssues.length;
-  const criticalIssues = workspace.validationIssues.filter(isCriticalValidationIssue);
-  const warningIssues = workspace.validationIssues.filter((issue) => !isCriticalValidationIssue(issue));
+  const { blocking: criticalIssues, advisory: warningIssues } = estimateIssueGroups(workspace.validationIssues);
   const criticalCount = criticalIssues.length;
   const warningCount = warningIssues.length;
+  /*
+   * An issue's shortcut (QA 2026-11-27): the tab that holds it, with the line in view and marked. The missing engineering
+   * man-hour opens an engineering discipline of the Labor tab with a new activity row ready, never Installation, whose
+   * lines the server rule does not count. edit also opens the line's editor when this person may change it, as the
+   * Validation tab always did.
+   */
+  const engineeringDiscipline = () =>
+    estimateEngineeringDiscipline({
+      ownSections: capabilities.canEditAllSections
+        ? []
+        : workspace.assignments.filter((assignment) => assignment.ownerId === bootstrap.user.id || assignment.supportId === bootstrap.user.id).map((assignment) => assignment.section),
+      usedDisciplines: [...workspace.manhourLines, ...workspace.expenseLines].map((line) => line.discipline),
+    });
+  const openIssue = (issue: EstimateCostWorkspace["validationIssues"][number], edit: boolean) => {
+    setTab(estimateIssueTab(issue));
+    if (issue.code === "engineering_manhour_required") {
+      setLaborFocus({ kind: "add", discipline: engineeringDiscipline() });
+      return;
+    }
+    const cost = workspace.costItems.find((line) => issue.entityType === "CostItem" && line.id === issue.entityId);
+    const manhour = workspace.manhourLines.find((line) => issue.entityType === "ManhourLine" && line.id === issue.entityId);
+    const expense = workspace.expenseLines.find((line) => issue.entityType === "ExpenseLine" && line.id === issue.entityId);
+    const other = workspace.otherCostLines.find((line) => issue.entityType === "OtherCostLine" && line.id === issue.entityId);
+    if (cost) setCostFocus(`line:${cost.id}`);
+    if (manhour) setLaborFocus({ kind: "manhour", id: manhour.id });
+    if (expense) setLaborFocus({ kind: "expense", id: expense.id });
+    if (!edit) return;
+    if (cost?.canEdit) {
+      setCostSeed({});
+      setCostEditor(cost);
+    }
+    if (manhour?.canEdit) {
+      setManhourSeed({});
+      setManhourEditor(manhour);
+    }
+    if (expense?.canEdit) {
+      setExpenseSeed({});
+      setExpenseEditor(expense);
+    }
+    if (other && capabilities.canEditOtherCosts) setOtherEditor(other);
+  };
+  /** What the first blocking issue is about, in a few words, for the header's shortcut. */
+  const issuePlace = (issue: EstimateCostWorkspace["validationIssues"][number]) => {
+    if (issue.code === "engineering_manhour_required") return estimateCopy("ค่าแรงวิศวกรรม", "engineering man-hour", "技術工数");
+    if (issue.code === "empty_estimate") return estimateCopy("รายการแรก", "the first line", "最初の明細");
+    const cost = issue.entityType === "CostItem" ? workspace.costItems.find((line) => line.id === issue.entityId) : undefined;
+    if (cost) return cost.itemCode || cost.description;
+    if (issue.entityType === "ManhourLine") return workspace.manhourLines.find((line) => line.id === issue.entityId)?.activity ?? null;
+    if (issue.entityType === "ExpenseLine") return workspace.expenseLines.find((line) => line.id === issue.entityId)?.description ?? null;
+    if (issue.entityType === "OtherCostLine") return workspace.otherCostLines.find((line) => line.id === issue.entityId)?.description ?? null;
+    return null;
+  };
+  const openValidation = (group: "blocking" | "advisory") => {
+    setValidationFocus(group);
+    setTab("validation");
+  };
   const exportWorkspace = () => {
     if (header.status !== "Approved") return;
     const rows: (string | number | null)[][] = [
@@ -1858,8 +1886,8 @@ Remove this module and all ${group.lines.length} cost items?`,
         ? copy("บันทึกการจัดหมวดก่อนส่งตรวจ", "Save the category changes before submitting", "提出前に分類を保存")
         : undefined;
 
-  /* V2 (DESIGN.md 0.4): one filled button for the step that moves the estimate forward, the others under More actions. */
-  const v2Actions: Record<EstimateHeaderAction, HeaderAction | null> = {
+  /* DESIGN.md 0.4: one filled button for the step that moves the estimate forward, the others under More actions. */
+  const headerActions: Record<EstimateHeaderAction, HeaderAction | null> = {
     approve: capabilities.canApprove
       ? { key: "approve", label: uiText("Approve"), icon: "check", guide: "estimate.approve", disabled: busy || criticalCount > 0 || classificationDirty, onClick: () => setWorkflowAction("approve") }
       : null,
@@ -1891,18 +1919,18 @@ Remove this module and all ${group.lines.length} cost items?`,
       ? { key: "request-revision", label: uiText("Request Revision"), icon: "arrowLeft", disabled: busy, onClick: () => setWorkflowAction("request-revision") }
       : null,
   };
-  const v2PrimaryKey = estimatePrimaryAction({
-    approve: Boolean(v2Actions.approve),
-    submit: Boolean(v2Actions.submit),
-    exportErp: Boolean(v2Actions["export-erp"]),
-    createRevision: Boolean(v2Actions["create-revision"]),
-    requestRevision: Boolean(v2Actions["request-revision"]),
+  const primaryKey = estimatePrimaryAction({
+    approve: Boolean(headerActions.approve),
+    submit: Boolean(headerActions.submit),
+    exportErp: Boolean(headerActions["export-erp"]),
+    createRevision: Boolean(headerActions["create-revision"]),
+    requestRevision: Boolean(headerActions["request-revision"]),
   });
-  const v2Primary = v2PrimaryKey ? v2Actions[v2PrimaryKey] : null;
-  const v2More: HeaderAction[] = [
+  const primaryAction = primaryKey ? headerActions[primaryKey] : null;
+  const moreActions: HeaderAction[] = [
     ...(["submit", "approve", "request-revision", "create-revision", "export-erp"] as const)
-      .map((key) => v2Actions[key])
-      .filter((action): action is HeaderAction => action !== null && action.key !== v2PrimaryKey),
+      .map((key) => headerActions[key])
+      .filter((action): action is HeaderAction => action !== null && action.key !== primaryKey),
     {
       key: "export-excel",
       label: uiText("Export Excel"),
@@ -1931,16 +1959,38 @@ Remove this module and all ${group.lines.length} cost items?`,
       ))}
     </ol>
   );
+  /* Blocking and advisory apart (QA 2026-11-27): red goes straight to the first blocking item, amber opens the advisory
+     group of the Validation tab. The counts are the server's own severities. */
+  const firstBlocker = criticalIssues[0];
+  const firstPlace = firstBlocker ? issuePlace(firstBlocker) : null;
   const checksChip = validationCount ? (
-    <button className={`est-issue ${criticalCount ? "red" : "amber"}`} type="button" onClick={() => setTab("validation")}>
-      <Icon name="alertTriangle" />
-      {[
-        criticalCount ? copy(`${criticalCount} ต้องแก้ก่อนส่ง`, `${criticalCount} to fix before submitting`, `提出前に${criticalCount}件修正`) : "",
-        warningCount ? copy(`${warningCount} คำเตือน`, `${warningCount} warning(s)`, `警告${warningCount}件`) : "",
-      ]
-        .filter(Boolean)
-        .join(" · ")}
-    </button>
+    <>
+      {firstBlocker ? (
+        <button
+          className="est-issue red"
+          type="button"
+          data-guide="estimate.blockers"
+          title={copy("ต้องแก้ก่อนส่งตรวจหรืออนุมัติ", "Must be fixed before submitting or approving", "提出・承認の前に修正が必要")}
+          onClick={() => openIssue(firstBlocker, false)}
+        >
+          <Icon name="alertCircle" />
+          <span>{copy(`${criticalCount} ต้องแก้ก่อนส่ง`, `${criticalCount} to fix before submitting`, `提出前に${criticalCount}件修正`)}</span>
+          {firstPlace ? <span className="est-issue-go">{copy(`ไปที่ ${firstPlace}`, `Go to ${firstPlace}`, `${firstPlace} へ`)}</span> : null}
+          <Icon name="arrowRight" />
+        </button>
+      ) : null}
+      {warningCount ? (
+        <button
+          className="est-issue amber"
+          type="button"
+          title={copy("คำเตือนไม่ขวางการส่งตรวจหรืออนุมัติ", "Warnings do not block submitting or approving", "警告は提出・承認を妨げません")}
+          onClick={() => openValidation("advisory")}
+        >
+          <Icon name="alertTriangle" />
+          {copy(`${warningCount} คำเตือน · ไม่บังคับ`, `${warningCount} advisory`, `注意 ${warningCount}件 · 任意`)}
+        </button>
+      ) : null}
+    </>
   ) : (
     <span className="est-issue green">
       <Icon name="checkCircle" />
@@ -1962,175 +2012,53 @@ Remove this module and all ${group.lines.length} cost items?`,
           <Icon name="chevronRight" />
           <span>{header.number}</span>
         </div>
-        {v2 ? (
-          <EstimateHeaderV2
-            title={header.projectName}
-            badges={
-              <>
-                <Badge tone={statusView.tone}>
-                  <span>{statusView.label}</span>
-                </Badge>
-                <span className="pill mono">{revisionCode(header.revision)}</span>
-              </>
-            }
-            meta={
-              <>
-                <span className="mono">
-                  <strong>{header.number}</strong>
-                </span>
-                <span>
-                  {header.customerCode} — {header.customerName}
-                </span>
-                <span className="mono">Inquiry {header.inquiryNumber}</span>
-                <span>
-                  <LocalizedText text="Estimate owner" />: <strong>{header.ownerName}</strong>
-                </span>
-                <span>
-                  <LocalizedText text="Due" />: <strong className={currentLate ? "red-text" : undefined}>{formatDate(header.dueDate)}</strong>
-                  {isClosedEstimateStatus(header.status) ? null : <em className={currentLate ? "red-text" : undefined}> · {dueDistance(header.dueDate, businessDate())}</em>}
-                </span>
-              </>
-            }
-            viewers={<RecordViewers viewers={viewers} describe={describeLine} />}
-            primary={v2Primary}
-            more={v2More}
-            moreMeta={
-              <>
-                <LocalizedText text="Created" />: {formatDate(header.createdDate)}
-              </>
-            }
-            destructive={
-              <DocumentLifecycleButton
-                kind="estimates"
-                id={header.id}
-                notify={notify}
-                onChanged={async () => {
-                  onBack();
-                  await refreshBootstrap();
-                }}
-              />
-            }
-          />
-        ) : (
-          <>
-            <header className="est-head">
-              <div className="est-head-text">
-                <div className="est-title">
-                  <h1>{header.projectName}</h1>
-                  <Badge tone={statusView.tone}>
-                    <span>{statusView.label}</span>
-                  </Badge>
-                </div>
-                <div className="est-meta">
-                  <span className="mono">
-                    <strong>
-                      {header.number} · {revisionCode(header.revision)}
-                    </strong>
-                  </span>
-                  <span>
-                    {header.customerCode} — {header.customerName}
-                  </span>
-                  <span className="mono">Inquiry {header.inquiryNumber}</span>
-                  <span>
-                    <LocalizedText text="Estimate owner" />: <strong>{header.ownerName}</strong>
-                  </span>
-                  <span>
-                    <LocalizedText text="Due" />: <strong className={currentLate ? "red-text" : undefined}>{formatDate(header.dueDate)}</strong>
-                    {isClosedEstimateStatus(header.status) ? null : <em className={currentLate ? "red-text" : undefined}> · {dueDistance(header.dueDate, businessDate())}</em>}
-                  </span>
-                </div>
-              </div>
-              <div className="est-head-actions">
-                <RecordViewers viewers={viewers} describe={describeLine} />
-                <details className="estimate-more est-menu">
-                  <summary className="btn default est-icon-btn" aria-label={copy("ตัวเลือกเพิ่มเติม", "More options", "その他の操作")} title={copy("ตัวเลือกเพิ่มเติม", "More options", "その他の操作")}>
-                    <Icon name="more" />
-                  </summary>
-                  <div className="estimate-more-content">
-                    <div className="estimate-document-meta">
-                      <span>
-                        <LocalizedText text="Created" />: {formatDate(header.createdDate)}
-                      </span>
-                    </div>
-                    <button
-                      className="btn default"
-                      type="button"
-                      disabled={header.status !== "Approved"}
-                      title={header.status !== "Approved" ? "Approve the estimate before export" : undefined}
-                      onClick={exportWorkspace}
-                    >
-                      <Icon name="download" />
-                      <LocalizedText text={"Export Excel"} />
-                    </button>
-                    <button
-                      className="btn default"
-                      type="button"
-                      disabled={loading || busy}
-                      onClick={() => {
-                        void load();
-                      }}
-                    >
-                      <Icon name="refresh" />
-                      <LocalizedText text={"Refresh"} />
-                    </button>
-                    <DocumentLifecycleButton
-                      kind="estimates"
-                      id={header.id}
-                      notify={notify}
-                      onChanged={async () => {
-                        onBack();
-                        await refreshBootstrap();
-                      }}
-                    />
-                  </div>
-                </details>
-                {capabilities.canSubmit ? (
-                  <button
-                    className="btn primary"
-                    type="button"
-                    data-guide="estimate.submit"
-                    disabled={busy || criticalCount > 0 || classificationDirty}
-                    title={submitBlocker}
-                    onClick={() => setWorkflowAction("submit")}
-                  >
-                    <Icon name="send" />
-                    <LocalizedText text={"Submit Review"} />
-                  </button>
-                ) : null}
-                {capabilities.canRequestRevision ? (
-                  <button className="btn warn" type="button" disabled={busy} onClick={() => setWorkflowAction("request-revision")}>
-                    <Icon name="refresh" />
-                    <LocalizedText text={"Request Revision"} />
-                  </button>
-                ) : null}
-                {capabilities.canCreateRevision ? (
-                  <button className="btn default" type="button" disabled={busy} onClick={() => setWorkflowAction("create-revision")}>
-                    <Icon name="gitBranch" />
-                    <LocalizedText text={"Create Revision"} />
-                  </button>
-                ) : null}
-                {approved ? (
-                  <button
-                    className="btn primary"
-                    type="button"
-                    disabled={busy || !erpExport}
-                    title={erpExport ? undefined : copy("ดูสิ่งที่ยังขาดได้ในแท็บสรุป", "The summary tab shows what is still missing", "不足点はサマリーで確認できます")}
-                    onClick={() => erpExport?.run()}
-                  >
-                    <Icon name="download" />
-                    {copy("Export ไป ERP", "Export to ERP", "ERPへ出力")}
-                  </button>
-                ) : null}
-                {capabilities.canApprove ? (
-                  <button className="btn success" type="button" data-guide="estimate.approve" disabled={busy || criticalCount > 0 || classificationDirty} onClick={() => setWorkflowAction("approve")}>
-                    <Icon name="checkCircle" />
-                    <LocalizedText text={"Approve"} />
-                  </button>
-                ) : null}
-              </div>
-            </header>
-          </>
-        )}
+        <EstimateHeaderV2
+          title={header.projectName}
+          code={
+            <span className="pge-head-no mono">
+              {header.number} · {revisionCode(header.revision)}
+            </span>
+          }
+          badges={
+            <Badge tone={statusView.tone}>
+              <span>{statusView.label}</span>
+            </Badge>
+          }
+          meta={
+            <>
+              <span>
+                {header.customerCode} — {header.customerName}
+              </span>
+              <span className="mono">Inquiry {header.inquiryNumber}</span>
+              <span>
+                <LocalizedText text="Estimate owner" />: <strong>{header.ownerName}</strong>
+              </span>
+              <span>
+                <LocalizedText text="Due" />: <strong className={currentLate ? "red-text" : undefined}>{formatDate(header.dueDate)}</strong>
+                {isClosedEstimateStatus(header.status) ? null : <em className={currentLate ? "red-text" : undefined}> · {dueDistance(header.dueDate, businessDate())}</em>}
+              </span>
+            </>
+          }
+          viewers={<RecordViewers viewers={viewers} describe={describeLine} />}
+          primary={primaryAction}
+          more={moreActions}
+          moreMeta={
+            <>
+              <LocalizedText text="Created" />: {formatDate(header.createdDate)}
+            </>
+          }
+          destructive={
+            <DocumentLifecycleButton
+              kind="estimates"
+              id={header.id}
+              notify={notify}
+              onChanged={async () => {
+                onBack();
+                await refreshBootstrap();
+              }}
+            />
+          }
+        />
         {header.archived ? (
           <div className="info-strip">
             <Icon name="lock" />
@@ -2183,97 +2111,45 @@ Remove this module and all ${group.lines.length} cost items?`,
             }}
           />
         ) : null}
-        {v2 ? (
-          <>
-            <section className="pge-flow" aria-label={copy("ขั้นตอน", "Workflow", "ワークフロー")}>
-              {railList}
-              {checksChip}
-              {reviewNote}
-            </section>
-            <PegasusSummaryBar
-              label={copy("ภาพรวมต้นทุน", "Cost overview", "原価概要")}
-              cells={[
-                ...segments.map((segment) => ({
-                  key: segment.key,
-                  label: segment.label,
-                  color: segment.color,
-                  value: formatMoney(segment.value),
-                  onClick: () => setTab(segment.tab),
-                  hint: segmentBase > 0 && segment.value > 0 ? `${Math.round((segment.value / segmentBase) * 100)}%` : undefined,
-                  note: segment.note || undefined,
-                })),
-                {
-                  key: "total",
-                  total: true,
-                  label: copy("ต้นทุนรวม", "Total cost", "原価合計"),
-                  value: formatMoney(totals.total),
-                  hint: revisionCode(header.revision),
-                  note:
-                    previousTotal === null
-                      ? copy("ต้นทุนภายใน", "Internal cost", "社内原価")
-                      : revisionDelta === 0
-                        ? copy(`เท่ากับ ${revisionCode(header.revision - 1)}`, `Same as ${revisionCode(header.revision - 1)}`, `${revisionCode(header.revision - 1)} と同額`)
-                        : `${revisionDelta > 0 ? "+" : "−"}${formatMoney(Math.abs(revisionDelta))} ${copy("จาก", "vs", "前版比")} ${revisionCode(header.revision - 1)}`,
-                },
-              ]}
-            />
-          </>
-        ) : (
-          <>
-            <section className="panel est-overview" aria-label={copy("ภาพรวมต้นทุน", "Cost overview", "原価概要")}>
-              <div className="est-overview-main">
-                <div className="est-overview-top">
-                  {railList}
-                  {checksChip}
-                </div>
-                {reviewNote}
-                {segmentBase > 0 ? (
-                  <div
-                    className="est-costbar"
-                    role="img"
-                    aria-label={segments
-                      .filter((segment) => segment.value > 0)
-                      .map((segment) => `${segment.label} ${formatMoney(segment.value)}`)
-                      .join(" · ")}
-                  >
-                    {segments.map((segment) => (segment.value > 0 ? <i key={segment.key} style={{ width: `${(segment.value / segmentBase) * 100}%`, background: segment.color }} /> : null))}
-                  </div>
-                ) : (
-                  <div className="est-costbar empty">
-                    <span>{copy("ยังไม่มีต้นทุน", "No cost yet", "原価なし")}</span>
-                  </div>
-                )}
-                <div className="est-legend">
-                  {segments.map((segment) => (
-                    <button key={segment.key} type="button" className="est-legend-item" onClick={() => setTab(segment.tab)}>
-                      <span>
-                        <i style={{ background: segment.color }} />
-                        {segment.label}
-                      </span>
-                      <strong>{formatMoney(segment.value)}</strong>
-                      {segment.note ? <em>{segment.note}</em> : null}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="est-total">
-                <span>{copy("ต้นทุนรวมโดยประมาณ", "Total estimated cost", "見積原価合計")}</span>
-                <strong>{formatMoney(totals.total)}</strong>
-                {previousTotal !== null ? (
-                  <span className={revisionDelta > 0 ? "est-delta up" : revisionDelta < 0 ? "est-delta down" : "est-delta"}>
-                    {revisionDelta === 0
-                      ? copy(`เท่ากับ ${revisionCode(header.revision - 1)}`, `Same as ${revisionCode(header.revision - 1)}`, `${revisionCode(header.revision - 1)} と同額`)
-                      : `${revisionDelta > 0 ? "+" : "−"}${formatMoney(Math.abs(revisionDelta))} ${copy("จาก", "vs", "前版比")} ${revisionCode(header.revision - 1)}`}
-                  </span>
-                ) : null}
-                <span>
-                  {copy("ต้นทุนภายใน", "Internal cost", "社内原価")} · {revisionCode(header.revision)}
-                </span>
-              </div>
-            </section>
-          </>
-        )}
-        {approved ? (
+        <EstimateWorkspaceStrip
+          total={formatMoney(totals.total)}
+          totalNote={
+            previousTotal === null
+              ? `${revisionCode(header.revision)} · ${copy("ต้นทุนภายใน", "Internal cost", "社内原価")}`
+              : revisionDelta === 0
+                ? copy(`เท่ากับ ${revisionCode(header.revision - 1)}`, `Same as ${revisionCode(header.revision - 1)}`, `${revisionCode(header.revision - 1)} と同額`)
+                : `${revisionDelta > 0 ? "+" : "−"}${formatMoney(Math.abs(revisionDelta))} ${copy("จาก", "vs", "前版比")} ${revisionCode(header.revision - 1)}`
+          }
+          breakdown={segments.map((segment) => ({
+            key: segment.key,
+            label: segment.label,
+            color: segment.color,
+            value: formatMoney(segment.value),
+            onClick: () => setTab(segment.tab),
+            hint: segmentBase > 0 && segment.value > 0 ? `${Math.round((segment.value / segmentBase) * 100)}%` : undefined,
+            note: segment.note || undefined,
+          }))}
+          checks={checksChip}
+          rail={railList}
+          review={reviewNote}
+        />
+        {lineCount === 0 && capabilities.canEditAllSections && !startDismissed ? (
+          <EstimateStartPanel workspace={workspace} busy={busy} onCopy={copyFromEstimate} canAssign={capabilities.canManageAssignments} onOpenTab={setTab} onDismiss={() => setStartDismissed(true)} />
+        ) : null}
+        <Tabs
+          active={onSummary ? "summary" : tab}
+          onChange={setTab}
+          tabs={[
+            { id: "summary", label: copy("สรุป", "Cost summary", "原価サマリー"), raw: true },
+            { id: "cost", label: copy("วัสดุและอุปกรณ์", "Cost Items", "原価明細"), count: workspace.costItems.length, raw: true },
+            { id: "manhour", label: copy("ค่าแรง", "Labor", "労務費"), count: workspace.manhourLines.length, raw: true },
+            { id: "other", label: copy("ค่าใช้จ่ายอื่น", "Other costs", "その他費用"), count: workspace.otherCostLines.length, raw: true },
+            { id: "validation", label: copy("ตรวจสอบ", "Validation", "検証"), count: validationCount, raw: true },
+            { id: "assignment", label: copy("ผู้รับผิดชอบ", "Assignment", "担当"), count: workspace.assignments.length, raw: true },
+            { id: "revision", label: copy("Revision", "Revision history", "改訂履歴"), raw: true },
+          ]}
+        />
+        {approved && onSummary ? (
           <section className="panel est-handoff" aria-label={copy("ส่งต่อ", "Hand-off", "引き継ぎ")}>
             <div className="est-handoff-title">
               <strong>{copy("ส่งต่อ", "Hand-off", "引き継ぎ")}</strong>
@@ -2323,22 +2199,6 @@ Remove this module and all ${group.lines.length} cost items?`,
             </div>
           </section>
         ) : null}
-        {lineCount === 0 && capabilities.canEditAllSections && !startDismissed ? (
-          <EstimateStartPanel workspace={workspace} busy={busy} onCopy={copyFromEstimate} canAssign={capabilities.canManageAssignments} onOpenTab={setTab} onDismiss={() => setStartDismissed(true)} />
-        ) : null}
-        <Tabs
-          active={onSummary ? "summary" : tab}
-          onChange={setTab}
-          tabs={[
-            { id: "summary", label: copy("สรุป", "Cost summary", "原価サマリー"), raw: true },
-            { id: "cost", label: copy("วัสดุและอุปกรณ์", "Cost Items", "原価明細"), count: workspace.costItems.length, raw: true },
-            { id: "manhour", label: copy("ค่าแรง", "Labor", "労務費"), count: workspace.manhourLines.length, raw: true },
-            { id: "other", label: copy("ค่าใช้จ่ายอื่น", "Other costs", "その他費用"), count: workspace.otherCostLines.length, raw: true },
-            { id: "validation", label: copy("ตรวจสอบ", "Validation", "検証"), count: validationCount, raw: true },
-            { id: "assignment", label: copy("ผู้รับผิดชอบ", "Assignment", "担当"), count: workspace.assignments.length, raw: true },
-            { id: "revision", label: copy("Revision", "Revision history", "改訂履歴"), raw: true },
-          ]}
-        />
 
         {onSummary && inReview ? (
           <EstimateReviewSummary
@@ -2352,7 +2212,18 @@ Remove this module and all ${group.lines.length} cost items?`,
             }}
           />
         ) : null}
-        {onSummary && header.status === "Revision Required" ? <EstimateNextSteps workspace={workspace} busy={busy} onOpen={setTab} onSubmit={() => setWorkflowAction("submit")} /> : null}
+        {onSummary && header.status === "Revision Required" ? (
+          <EstimateNextSteps
+            workspace={workspace}
+            busy={busy}
+            onOpen={setTab}
+            onAddEffort={() => {
+              setTab("manhour");
+              setLaborFocus({ kind: "add", discipline: engineeringDiscipline() });
+            }}
+            onSubmit={() => setWorkflowAction("submit")}
+          />
+        ) : null}
         <div ref={sheetRef} hidden={!onSummary || (inReview && !sheetOpen)}>
           <EstimateErpSheetPanel
             workspace={workspace}
@@ -2497,6 +2368,8 @@ Remove this module and all ${group.lines.length} cost items?`,
             bootstrap={bootstrap}
             workspace={workspace}
             busy={busy}
+            focus={laborFocus}
+            onFocusHandled={clearLaborFocus}
             onNewPackage={setPackageEditorFor}
             onAddManhour={(seed) => {
               setManhourSeed(seed);
@@ -2578,31 +2451,7 @@ Remove this module and all ${group.lines.length} cost items?`,
           />
         ) : null}
         {tab === "assignment" ? <EstimateAssignmentTab workspace={workspace} onAssign={() => setAssignmentCreateOpen(true)} onEdit={setAssignmentEditor} /> : null}
-        {tab === "validation" ? (
-          <EstimateValidationTab
-            workspace={workspace}
-            onFix={(issue) => {
-              setTab(estimateIssueTab(issue));
-              const cost = workspace.costItems.find((line) => issue.entityType === "CostItem" && line.id === issue.entityId);
-              const manhour = workspace.manhourLines.find((line) => issue.entityType === "ManhourLine" && line.id === issue.entityId);
-              const expense = workspace.expenseLines.find((line) => issue.entityType === "ExpenseLine" && line.id === issue.entityId);
-              const other = workspace.otherCostLines.find((line) => issue.entityType === "OtherCostLine" && line.id === issue.entityId);
-              if (cost?.canEdit) {
-                setCostSeed({});
-                setCostEditor(cost);
-              }
-              if (manhour?.canEdit) {
-                setManhourSeed({});
-                setManhourEditor(manhour);
-              }
-              if (expense?.canEdit) {
-                setExpenseSeed({});
-                setExpenseEditor(expense);
-              }
-              if (other && capabilities.canEditOtherCosts) setOtherEditor(other);
-            }}
-          />
-        ) : null}
+        {tab === "validation" ? <EstimateValidationTab workspace={workspace} focus={validationFocus} onFocusHandled={clearValidationFocus} onFix={(issue) => openIssue(issue, true)} /> : null}
         {tab === "revision" ? (
           <div className="stack">
             <EstimateImportHistory key={header.rowVersion} estimateId={header.id} />
@@ -2891,7 +2740,20 @@ function costModuleGroups(lines: EstimateCostItem[]): CostModuleGroup[] {
   return [...groups.values()].sort((left, right) => left.categoryCode.localeCompare(right.categoryCode));
 }
 
-function EstimateNextSteps({ workspace, busy, onOpen, onSubmit }: { workspace: EstimateCostWorkspace; busy: boolean; onOpen: (tab: WorkspaceTab) => void; onSubmit: () => void }) {
+function EstimateNextSteps({
+  workspace,
+  busy,
+  onOpen,
+  onAddEffort,
+  onSubmit,
+}: {
+  workspace: EstimateCostWorkspace;
+  busy: boolean;
+  onOpen: (tab: WorkspaceTab) => void;
+  /** Opens an engineering discipline of the Labor tab with a new activity row (never Installation; QA 2026-11-27). */
+  onAddEffort: () => void;
+  onSubmit: () => void;
+}) {
   if (workspace.header.archived || workspace.header.status === "Cancelled") return null;
   const copy = (th: string, en: string, ja: string) => estimateUxCopy(currentLocale(), th, en, ja);
   const { capabilities } = workspace;
@@ -2959,7 +2821,7 @@ function EstimateNextSteps({ workspace, busy, onOpen, onSubmit }: { workspace: E
           {title}
         </button>
       ) : (
-        <button className="btn primary" type="button" onClick={() => onOpen(action.tab)}>
+        <button className="btn primary" type="button" onClick={() => (action.kind === "add-effort" ? onAddEffort() : onOpen(action.tab))}>
           <Icon name="arrowRight" />
           {title}
         </button>
@@ -3288,11 +3150,40 @@ function EstimateCostItemsTab({
   const pendingKey = pendingModule ? moduleKeyOf(pendingModule.categoryCode, pendingModule.module) : null;
   const showPending = Boolean(pendingModule && pendingKey && !groups.some((group) => group.key === pendingKey) && (category === "all" || category === pendingModule?.categoryCode));
 
+  /* An issue shortcut's line (QA 2026-11-27): shown in full (every category, no price/supplier filter, its module open),
+     scrolled into view, focused and marked for a few seconds. */
+  const [focusLine, setFocusLine] = useState<{ id: number; ready: boolean } | null>(null);
+  useEffect(() => {
+    if (!focusLine || focusLine.ready) return;
+    const timer = window.setTimeout(() => {
+      const row = document.querySelector<HTMLTableRowElement>(`tr[data-cost-line="${focusLine.id}"]`);
+      row?.scrollIntoView({ block: "center" });
+      row?.focus({ preventScroll: true });
+      setFocusLine({ id: focusLine.id, ready: true });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [focusLine, groups]);
+  useEffect(() => {
+    if (!focusLine?.ready) return;
+    const timer = window.setTimeout(() => setFocusLine(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [focusLine]);
   /* The module the summary asked for wins over whatever was folded before. */
   useEffect(() => {
     if (!focusModuleKey) return;
     const timer = window.setTimeout(() => {
       setCategory("all");
+      if (focusModuleKey.startsWith("line:")) {
+        const line = workspace.costItems.find((item) => item.id === Number(focusModuleKey.slice(5)));
+        if (line) {
+          const key = costGroupKeyOf(line);
+          setAttention("");
+          setCollapsed((current) => current.filter((item) => item !== key));
+          setFocusLine({ id: line.id, ready: false });
+        }
+        onFocusHandled();
+        return;
+      }
       if (focusModuleKey.startsWith("price-set:")) {
         const key = focusModuleKey.slice(10);
         const header = workspace.costItems.find((line) => line.priceSetKey === key && line.isPriceSet);
@@ -3919,8 +3810,11 @@ function EstimateCostItemsTab({
                     ...group.lines.map((line, index) => (
                       <tr
                         key={line.id}
+                        data-cost-line={line.id}
+                        tabIndex={-1}
                         className={
                           "item-row" +
+                          (focusLine?.id === line.id ? " est-row-focus" : "") +
                           (line.isPriceSet ? " price-set-header" : line.priceSetKey ? " price-set-component" : "") +
                           (dropMarker === line.id + ":before"
                             ? " cost-drop-before"
@@ -6120,41 +6014,75 @@ function EstimateAssignmentTab({ workspace, onAssign, onEdit }: { workspace: Est
   );
 }
 
-function EstimateValidationTab({ workspace, onFix }: { workspace: EstimateCostWorkspace; onFix: (issue: EstimateCostWorkspace["validationIssues"][number]) => void }) {
-  const criticalIssues = workspace.validationIssues.filter(isCriticalValidationIssue);
-  const warningIssues = workspace.validationIssues.filter((issue) => !isCriticalValidationIssue(issue));
-  const orderedIssues = [...criticalIssues, ...warningIssues];
+function EstimateValidationTab({
+  workspace,
+  focus,
+  onFocusHandled,
+  onFix,
+}: {
+  workspace: EstimateCostWorkspace;
+  focus: "blocking" | "advisory" | null;
+  onFocusHandled: () => void;
+  onFix: (issue: EstimateCostWorkspace["validationIssues"][number]) => void;
+}) {
+  const { blocking: criticalIssues, advisory: warningIssues } = estimateIssueGroups(workspace.validationIssues);
   const resultTone = criticalIssues.length ? "red" : warningIssues.length ? "amber" : "green";
   const resultIcon = criticalIssues.length || warningIssues.length ? "alertTriangle" : "checkCircle";
+  const copy = (th: string, en: string, ja: string) => estimateUxCopy(currentLocale(), th, en, ja);
+  const advisoryRef = useRef<HTMLDivElement>(null);
+  const blockingRef = useRef<HTMLDivElement>(null);
+  /* A header pill asked for one group: bring it into view (the advisory group sits under the blocking one). */
+  useEffect(() => {
+    if (!focus) return;
+    const timer = window.setTimeout(() => {
+      (focus === "advisory" ? advisoryRef : blockingRef).current?.scrollIntoView({ block: "start", behavior: "smooth" });
+      onFocusHandled();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [focus, onFocusHandled]);
+  const issueItem = (issue: EstimateCostWorkspace["validationIssues"][number], critical: boolean) => (
+    <li className={`check-item ${critical ? "error" : "warning"}`} key={`${issue.code}-${issue.entityType}-${issue.entityId}`}>
+      <Icon name={critical ? "alertCircle" : "alertTriangle"} />
+      <div style={{ flex: 1 }}>
+        <strong>{estimateIssueMessage(issue, currentLocale())}</strong>
+        <details>
+          <summary>{copy("รายละเอียดการตรวจ", "Validation details", "検証の詳細")}</summary>
+          <p>
+            {issue.message} · {issue.code} · {issue.entityType} #{issue.entityId}
+          </p>
+        </details>
+      </div>
+      {estimateIssueTab(issue) !== "validation" ? (
+        <button className="btn ghost sm" type="button" onClick={() => onFix(issue)}>
+          {issue.code === "engineering_manhour_required" ? copy("เพิ่มค่าแรงวิศวกรรม", "Add engineering man-hour", "技術工数を追加") : copy("เปิดจุดที่ต้องตรวจ", "Open affected section", "該当箇所を開く")}
+          <Icon name="arrowRight" />
+        </button>
+      ) : null}
+    </li>
+  );
   return (
     <section className="grid-main">
       <Panel title="Estimate Validation" subtitle="ตรวจโดย API/SQL Server ก่อน Submit และ Approve">
-        {orderedIssues.length ? (
-          <ul className="check-list">
-            {orderedIssues.map((issue) => {
-              const critical = isCriticalValidationIssue(issue);
-              return (
-                <li className={`check-item ${critical ? "error" : "warning"}`} key={`${issue.code}-${issue.entityType}-${issue.entityId}`}>
-                  <Icon name={critical ? "alertCircle" : "alertTriangle"} />
-                  <div style={{ flex: 1 }}>
-                    <strong>{estimateIssueMessage(issue, currentLocale())}</strong>
-                    <details>
-                      <summary>{estimateUxCopy(currentLocale(), "รายละเอียดการตรวจ", "Validation details", "検証の詳細")}</summary>
-                      <p>
-                        {issue.message} · {issue.code} · {issue.entityType} #{issue.entityId}
-                      </p>
-                    </details>
-                  </div>
-                  {estimateIssueTab(issue) !== "validation" ? (
-                    <button className="btn ghost sm" type="button" onClick={() => onFix(issue)}>
-                      {estimateUxCopy(currentLocale(), "เปิดจุดที่ต้องตรวจ", "Open affected section", "該当箇所を開く")}
-                      <Icon name="arrowRight" />
-                    </button>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
+        {criticalIssues.length || warningIssues.length ? (
+          <>
+            {/* Blocking first, then advisory: the server's own severities, shown apart (QA 2026-11-27). */}
+            <div className="est-issue-group" ref={blockingRef} data-guide="estimate.blockingGroup">
+              <h3 className={criticalIssues.length ? "red-text" : undefined}>
+                {copy(`ต้องแก้ก่อนส่งตรวจ (${criticalIssues.length})`, `Must fix before submitting (${criticalIssues.length})`, `提出前に修正が必要（${criticalIssues.length}）`)}
+              </h3>
+              {criticalIssues.length ? (
+                <ul className="check-list">{criticalIssues.map((issue) => issueItem(issue, true))}</ul>
+              ) : (
+                <p className="muted">{copy("ไม่มีรายการที่ขวางการส่งตรวจ", "Nothing blocks submitting", "提出を妨げる項目はありません")}</p>
+              )}
+            </div>
+            {warningIssues.length ? (
+              <div className="est-issue-group" ref={advisoryRef}>
+                <h3>{copy(`คำเตือน · ไม่บังคับ (${warningIssues.length})`, `Advisory · does not block (${warningIssues.length})`, `注意 · 任意（${warningIssues.length}）`)}</h3>
+                <ul className="check-list">{warningIssues.map((issue) => issueItem(issue, false))}</ul>
+              </div>
+            ) : null}
+          </>
         ) : (
           <div className="empty">
             <span className="empty-icon">

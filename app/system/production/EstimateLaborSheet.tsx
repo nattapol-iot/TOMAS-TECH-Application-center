@@ -33,6 +33,8 @@ import { ESTIMATE_OWNER_ROLES, hasRole, type RoleBearer } from "../../../backend
 
 export type LaborSeed = Partial<Pick<EstimateManhourInput, "package" | "costType" | "provider" | "discipline">>;
 export type LaborExpenseSeed = { package?: string; costType?: EstimateManhourInput["costType"]; discipline?: EstimateDiscipline };
+/** Where an issue shortcut sends the Labor tab (QA 2026-11-27): a line to show, or a discipline to add an activity in. */
+export type LaborFocus = { kind: "add"; discipline: EstimateDiscipline } | { kind: "manhour" | "expense"; id: number };
 
 export type EngineeringRateOption = {
   id: number;
@@ -147,10 +149,14 @@ export function EstimateLaborTab({
   onRemoveExpense,
   onLaborLibraryChanged,
   onSaveEffort,
+  focus = null,
+  onFocusHandled,
 }: {
   bootstrap: BootstrapData;
   workspace: EstimateCostWorkspace;
   busy: boolean;
+  focus?: LaborFocus | null;
+  onFocusHandled?: () => void;
   onNewPackage: (discipline: EstimateDiscipline) => void;
   onAddManhour: (seed: LaborSeed) => void;
   onQuickAddManhour: (input: EstimateManhourInput) => Promise<boolean>;
@@ -262,6 +268,51 @@ export function EstimateLaborTab({
       remark: "",
     });
   };
+  /*
+   * An issue shortcut (QA 2026-11-27). "add" opens that discipline with a new activity row ready (its activity box takes
+   * the focus), or only opens it for someone who cannot add; a line opens its discipline, scrolls to the line, focuses it
+   * and marks it for a few seconds.
+   */
+  const [focusRow, setFocusRow] = useState<{ key: string; ready: boolean } | null>(null);
+  // Only a new focus request runs the jump; the helpers it calls are read from the latest render.
+  const applyFocus = useRef<(request: LaborFocus) => void>(() => undefined);
+  useEffect(() => {
+    applyFocus.current = (request) => {
+      if (request.kind === "add") {
+        if (canAddManhour) startQuickRow(request.discipline);
+        else setOpenState(request.discipline);
+        setFocusRow({ key: `discipline-${request.discipline}`, ready: false });
+      } else {
+        const line = request.kind === "manhour" ? workspace.manhourLines.find((item) => item.id === request.id) : workspace.expenseLines.find((item) => item.id === request.id);
+        if (line) {
+          setOpenState(sectionOf(line));
+          setFocusRow({ key: `${request.kind}-${line.id}`, ready: false });
+        }
+      }
+      onFocusHandled?.();
+    };
+  });
+  useEffect(() => {
+    if (!focus) return;
+    const timer = window.setTimeout(() => applyFocus.current(focus), 0);
+    return () => window.clearTimeout(timer);
+  }, [focus]);
+  useEffect(() => {
+    if (!focusRow || focusRow.ready) return;
+    const timer = window.setTimeout(() => {
+      const row = document.querySelector<HTMLTableRowElement>(`tr[data-labor-row="${focusRow.key}"]`);
+      row?.scrollIntoView({ block: "center" });
+      if (!focusRow.key.startsWith("discipline-")) row?.focus({ preventScroll: true });
+      setFocusRow({ key: focusRow.key, ready: true });
+    }, 50);
+    return () => window.clearTimeout(timer);
+  }, [focusRow]);
+  useEffect(() => {
+    if (!focusRow?.ready) return;
+    const timer = window.setTimeout(() => setFocusRow(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [focusRow]);
+  const focusClass = (key: string) => (focusRow?.key === key ? " est-row-focus" : "");
   const updateQuick = <K extends keyof QuickDraft>(key: K, value: QuickDraft[K]) => setQuickDraft((current) => (current ? { ...current, [key]: value } : current));
   const quickValid = Boolean(
     quickDraft &&
@@ -356,7 +407,7 @@ export function EstimateLaborTab({
     );
 
   const manhourRow = (line: EstimateManhourLine) => (
-    <tr className="est-lab-row" key={`manhour-${line.id}`}>
+    <tr className={"est-lab-row" + focusClass(`manhour-${line.id}`)} key={`manhour-${line.id}`} data-labor-row={`manhour-${line.id}`} tabIndex={-1}>
       <td className="est-lab-indent" title={line.activity}>
         {line.activity}
       </td>
@@ -390,7 +441,7 @@ export function EstimateLaborTab({
     </tr>
   );
   const expenseRow = (line: EstimateExpenseLine) => (
-    <tr className="est-lab-row est-lab-exp" key={`expense-${line.id}`}>
+    <tr className={"est-lab-row est-lab-exp" + focusClass(`expense-${line.id}`)} key={`expense-${line.id}`} data-labor-row={`expense-${line.id}`} tabIndex={-1}>
       <td colSpan={4} className="est-lab-indent" title={line.description}>
         <span className="est-type-pill">{t(line.expenseType)}</span>
         {line.description}
@@ -576,7 +627,7 @@ export function EstimateLaborTab({
     const { manhours, labor, site, manDays } = summary(section);
     const discipline = section === "unassigned" ? null : section;
     return (
-      <tr className={isOpen ? "est-lab-disc open" : "est-lab-disc"} key={`discipline-${section}`}>
+      <tr className={(isOpen ? "est-lab-disc open" : "est-lab-disc") + focusClass(`discipline-${section}`)} key={`discipline-${section}`} data-labor-row={`discipline-${section}`}>
         <td colSpan={columnCount}>
           <div className="est-lab-line">
             <button type="button" className="est-lab-toggle" aria-expanded={isOpen} onClick={() => setOpenState(isOpen ? "none" : section)}>

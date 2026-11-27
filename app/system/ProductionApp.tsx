@@ -1707,7 +1707,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                 </SalesLookScope>
               ) : null}
               {view === "estimates" ? (
-                <EstimateLookScope userId={bootstrap.user.id}>
+                <EstimateLookScope>
                   <ProductionEstimates key={preferredEstimateId ?? "estimate-list"} {...common} initialEstimateId={preferredEstimateId} onSelectEstimate={setPreferredEstimateId} />
                 </EstimateLookScope>
               ) : null}
@@ -1835,17 +1835,17 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                 </SalesLookScope>
               ) : null}
               {view === "price" ? (
-                <EstimateLookScope userId={bootstrap.user.id}>
+                <EstimateLookScope>
                   <ProductionPriceLibrary {...moduleProps} />
                 </EstimateLookScope>
               ) : null}
               {view === "quotations" ? (
-                <EstimateLookScope userId={bootstrap.user.id}>
+                <EstimateLookScope>
                   <ProductionSupplierQuotations {...moduleProps} />
                 </EstimateLookScope>
               ) : null}
               {view === "missing" ? (
-                <EstimateLookScope userId={bootstrap.user.id}>
+                <EstimateLookScope>
                   <ProductionWaitingSupplierPrice {...moduleProps} />
                 </EstimateLookScope>
               ) : null}
@@ -1935,12 +1935,12 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                 />
               ) : null}
               {view === "module-templates" ? (
-                <EstimateLookScope userId={bootstrap.user.id}>
+                <EstimateLookScope>
                   <ProductionModuleTemplates bootstrap={bootstrap} notify={setToast} />
                 </EstimateLookScope>
               ) : null}
               {view === "labor-packages" ? (
-                <EstimateLookScope userId={bootstrap.user.id}>
+                <EstimateLookScope>
                   <LaborPackageMaster bootstrap={bootstrap} />
                 </EstimateLookScope>
               ) : null}
