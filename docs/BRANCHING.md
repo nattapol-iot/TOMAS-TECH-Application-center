@@ -71,7 +71,7 @@ Types: `feat` · `fix` · `hotfix` · `chore` · `docs` · `refactor` · `test`
 **`main`**
 - Require PR before merging
 - Require 1 approving review
-- Require status checks: `lint-typecheck-test`, `backend-compile`, `docker-build`, `sql-integration`
+- Require status checks: `lint-typecheck-test`, `backend-compile`, `docker-build`, `node-sql-integration`
 - Block direct pushes (including admins)
 
 **`develop`**
@@ -83,5 +83,5 @@ Types: `feat` · `fix` · `hotfix` · `chore` · `docs` · `refactor` · `test`
 
 | Workflow | Triggers | Jobs |
 |----------|----------|------|
-| `ci.yml` | All PRs + pushes to `main`, `develop`, `feature/**`, `hotfix/**`, `release/**` | Lint/typecheck/test · Backend compile; Docker build · SQL integration on PRs to `main` or `develop` only |
+| `ci.yml` | All PRs + pushes to `main`, `develop`, `feature/**`, `hotfix/**`, `release/**` | Every job is placed by `pick-runner` (Mac runner `iot-ci` when online, else `ubuntu-24.04`). Lint/typecheck/test · Backend compile on every trigger; Docker build · Node SQL integration on PRs to `main` or `develop` and manual runs only |
 | `deploy.yml` | Push to `main` | Deploy (manual approval gate in GitHub Environment) |
