@@ -84,4 +84,4 @@ Types: `feat` · `fix` · `hotfix` · `chore` · `docs` · `refactor` · `test`
 | Workflow | Triggers | Jobs |
 |----------|----------|------|
 | `ci.yml` | All PRs + pushes to `main`, `develop`, `feature/**`, `hotfix/**`, `release/**` | Every job is placed by `pick-runner` (Mac runner `iot-ci` when online, else `ubuntu-24.04`). Lint/typecheck/test · Backend compile on every trigger; Docker build · Node SQL integration on PRs to `main` or `develop` and manual runs only |
-| `deploy.yml` | Push to `main` | Deploy (manual approval gate in GitHub Environment) |
+| `deploy.yml` | CI (`workflow_run`) succeeds for a push to `main`; manual dispatch | Deploy to the Mac mini runner `iot-team-center-macmini` in the `production` environment (branch policy only, no required reviewer: merging the PR is the approval) |
