@@ -243,32 +243,6 @@
   gap: 4px;
   white-space: nowrap;
 }
-.est-rail {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--fs-xs);
-  color: var(--muted);
-}
-.est-step {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.est-step + .est-step::before {
-  content: "";
-  width: 28px;
-  height: 2px;
-  margin: 0 8px;
-  background: var(--line);
-}
-.est-step.done + .est-step::before {
-  background: var(--green);
-}
 .est-dot {
   display: inline-flex;
   align-items: center;
@@ -282,26 +256,6 @@
   font-size: var(--fs-3xs);
   font-weight: 700;
   color: var(--muted);
-}
-.est-dot .icon {
-  font-size: 11px;
-}
-.est-step.done .est-dot {
-  background: var(--green);
-  border-color: var(--green);
-  color: var(--n-0);
-}
-.est-step.now {
-  color: var(--blue-text);
-  font-weight: 600;
-}
-.est-step.now .est-dot {
-  border-color: var(--blue);
-  color: var(--blue-text);
-  box-shadow: 0 0 0 3px var(--blue-soft);
-}
-.est-step.off {
-  text-decoration: line-through;
 }
 .est-issue {
   display: inline-flex;
@@ -334,7 +288,7 @@ button.est-issue {
   background: var(--green-soft);
   color: var(--green-text);
 }
-/* Who the estimate waits for, under the workflow rail (owner 2026-11-06). */
+/* Who is deciding or already decided the estimate. */
 .est-review {
   display: flex;
   align-items: center;
@@ -1116,6 +1070,9 @@ tr.est-lab-total > td {
   background: var(--red-soft);
   color: var(--red-text);
 }
+.est-erp-save {
+  flex-wrap: wrap;
+}
 .est-unsaved-dot {
   display: inline-flex;
   align-items: center;
@@ -1326,63 +1283,6 @@ select.est-unmapped {
 .est-review-empty {
   margin: 0;
   padding: 14px;
-}
-.est-review-pills {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-  font-size: var(--fs-xs);
-}
-.est-pill {
-  padding: 2px 10px;
-  border-radius: var(--r-pill);
-  font-size: var(--fs-2xs);
-  font-weight: 650;
-}
-.est-pill.red {
-  background: var(--red-soft);
-  color: var(--red-text);
-}
-.est-pill.amber {
-  background: var(--amber-soft);
-  color: var(--amber-text);
-}
-.est-pill.green {
-  background: var(--green-soft);
-  color: var(--green-text);
-}
-.est-issue-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.est-issue-list li {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 8px 0 8px 14px;
-  border-top: 1px solid var(--line-soft);
-  color: var(--ink);
-  font-size: var(--fs-sm);
-  position: relative;
-}
-.est-issue-list li::before {
-  content: "";
-  position: absolute;
-  top: 14px;
-  left: 0;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--r-pill);
-  background: var(--amber);
-}
-.est-issue-list li.err::before {
-  background: var(--red);
-}
-.est-issue-list li span {
-  flex: 1;
 }
 .est-review-text {
   margin: 0 0 10px;

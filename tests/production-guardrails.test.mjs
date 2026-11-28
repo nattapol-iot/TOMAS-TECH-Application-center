@@ -624,7 +624,7 @@ test("estimate revisions remain immutable and writes are record-scoped", async (
   assert.match(estimateScreen, /setExpenseSeed\(seed\)/);
   assert.match(estimateScreen, /EXPENSE_SECTION_BY_TYPE\[expenseType\]/);
   assert.match(estimateScreen, /issue\.severity\.trim\(\)\.toLowerCase\(\) === "error"/);
-  assert.match(estimateScreen, /warning\(s\) are advisory and do not block workflow/);
+  assert.match(estimateScreen, /Warnings do not block submitting or approving/);
   assert.doesNotMatch(estimateScreen, /priceDate:\s*""/);
   assert.match(estimateScreen, /update\("priceDate", event\.target\.value \|\| undefined\)/);
   for (const warning of [
@@ -1463,8 +1463,9 @@ test("the ERP sheet tab classifies and writes, and never invents a selling figur
   // Contingency has no row on the sheet and still has to reach the file, or it stops adding up.
   assert.match(exportBlock, /sourceType === "Contingency"/);
   // The ERP sheet is now the only primary summary; secondary workflows remain available.
-  // Always mounted, so an unsaved classification survives a tab switch; in review it opens under the reviewer's overview.
-  assert.match(screens, /hidden=\{!onSummary \|\| \(inReview && !sheetOpen\)\}>\s*<EstimateErpSheetPanel/);
+  // Always mounted, so an unsaved classification survives a tab switch; in review it opens above the reviewer's overview.
+  assert.match(screens, /const showErpSheet = onSummary && \(!inReview \|\| sheetOpen\);/);
+  assert.match(screens, /hidden=\{!showErpSheet\}>\s*<EstimateErpSheetPanel/);
   assert.doesNotMatch(screens, /id: "erp"|<EstimateErpSummaryPanel/);
   // They are tabs now, visible on every estimate, rather than entries in a "More" menu.
   for (const id of ["assignment", "validation", "revision"]) assert.ok(screens.includes(`{ id: "${id}", label: copy(`), `the ${id} tab is missing from the workspace tabs`);

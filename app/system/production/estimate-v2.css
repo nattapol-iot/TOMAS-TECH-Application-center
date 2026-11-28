@@ -1170,8 +1170,7 @@ html[data-est-look] .lookup-menu {
   background: rgb(229 55 52 / 0.1);
 }
 
-/* The status strip (mockup B): total, the breakdown toggle, what the checks found and the workflow steps on one flat
-   line; the review note under it; the breakdown folded below until asked for. */
+/* Cost and validation are always visible above the folded breakdown. */
 .pge .pge-strip {
   display: flex;
   flex-direction: column;
@@ -1237,14 +1236,8 @@ html[data-est-look] .lookup-menu {
   content: "·";
   margin-right: 6px;
 }
-.pge .pge-strip-rail {
-  margin-left: auto;
-}
-.pge .pge-strip-rail .est-rail {
-  margin: 0;
-}
-.pge .pge-strip .est-review {
-  margin: 0;
+.pge .pge-strip-row .est-review {
+  margin: 0 0 0 auto;
 }
 .pge .pge-strip-breakdown {
   margin: 0 -16px -10px;
@@ -1276,24 +1269,6 @@ html[data-est-look] .lookup-menu {
 .pge .est-issue-group > p {
   margin: 0 0 4px;
 }
-.pge .est-step {
-  color: var(--pg-muted-fg);
-}
-.pge .est-step.now {
-  color: var(--pg-fg);
-}
-.pge .est-dot {
-  border-color: var(--pg-input);
-}
-.pge .est-step.done .est-dot {
-  background: var(--pg-primary);
-  border-color: var(--pg-primary);
-  color: #fff;
-}
-.pge .est-step.now .est-dot {
-  border-color: var(--pg-primary);
-  color: var(--pg-primary);
-}
 .pge .est-issue {
   border-radius: 999px;
   font-weight: 500;
@@ -1321,7 +1296,7 @@ html[data-est-look] .lookup-menu {
   .pge .pge-strip-breakdown {
     margin-inline: -12px;
   }
-  .pge .pge-strip-rail {
+  .pge .pge-strip-row .est-review {
     flex-basis: 100%;
     margin-left: 0;
   }

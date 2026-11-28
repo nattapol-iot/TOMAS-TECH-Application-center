@@ -1257,9 +1257,19 @@ function ProductionEstimateWorkspace({
   const uiText = useUiText();
   const [workspace, setWorkspace] = useState<EstimateCostWorkspace | null>(null);
   const [classificationDirty, setClassificationDirty] = useState(false);
-  /* In review the summary is the reviewer's overview; the ERP sheet opens below it on request. */
+  /* In review, opening the sheet puts the ERP controls above the review overview. */
   const [sheetOpen, setSheetOpen] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const erpFocus = useRef<"heading" | "save" | null>(null);
+  useEffect(() => {
+    if (tab !== "summary" || !sheetOpen || !erpFocus.current) return;
+    const frame = window.requestAnimationFrame(() => {
+      const target = sheetRef.current?.querySelector<HTMLElement>(erpFocus.current === "save" ? ".est-erp-save button.primary" : ".est-erp-panel > .panel-head");
+      erpFocus.current = null;
+      target?.scrollIntoView({ block: "center" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [tab, sheetOpen]);
   const [erpUnclassified, setErpUnclassified] = useState<number | null>(null);
   const [erpExport, setErpExport] = useState<{ run: () => void } | null>(null);
   const onErpExportChange = useCallback((run: (() => void) | null) => setErpExport(run ? { run } : null), []);
@@ -1793,19 +1803,6 @@ Remove this module and all ${group.lines.length} cost items?`,
   const sentBack = latestSendBack(workspace);
   const approved = ["Approved", "Locked"].includes(header.status);
   const inReview = header.status === "Engineering Review";
-  /* Draft is where costs are filled in; a send-back reopens that same step on the next revision. */
-  const rail = [
-    {
-      key: "fill",
-      label:
-        header.status === "Revision Required"
-          ? copy(`แก้ไขตามที่ส่งกลับ · ${revisionCode(header.revision)}`, `Revise as returned · ${revisionCode(header.revision)}`, `差し戻し対応 · ${revisionCode(header.revision)}`)
-          : copy("กรอกต้นทุน (ร่าง)", "Fill in costs (draft)", "原価入力（下書き）"),
-      state: approved || inReview ? "done" : header.status === "Cancelled" ? "off" : "now",
-    },
-    { key: "review", label: copy("ตรวจทาน", "Review", "レビュー"), state: approved ? "done" : inReview ? "now" : "later" },
-    { key: "approve", label: copy("อนุมัติ", "Approved", "承認"), state: approved ? "done" : "later" },
-  ];
   /* Who the estimate waits for (owner 2026-11-06): one of the listed approvers decides, never on their own estimate, and
      every one of them is told by the bell and by email when it is submitted. */
   const review = workspace.review;
@@ -1838,14 +1835,7 @@ Remove this module and all ${group.lines.length} cost items?`,
           {approvedAt ? ` · ${formatDateTime(approvedAt)}` : ""}
         </span>
       </>
-    ) : (
-      <>
-        <Icon name="users" />
-        <span>
-          {copy("กดส่งตรวจแล้ว ระบบจะแจ้งผู้อนุมัติ:", "Submitting tells the approvers:", "提出すると承認者に通知:")} <strong>{deciders}</strong>
-        </span>
-      </>
-    );
+    ) : null;
   const manDays = workspace.manhourLines.reduce((sum, line) => sum + numberOf(line.manDays) * numberOf(line.engineers), 0);
   /* The cost bar is the breakdown; each part opens the tab its lines live on. */
   const segments: { key: string; label: string; value: number; note: string; color: string; tab: WorkspaceTab }[] = [
@@ -1874,6 +1864,12 @@ Remove this module and all ${group.lines.length} cost items?`,
     { key: "contingency", label: `Contingency ${formatNumber(header.contingencyRate)}%`, value: numberOf(totals.contingency), note: "", color: "var(--c8)", tab: "other" },
   ];
   const onSummary = tab === "summary" || tab === "review";
+  const showErpSheet = onSummary && (!inReview || sheetOpen);
+  const openErpSheet = (section: "heading" | "save") => {
+    erpFocus.current = section;
+    setTab("summary");
+    setSheetOpen(true);
+  };
   const segmentBase = segments.reduce((sum, segment) => sum + Math.max(0, segment.value), 0);
   const previousEntry = header.revision > 0 ? workspace.revisionHistory.find((entry) => entry.revision === header.revision - 1) : undefined;
   const previousTotal = previousEntry ? numberOf(previousEntry.total) : null;
@@ -1948,16 +1944,6 @@ Remove this module and all ${group.lines.length} cost items?`,
       },
     },
   ];
-  const railList = (
-    <ol className="est-rail" aria-label={copy("ขั้นตอน", "Workflow", "ワークフロー")}>
-      {rail.map((step, index) => (
-        <li key={step.key} className={`est-step ${step.state}`} aria-current={step.state === "now" ? "step" : undefined}>
-          <span className="est-dot">{step.state === "done" ? <Icon name="check" /> : index + 1}</span>
-          {step.label}
-        </li>
-      ))}
-    </ol>
-  );
   /* Blocking and advisory apart (QA 2026-11-27): red goes straight to the first blocking item, amber opens the advisory
      group of the Validation tab. The counts are the server's own severities. */
   const firstBlocker = criticalIssues[0];
@@ -2029,7 +2015,6 @@ Remove this module and all ${group.lines.length} cost items?`,
               </span>
               {approved ? null : (
                 <>
-                  <span className="mono">Inquiry {header.inquiryNumber}</span>
                   <span>
                     <LocalizedText text="Estimate owner" />: <strong>{header.ownerName}</strong>
                   </span>
@@ -2046,9 +2031,9 @@ Remove this module and all ${group.lines.length} cost items?`,
           more={moreActions}
           moreMeta={
             <>
+              <div className="mono">Inquiry {header.inquiryNumber}</div>
               {approved ? (
                 <>
-                  <div className="mono">Inquiry {header.inquiryNumber}</div>
                   <div>
                     <LocalizedText text="Estimate owner" />: {header.ownerName}
                   </div>
@@ -2109,11 +2094,11 @@ Remove this module and all ${group.lines.length} cost items?`,
             </button>
           </div>
         ) : null}
-        {classificationDirty ? (
+        {classificationDirty && !showErpSheet ? (
           <div className="info-strip amber">
             <Icon name="alertTriangle" />
             <span>{copy("มีการจัดหมวดที่ยังไม่บันทึก กรุณาบันทึกก่อนส่งตรวจ", "Save category changes before submitting for review.", "提出前に分類の変更を保存してください。")}</span>
-            <button className="link-btn" type="button" onClick={() => setTab("summary")}>
+            <button className="link-btn" type="button" onClick={() => openErpSheet("save")}>
               {copy("กลับไปบันทึก", "Return to save", "保存へ戻る")}
             </button>
           </div>
@@ -2145,8 +2130,7 @@ Remove this module and all ${group.lines.length} cost items?`,
             note: segment.note || undefined,
           }))}
           checks={checksChip}
-          rail={approved ? reviewNote : railList}
-          review={approved ? null : reviewNote}
+          review={reviewNote}
         />
         {lineCount === 0 && capabilities.canEditAllSections && !startDismissed ? (
           <EstimateStartPanel workspace={workspace} busy={busy} onCopy={copyFromEstimate} canAssign={capabilities.canManageAssignments} onOpenTab={setTab} onDismiss={() => setStartDismissed(true)} />
@@ -2159,23 +2143,11 @@ Remove this module and all ${group.lines.length} cost items?`,
             { id: "cost", label: copy("วัสดุและอุปกรณ์", "Cost Items", "原価明細"), count: workspace.costItems.length || undefined, raw: true },
             { id: "manhour", label: copy("ค่าแรง", "Labor", "労務費"), count: workspace.manhourLines.length || undefined, raw: true },
             { id: "other", label: copy("ค่าใช้จ่ายอื่น", "Other costs", "その他費用"), count: workspace.otherCostLines.length || undefined, raw: true },
-            { id: "validation", label: copy("ตรวจสอบ", "Validation", "検証"), count: validationCount || undefined, raw: true },
+            { id: "validation", label: copy("ตรวจสอบ", "Validation", "検証"), raw: true },
             { id: "assignment", label: copy("ผู้รับผิดชอบ", "Assignment", "担当"), count: workspace.assignments.length || undefined, raw: true },
             { id: "revision", label: copy("Revision", "Revision history", "改訂履歴"), raw: true },
           ]}
         />
-        {onSummary && inReview ? (
-          <EstimateReviewSummary
-            workspace={workspace}
-            erpUnclassified={erpUnclassified}
-            sheetOpen={sheetOpen}
-            onOpenTab={setTab}
-            onOpenSheet={() => {
-              setSheetOpen(true);
-              window.setTimeout(() => sheetRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
-            }}
-          />
-        ) : null}
         {onSummary && header.status === "Revision Required" ? (
           <EstimateNextSteps
             workspace={workspace}
@@ -2188,19 +2160,20 @@ Remove this module and all ${group.lines.length} cost items?`,
             onSubmit={() => setWorkflowAction("submit")}
           />
         ) : null}
-        <div ref={sheetRef} hidden={!onSummary || (inReview && !sheetOpen)}>
+        <div ref={sheetRef} hidden={!showErpSheet}>
           <EstimateErpSheetPanel
             workspace={workspace}
             notify={notify}
             onChanged={afterMutation}
             onDirtyChange={setClassificationDirty}
-            onOpenTab={setTab}
             onUnclassifiedChange={setErpUnclassified}
             onExportChange={onErpExportChange}
             onSheetRowsChange={onErpSheetRowsChange}
-            hideReadiness={inReview}
           />
         </div>
+        {onSummary && inReview ? (
+          <EstimateReviewSummary workspace={workspace} erpUnclassified={erpUnclassified} sheetOpen={sheetOpen} onOpenTab={setTab} onOpenSheet={() => openErpSheet("heading")} />
+        ) : null}
         {onSummary ? (
           <>
             {ESTIMATE_OVERHEAD_ENABLED ? (
@@ -2601,6 +2574,7 @@ Remove this module and all ${group.lines.length} cost items?`,
           <WorkflowModal
             action={workflowAction}
             workspace={workspace}
+            approverNames={deciders}
             busy={busy}
             onShowValidation={() => {
               setWorkflowAction(null);
@@ -6451,8 +6425,6 @@ function EstimateReviewSummary({
     };
   });
   const laborTotal = laborRows.reduce((sum, row) => ({ manDays: sum.manDays + row.manDays, manHours: sum.manHours + row.manHours, cost: sum.cost + row.cost }), { manDays: 0, manHours: 0, cost: 0 });
-  const errors = workspace.validationIssues.filter(isCriticalValidationIssue);
-  const warnings = workspace.validationIssues.filter((issue) => !isCriticalValidationIssue(issue));
   const revisions = [...workspace.revisionHistory]
     .filter((entry) => entry.revision !== header.revision)
     .sort((left, right) => right.revision - left.revision)
@@ -6570,27 +6542,6 @@ function EstimateReviewSummary({
         </Panel>
       </div>
       <div className="stack">
-        <Panel title={copy("ผลตรวจระบบ", "System checks", "システムチェック")} actions={viewAll("validation")}>
-          <div className="est-review-pills">
-            <span className={errors.length ? "est-pill red" : "est-pill green"}>{copy(`${errors.length} ข้อผิดพลาด`, `${errors.length} error(s)`, `エラー ${errors.length}`)}</span>
-            <span className={warnings.length ? "est-pill amber" : "est-pill green"}>{copy(`${warnings.length} คำเตือน`, `${warnings.length} warning(s)`, `警告 ${warnings.length}`)}</span>
-            <span className="muted">
-              {errors.length ? copy("ข้อผิดพลาดปิดกั้นการอนุมัติ", "Errors block approval", "エラーは承認を妨げます") : <LocalizedText text="warning(s) are advisory and do not block workflow." />}
-            </span>
-          </div>
-          {workspace.validationIssues.length ? (
-            <ul className="est-issue-list">
-              {[...errors, ...warnings].slice(0, 3).map((issue, index) => (
-                <li key={`${issue.code}-${issue.entityId}-${index}`} className={isCriticalValidationIssue(issue) ? "err" : "warn"}>
-                  <span>{estimateIssueMessage(issue, currentLocale())}</span>
-                  <button className="link-btn" type="button" onClick={() => onOpenTab("validation")}>
-                    {copy("ดู", "View", "表示")}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </Panel>
         <Panel
           title={copy("ต้นทุนตามหมวด ERP", "Costs by ERP category", "ERP分類別原価")}
           actions={
@@ -6619,7 +6570,7 @@ function EstimateReviewSummary({
                 )}
           </p>
           {sheetOpen ? (
-            <p className="muted est-review-text">{copy("ใบจัดหมวดเปิดอยู่ด้านล่าง", "The sheet is open below", "シートは下に表示中")}</p>
+            <p className="muted est-review-text">{copy("ใบจัดหมวดเปิดอยู่ด้านบน", "The sheet is open above", "シートは上に表示中")}</p>
           ) : (
             <button className="btn default block" type="button" onClick={onOpenSheet}>
               {copy("เปิดใบจัดหมวด ERP", "Open the ERP sheet", "ERPシートを開く")}
@@ -7649,6 +7600,7 @@ const SEND_BACK_REASONS = [
 function WorkflowModal({
   action,
   workspace,
+  approverNames,
   busy,
   onClose,
   onConfirm,
@@ -7656,6 +7608,7 @@ function WorkflowModal({
 }: {
   action: "submit" | "approve" | "request-revision" | "create-revision";
   workspace: EstimateCostWorkspace;
+  approverNames: string;
   busy: boolean;
   onClose: () => void;
   onConfirm: (comment: string) => Promise<void>;
@@ -7778,6 +7731,14 @@ function WorkflowModal({
         <Icon name={action === "approve" ? "lock" : action === "request-revision" ? "alertTriangle" : action === "create-revision" ? "copy" : "shield"} />
         <span>{note}</span>
       </div>
+      {action === "submit" ? (
+        <p className="est-review">
+          <Icon name="users" />
+          <span>
+            {copy("ระบบจะแจ้งผู้อนุมัติ:", "Notifies the approvers:", "通知する承認者：")} <strong>{approverNames}</strong>
+          </span>
+        </p>
+      ) : null}
       {action === "request-revision" ? (
         <div className="est-reason-chips">
           {SEND_BACK_REASONS.map(([th, en, ja]) => (

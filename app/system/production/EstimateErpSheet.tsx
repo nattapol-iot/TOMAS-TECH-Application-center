@@ -172,11 +172,9 @@ export function EstimateErpSheetPanel({
   onChanged,
   notify,
   onDirtyChange,
-  onOpenTab,
   onUnclassifiedChange,
   onExportChange,
   onSheetRowsChange,
-  hideReadiness = false,
 }: {
   onDirtyChange?: (dirty: boolean) => void;
   /** The rows the ERP gets, when the sheet can give them now — approval sends them with the approver's sign-in. */
@@ -185,8 +183,6 @@ export function EstimateErpSheetPanel({
   onUnclassifiedChange?: (count: number) => void;
   /** The export, when it may run now — the workspace header offers it too. */
   onExportChange?: (exportNow: (() => void) | null) => void;
-  hideReadiness?: boolean;
-  onOpenTab?: (tab: "validation" | "assignment") => void;
   workspace: EstimateCostWorkspace;
   onChanged: (message: string) => Promise<void>;
   notify: (message: string) => void;
@@ -917,12 +913,7 @@ export function EstimateErpSheetPanel({
     </div>
   ) : null;
 
-  const errorCount = workspace.validationIssues.filter((issue) => issue.severity.trim().toLowerCase() === "error").length;
-  const warningCount = workspace.validationIssues.length - errorCount;
   const unclassified = (summary?.lines ?? []).filter((line) => draftOf(line) === "Unmapped" && (line.sourceType !== "Contingency" || Math.abs(line.amount) > 0.005));
-  const unclassifiedLines = unclassified.filter((line) => line.sourceType !== "Contingency").length;
-  const unclassifiedContingency = unclassified.length > unclassifiedLines;
-  const assignedSections = workspace.assignments.filter((assignment) => assignment.ownerId > 0).length;
   useEffect(() => {
     if (summary) onUnclassifiedChange?.(unclassified.length);
   }, [summary, unclassified.length, onUnclassifiedChange]);
@@ -950,95 +941,6 @@ export function EstimateErpSheetPanel({
   useEffect(() => {
     onSheetRowsChange?.(sheetRowsReady ? () => latestRows.current() : null);
   }, [sheetRowsReady, onSheetRowsChange]);
-  /* Everything that stands between this sheet and an approved, exportable estimate, on one line. */
-  const readiness = (
-    <section className="panel est-erp-ready" aria-label={copy("ความพร้อม", "Readiness", "準備状況")}>
-      <strong>{workspace.header.status === "Approved" ? copy("พร้อมส่งออก ERP", "Ready for the ERP file", "ERP出力の準備") : copy("ความพร้อมก่อนส่งตรวจ", "Before you submit", "提出前の確認")}</strong>
-      <span className={errorCount ? "est-ready-item err" : "est-ready-item ok"}>
-        <span className="est-ready-icon">
-          <Icon name={errorCount ? "x" : "check"} />
-        </span>
-        {errorCount ? copy(`${errorCount} ข้อผิดพลาด`, `${errorCount} error(s)`, `エラー ${errorCount}件`) : copy("ไม่มีข้อผิดพลาด", "No errors", "エラーなし")}
-        {errorCount && onOpenTab ? (
-          <button type="button" className="link-btn" onClick={() => onOpenTab("validation")}>
-            {copy("ไปแก้", "Fix", "修正")}
-          </button>
-        ) : null}
-      </span>
-      {warningCount ? (
-        <span className="est-ready-item warn">
-          <span className="est-ready-icon">
-            <Icon name="alertTriangle" />
-          </span>
-          {copy(`${warningCount} คำเตือน`, `${warningCount} warning(s)`, `警告 ${warningCount}件`)}
-          {onOpenTab ? (
-            <button type="button" className="link-btn" onClick={() => onOpenTab("validation")}>
-              {copy("ดู", "View", "表示")}
-            </button>
-          ) : null}
-        </span>
-      ) : null}
-      {summary ? (
-        <span className={unclassified.length ? "est-ready-item warn" : "est-ready-item ok"}>
-          <span className="est-ready-icon">
-            <Icon name={unclassified.length ? "alertTriangle" : "check"} />
-          </span>
-          {!unclassified.length
-            ? copy("จัดหมวด ERP ครบ", "Every line has an ERP category", "ERP分類は完了")
-            : unclassifiedLines && unclassifiedContingency
-              ? copy(`${unclassifiedLines} รายการและ Contingency ยังไม่จัดหมวด`, `${unclassifiedLines} line(s) and the contingency are unclassified`, `${unclassifiedLines}件と予備費が未分類`)
-              : unclassifiedContingency
-                ? copy("Contingency ยังไม่จัดหมวด", "The contingency is unclassified", "予備費が未分類")
-                : copy(`${unclassifiedLines} รายการยังไม่จัดหมวด`, `${unclassifiedLines} line(s) unclassified`, `未分類 ${unclassifiedLines}件`)}
-        </span>
-      ) : null}
-      {workspace.assignments.length ? (
-        <span className={assignedSections === workspace.assignments.length ? "est-ready-item ok" : "est-ready-item warn"}>
-          <span className="est-ready-icon">
-            <Icon name={assignedSections === workspace.assignments.length ? "check" : "clock"} />
-          </span>
-          {copy(
-            `ส่วนงาน ${assignedSections}/${workspace.assignments.length} มีผู้รับผิดชอบ`,
-            `Sections assigned ${assignedSections}/${workspace.assignments.length}`,
-            `担当割当 ${assignedSections}/${workspace.assignments.length}`,
-          )}
-          {assignedSections < workspace.assignments.length && onOpenTab ? (
-            <button type="button" className="link-btn" onClick={() => onOpenTab("assignment")}>
-              {copy("ดู", "View", "表示")}
-            </button>
-          ) : null}
-        </span>
-      ) : null}
-      <span className="spacer" />
-      {unsaved.length ? (
-        <>
-          <span className="est-unsaved-dot">{copy(`จัดหมวดยังไม่บันทึก (${unsaved.length})`, `Classification not saved (${unsaved.length})`, `分類未保存 (${unsaved.length})`)}</span>
-          <button
-            className="btn ghost sm"
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              if (summary) setDrafts(Object.fromEntries(summary.lines.map((line) => [erpKey(line), line.erpCategory])));
-            }}
-          >
-            {copy("ยกเลิกที่แก้ไข", "Discard", "変更を破棄")}
-          </button>
-          <button
-            className="btn primary sm"
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              void saveClassification();
-            }}
-          >
-            <Icon name="check" />
-            {copy("บันทึกการจัดหมวด", "Save the classification", "分類を保存")}
-          </button>
-        </>
-      ) : null}
-    </section>
-  );
-
   /* The Cost Sheet in the Pegasus ERP. Approval sends it with the approver's sign-in; this strip says where it stands and
      offers the send again when that failed, or when a later revision has been approved. Each approved revision is its own
      Cost Sheet (owner 2026-11-21): R02 opens a new sheet and the ERP keeps R01's. */
@@ -1097,136 +999,122 @@ export function EstimateErpSheetPanel({
     }
   };
   const unsavedTitle = unsaved.length ? copy("บันทึกการจัดหมวดก่อนส่ง", "Save the classification before sending", "送信前に分類を保存してください") : undefined;
-  const erpStrip = summary?.erp?.enabled ? (
-    <section className="panel est-erp-ready" aria-label="Pegasus ERP" data-guide="estimate.erp">
-      <strong>Pegasus ERP</strong>
-      {erpLink && erpSentRevision !== null ? (
-        <span className="est-ready-item ok">
-          <span className="est-ready-icon">
-            <Icon name="check" />
-          </span>
-          Cost Sheet <strong className="mono">{erpLink.costSheetNo ?? "—"}</strong> · {revisionLabel(erpSentRevision)}
-          {erpLink.status ? ` · ${erpStatusLabel(erpLink.status)}` : ""}
-          {erpLink.url ? (
-            <a className="link-btn" href={erpLink.url} target="_blank" rel="noopener noreferrer">
-              <Icon name="externalLink" />
-              {copy("เปิดใน ERP", "Open in the ERP", "ERPで開く")}
-            </a>
-          ) : null}
-        </span>
-      ) : null}
-      {earlierSheets.length ? (
-        <span className="est-ready-item" data-guide="estimate.erpEarlier">
-          {copy("ใบของ revision ก่อน", "Earlier revisions", "以前の改訂")}:
-          {earlierSheets.map((sheet) => (
-            <span key={sheet.revision}>
-              {" "}
-              {sheet.url ? (
-                <a className="link-btn" href={sheet.url} target="_blank" rel="noopener noreferrer">
-                  <span className="mono">{sheet.costSheetNo}</span> ({revisionLabel(sheet.revision)})
-                </a>
-              ) : (
-                <>
-                  <span className="mono">{sheet.costSheetNo}</span> ({revisionLabel(sheet.revision)})
-                </>
-              )}
+  const erpStrip =
+    summary?.erp?.enabled && (approved || erpSentRevision !== null || earlierSheets.length > 0) ? (
+      <section className="panel est-erp-ready" aria-label="Pegasus ERP" data-guide="estimate.erp">
+        <strong>Pegasus ERP</strong>
+        {erpLink && erpSentRevision !== null ? (
+          <span className="est-ready-item ok">
+            <span className="est-ready-icon">
+              <Icon name="check" />
             </span>
-          ))}
-        </span>
-      ) : null}
-      {erpNeedsSend ? (
-        <span className={erpProblem ? "est-ready-item err" : "est-ready-item warn"}>
-          <span className="est-ready-icon">
-            <Icon name={erpProblem ? "x" : "clock"} />
+            Cost Sheet <strong className="mono">{erpLink.costSheetNo ?? "—"}</strong> · {revisionLabel(erpSentRevision)}
+            {erpLink.status ? ` · ${erpStatusLabel(erpLink.status)}` : ""}
+            {erpLink.url ? (
+              <a className="link-btn" href={erpLink.url} target="_blank" rel="noopener noreferrer">
+                <Icon name="externalLink" />
+                {copy("เปิดใน ERP", "Open in the ERP", "ERPで開く")}
+              </a>
+            ) : null}
           </span>
-          {newSheet
-            ? copy(
-                `${revisionLabel(workspace.header.revision)} ยังไม่ได้ส่งเข้า ERP · จะเป็น Cost Sheet ใบใหม่`,
-                `${revisionLabel(workspace.header.revision)} is not in the ERP yet · it becomes a new Cost Sheet`,
-                `${revisionLabel(workspace.header.revision)} はERP未送信 · 新しいCost Sheetになります`,
-              )
-            : copy(
-                `${revisionLabel(workspace.header.revision)} ยังไม่ได้ส่งเข้า ERP`,
-                `${revisionLabel(workspace.header.revision)} is not in the ERP yet`,
-                `${revisionLabel(workspace.header.revision)} はERP未送信`,
-              )}
-        </span>
-      ) : !approved ? (
-        <span className="est-ready-item">
-          <span className="est-ready-icon">
-            <Icon name="clock" />
+        ) : null}
+        {earlierSheets.length ? (
+          <span className="est-ready-item" data-guide="estimate.erpEarlier">
+            {copy("ใบของ revision ก่อน", "Earlier revisions", "以前の改訂")}:
+            {earlierSheets.map((sheet) => (
+              <span key={sheet.revision}>
+                {" "}
+                {sheet.url ? (
+                  <a className="link-btn" href={sheet.url} target="_blank" rel="noopener noreferrer">
+                    <span className="mono">{sheet.costSheetNo}</span> ({revisionLabel(sheet.revision)})
+                  </a>
+                ) : (
+                  <>
+                    <span className="mono">{sheet.costSheetNo}</span> ({revisionLabel(sheet.revision)})
+                  </>
+                )}
+              </span>
+            ))}
           </span>
-          {newSheet
-            ? copy(
-                `${revisionLabel(workspace.header.revision)} เข้า ERP เป็น Cost Sheet ใบใหม่เมื่ออนุมัติ`,
-                `${revisionLabel(workspace.header.revision)} goes to the ERP as a new Cost Sheet when it is approved`,
-                `${revisionLabel(workspace.header.revision)} は承認時に新しいCost SheetとしてERPへ送信`,
-              )
-            : copy("ส่งเข้า ERP อัตโนมัติเมื่อ Estimate อนุมัติ", "Sent to the ERP when the estimate is approved", "見積承認時にERPへ自動送信")}
-        </span>
-      ) : null}
-      {erpProblem ? (
-        <span className="est-ready-item err" title={erpProblem}>
-          {erpProblem}
-        </span>
-      ) : null}
-      <span className="spacer" />
-      {erpLink && erpSentRevision !== null ? (
-        <details className="est-erp-actions">
-          <summary className="btn ghost sm">
-            {copy("จัดการ ERP", "ERP actions", "ERP操作")}
-            <Icon name="chevronDown" />
-          </summary>
-          <div>
-            <button
-              className="btn ghost sm"
-              type="button"
-              disabled={Boolean(erpBusy)}
-              onClick={() => {
-                void runErp("refresh");
-              }}
-            >
-              <Icon name="refresh" />
-              {erpBusy === "refresh" ? copy("กำลังอ่าน…", "Reading…", "取得中…") : copy("ตรวจสถานะใน ERP", "Check the ERP", "ERPの状態を確認")}
-            </button>
-            {approved && !erpNeedsSend ? (
+        ) : null}
+        {erpNeedsSend ? (
+          <span className={erpProblem ? "est-ready-item err" : "est-ready-item warn"}>
+            <span className="est-ready-icon">
+              <Icon name={erpProblem ? "x" : "clock"} />
+            </span>
+            {newSheet
+              ? copy(
+                  `${revisionLabel(workspace.header.revision)} ยังไม่ได้ส่งเข้า ERP · จะเป็น Cost Sheet ใบใหม่`,
+                  `${revisionLabel(workspace.header.revision)} is not in the ERP yet · it becomes a new Cost Sheet`,
+                  `${revisionLabel(workspace.header.revision)} はERP未送信 · 新しいCost Sheetになります`,
+                )
+              : copy(
+                  `${revisionLabel(workspace.header.revision)} ยังไม่ได้ส่งเข้า ERP`,
+                  `${revisionLabel(workspace.header.revision)} is not in the ERP yet`,
+                  `${revisionLabel(workspace.header.revision)} はERP未送信`,
+                )}
+          </span>
+        ) : null}
+        {erpProblem ? (
+          <span className="est-ready-item err" title={erpProblem}>
+            {erpProblem}
+          </span>
+        ) : null}
+        <span className="spacer" />
+        {erpLink && erpSentRevision !== null ? (
+          <details className="est-erp-actions">
+            <summary className="btn ghost sm">
+              {copy("จัดการ ERP", "ERP actions", "ERP操作")}
+              <Icon name="chevronDown" />
+            </summary>
+            <div>
               <button
                 className="btn ghost sm"
                 type="button"
-                title={unsavedTitle}
-                disabled={Boolean(erpBusy) || busy || unsaved.length > 0}
+                disabled={Boolean(erpBusy)}
                 onClick={() => {
-                  void runErp("resend");
+                  void runErp("refresh");
                 }}
               >
-                <Icon name="upload" />
-                {copy("ส่งใหม่", "Send again", "再送信")}
+                <Icon name="refresh" />
+                {erpBusy === "refresh" ? copy("กำลังอ่าน…", "Reading…", "取得中…") : copy("ตรวจสถานะใน ERP", "Check the ERP", "ERPの状態を確認")}
               </button>
-            ) : null}
-          </div>
-        </details>
-      ) : null}
-      {erpNeedsSend ? (
-        <button
-          className="btn primary sm"
-          type="button"
-          title={unsavedTitle}
-          disabled={Boolean(erpBusy) || busy || unsaved.length > 0}
-          onClick={() => {
-            void runErp("send");
-          }}
-        >
-          <Icon name="upload" />
-          {erpBusy === "send" ? copy("กำลังส่ง…", "Sending…", "送信中…") : copy("ส่งเข้า ERP", "Send to the ERP", "ERPへ送信")}
-        </button>
-      ) : null}
-    </section>
-  ) : null;
+              {approved && !erpNeedsSend ? (
+                <button
+                  className="btn ghost sm"
+                  type="button"
+                  title={unsavedTitle}
+                  disabled={Boolean(erpBusy) || busy || unsaved.length > 0}
+                  onClick={() => {
+                    void runErp("resend");
+                  }}
+                >
+                  <Icon name="upload" />
+                  {copy("ส่งใหม่", "Send again", "再送信")}
+                </button>
+              ) : null}
+            </div>
+          </details>
+        ) : null}
+        {erpNeedsSend ? (
+          <button
+            className="btn primary sm"
+            type="button"
+            title={unsavedTitle}
+            disabled={Boolean(erpBusy) || busy || unsaved.length > 0}
+            onClick={() => {
+              void runErp("send");
+            }}
+          >
+            <Icon name="upload" />
+            {erpBusy === "send" ? copy("กำลังส่ง…", "Sending…", "送信中…") : copy("ส่งเข้า ERP", "Send to the ERP", "ERPへ送信")}
+          </button>
+        ) : null}
+      </section>
+    ) : null;
 
-  const showReadiness = !hideReadiness && (!approved || unclassified.length > 0 || unsaved.length > 0);
   return (
     <>
-      {showReadiness ? readiness : null}
       {erpStrip}
       <Panel
         className="est-erp-panel"
@@ -1250,9 +1138,11 @@ export function EstimateErpSheetPanel({
                     aria-label={copy("ค้นหารายการ", "Search items", "明細を検索")}
                   />
                 </label>
-                <button className="chip" type="button" aria-pressed={unmappedOnly} onClick={() => setUnmappedOnly((value) => !value)}>
-                  {copy("ยังไม่จัดหมวด", "Unclassified", "未分類")} {(summary?.lines ?? []).filter((line) => draftOf(line) === "Unmapped").length}
-                </button>
+                {unclassified.length || unmappedOnly ? (
+                  <button className="chip" type="button" aria-pressed={unmappedOnly} onClick={() => setUnmappedOnly((value) => !value)}>
+                    {copy("ยังไม่จัดหมวด", "Unclassified", "未分類")} {unclassified.length}
+                  </button>
+                ) : null}
                 {canEdit && unusedHeadings.length ? (
                   <label className="select-field">
                     <span className="sr-only">{copy("เพิ่มหัวข้อ", "Add a heading", "見出しを追加")}</span>
@@ -1295,6 +1185,32 @@ export function EstimateErpSheetPanel({
               }}
             >
               <LocalizedText text={"Try again"} />
+            </button>
+          </div>
+        ) : null}
+        {unsaved.length ? (
+          <div className="info-strip amber est-erp-save" role="group" aria-label={copy("การจัดหมวดที่ยังไม่บันทึก", "Unsaved ERP classification", "未保存のERP分類")}>
+            <span className="est-unsaved-dot">{copy(`จัดหมวดยังไม่บันทึก (${unsaved.length})`, `Classification not saved (${unsaved.length})`, `分類未保存 (${unsaved.length})`)}</span>
+            <button
+              className="btn ghost sm"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                if (summary) setDrafts(Object.fromEntries(summary.lines.map((line) => [erpKey(line), line.erpCategory])));
+              }}
+            >
+              {copy("ยกเลิกที่แก้ไข", "Discard", "変更を破棄")}
+            </button>
+            <button
+              className="btn primary sm"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                void saveClassification();
+              }}
+            >
+              <Icon name="check" />
+              {copy("บันทึกการจัดหมวด", "Save the classification", "分類を保存")}
             </button>
           </div>
         ) : null}

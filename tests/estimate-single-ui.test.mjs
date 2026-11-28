@@ -95,7 +95,7 @@ test("list and workspace in the one look; the API summary feeds the status bar",
   assert.match(screens, /summary: true,/);
   assert.match(client, /statusSummary\?: EstimateStatusCount\[\]/);
   // Workspace (mockup B): one header with number, revision, state and the primary action; a strip with the total, a
-  // breakdown behind one button, blocking apart from advisory, and the workflow steps.
+  // breakdown behind one button, and separate blocking and advisory controls.
   assert.match(screens, /<EstimateHeaderV2\s+title=\{header\.projectName\}\s+code=\{/);
   assert.match(screens, /<EstimateWorkspaceStrip\s+total=\{formatMoney\(totals\.total\)\}/);
   assert.match(parts, /aria-expanded=\{open\} aria-controls=\{regionId\} data-guide="estimate\.breakdown"/);
@@ -107,7 +107,12 @@ test("list and workspace in the one look; the API summary feeds the status bar",
   assert.match(screens, /guide: "estimate\.approve"/);
   assert.match(screens, /guide: "estimate\.submit"/);
   // Approval keeps the decision in the strip and the single export action in the header.
-  assert.match(screens, /rail=\{approved \? reviewNote : railList\}/);
+  assert.match(screens, /review=\{reviewNote\}/);
+  assert.doesNotMatch(screens, /className="est-rail"|Submitting tells the approvers:/);
+  assert.match(screens, /data-guide="estimate\.review"/);
+  assert.match(screens, /approverNames=\{deciders\}/);
+  assert.match(screens, /action === "submit" \? \(\s*<p className="est-review">/);
+  assert.doesNotMatch(screens, /id: "validation"[^\n]*count:/);
   assert.doesNotMatch(screens, /est-handoff/);
   // The summary groups the list's own rows and filters, without the status filter.
   assert.equal(route.split("${ESTIMATE_LIST_FROM}").length - 1, 2);
@@ -137,7 +142,12 @@ test("the ERP summary keeps pending work visible and folds sent-sheet actions", 
   assert.match(screens, /onClick: \(\) => erpExport\?\.run\(\)/);
   assert.match(sheet, /onExportChange\?\.\(\s*exportReady\s*\?\s*\(\) => \{\s*void latestExport\.current\(\);\s*\}\s*:\s*null/);
   assert.doesNotMatch(sheet, /onClick=\{\(\) => \{\s*void exportWorkbook\(\);/);
-  assert.match(sheet, /showReadiness = !hideReadiness && \(!approved \|\| unclassified\.length > 0 \|\| unsaved\.length > 0\)/);
+  assert.match(sheet, /summary\?\.erp\?\.enabled && \(approved \|\| erpSentRevision !== null \|\| earlierSheets\.length > 0\)/);
+  assert.doesNotMatch(sheet, /Before you submit|Sent to the ERP when the estimate is approved/);
+  const saveControls = sheet.slice(sheet.indexOf('className="info-strip amber est-erp-save"'));
+  assert.match(saveControls, /"Discard"/);
+  assert.match(saveControls, /void saveClassification\(\)/);
+  assert.match(screens, /classificationDirty && !showErpSheet/);
   const [actions, pending] = sheet.split('<details className="est-erp-actions">')[1].split("</details>");
   assert.match(actions, /runErp\("refresh"\)/);
   assert.match(actions, /runErp\("resend"\)/);

@@ -4344,9 +4344,9 @@ const ESTIMATE_WORKSPACE: Guide = {
       view: "estimates",
       title: { th: "ปุ่มหลักหนึ่งปุ่ม ที่เหลืออยู่ใน 'การทำงานอื่น'", en: "One main button; the rest are under More actions", jp: "メインボタンは1つ、他は「その他の操作」に" },
       body: {
-        th: "ปุ่มสีน้ำเงินด้านขวาคือขั้นตอนที่ต้องทำตอนนี้ เช่น ส่งให้ตรวจสอบ หรืออนุมัติ เมื่ออนุมัติแล้ว ปุ่มหลักใช้ดาวน์โหลด Excel สำหรับ ERP ส่วนเลข Inquiry ผู้รับผิดชอบ กำหนดเสร็จ และการสร้าง Revision อยู่ใน 'การทำงานอื่น'",
-        en: "The blue button on the right is the step to take now, such as Submit Review or Approve. After approval, the main button downloads the ERP Excel file. The inquiry, owner, due date and Create Revision are under More actions.",
-        jp: "右の青いボタンが今行う手順（レビュー依頼や承認など）です。承認後のメインボタンはERP用Excelをダウンロードします。引き合い、担当者、期限、改訂作成は「その他の操作」にあります。",
+        th: "ปุ่มสีน้ำเงินด้านขวาคือขั้นตอนที่ต้องทำตอนนี้ เช่น ส่งให้ตรวจสอบ หรืออนุมัติ เลข Inquiry อยู่ใน 'การทำงานอื่น' เมื่ออนุมัติแล้ว ปุ่มหลักใช้ดาวน์โหลด Excel สำหรับ ERP และเมนูนี้มีผู้รับผิดชอบ กำหนดเสร็จ และการสร้าง Revision",
+        en: "The blue button on the right is the step to take now, such as Submit Review or Approve. The inquiry number is under More actions. After approval, the main button downloads the ERP Excel file, and the owner, due date and Create Revision are in that menu.",
+        jp: "右の青いボタンが今行う手順（レビュー依頼や承認など）です。引き合い番号は「その他の操作」にあります。承認後はメインボタンでERP用Excelをダウンロードし、このメニューで担当者と期限の確認、改訂作成ができます。",
       },
       missing: {
         th: "เปิด Estimate ใบหนึ่งก่อน แล้วกด 'ถัดไป'",
@@ -5249,9 +5249,9 @@ export const GUIDES: readonly Guide[] = [
         view: "estimates",
         title: { th: "ส่งให้ตรวจสอบ", en: "Submit for review", jp: "レビュー依頼" },
         body: {
-          th: "เมื่อไม่มีรายการสีแดง กด 'ส่งให้ตรวจสอบ' ผู้อนุมัติทุกคนจะได้กระดิ่งและอีเมล แถบใต้ขั้นตอนบอกว่ารอใครอนุมัติ ถ้ายังไม่พร้อม กด 'จบบทสอน' แล้วกลับมาส่งทีหลัง",
-          en: "With no red items left, press Submit Review: every approver gets a bell and an email, and the line under the steps shows who it waits for. Not ready yet? Press Finish and submit later.",
-          jp: "赤い項目がなくなったら「レビュー依頼」を押すと、承認者全員に通知とメールが届き、ステップの下に誰の承認待ちかが表示されます。準備ができていなければ「完了」を押し、後で提出します。",
+          th: "เมื่อไม่มีรายการสีแดง กด 'ส่งให้ตรวจสอบ' เพื่อดูรายชื่อผู้อนุมัติก่อนยืนยัน หลังส่ง แถบยอดรวมจะแสดงว่ารอใครอนุมัติ ถ้ายังไม่พร้อม กด 'จบบทสอน' แล้วกลับมาส่งทีหลัง",
+          en: "With no red items left, press Submit Review to see the approvers before confirming. The cost overview shows who it is waiting for after you submit. Press Finish if you want to submit later.",
+          jp: "赤い項目がなくなったら「レビュー依頼」を押し、確定する前に承認者を確認します。提出後、原価概要に承認待ちの相手が表示されます。後で提出する場合は「完了」を押します。",
         },
         missing: {
           th: "ปุ่มส่งจะขึ้นเมื่อคุณเป็นผู้รับผิดชอบ Estimate และยังเป็นฉบับร่าง",
