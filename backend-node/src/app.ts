@@ -3,6 +3,7 @@ import { registerEstimatePriceSetRoutes } from "./routes/estimate-price-sets.js"
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import { registerExecutiveDashboardRoutes } from "./routes/executive-dashboard.js";
+import { registerApprovalInboxRoutes } from "./routes/approval-inbox.js";
 import { registerActivityRoutes } from "./routes/activity.js";
 import { registerSupportRoutes } from "./routes/support.js";
 import { registerEstimateExcelImportRoutes } from "./routes/estimate-excel-import.js";
@@ -217,6 +218,7 @@ export async function buildApp(config: AppConfig): Promise<Application> {
   registerBootstrapRoutes(app, database, users, masterData, tokenVault);
   registerExchangeRateRoutes(app, users, masterData);
   registerExecutiveDashboardRoutes(app, database, users);
+  registerApprovalInboxRoutes(app, config, database, users);
   registerBomRoutes(app, config, database, users);
   registerPricingRoutes(app, database, users);
   app.addHook("preHandler", (request) => guardDocumentLifecycle(request, database, users));

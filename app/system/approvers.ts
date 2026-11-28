@@ -12,3 +12,13 @@ export const approvesPurchases = (bootstrap: ApproverView): boolean => bootstrap
 
 /** Decides estimates in review: estimate.approve, or one of the listed estimate approvers. */
 export const approvesEstimates = (bootstrap: ApproverView): boolean => bootstrap.permissions.includes("estimate.approve") || bootstrap.approverOf?.estimates === true;
+
+/**
+ * Sees the unified Approvals inbox (owner design 2026-11-28): decides something one of its four sources holds, read with
+ * the same permissions GET /api/v1/approvals/inbox gates each source on. A read-only account sees no entry; the API still
+ * lists only what waits on the person.
+ */
+export const seesApprovalInbox = (bootstrap: ApproverView): boolean => {
+  const has = (code: string) => bootstrap.permissions.includes(code);
+  return approvesPurchases(bootstrap) || approvesEstimates(bootstrap) || (has("schedule.read") && has("schedule.plan")) || (has("signing.read") && (has("signing.sign") || has("signing.reject")));
+};

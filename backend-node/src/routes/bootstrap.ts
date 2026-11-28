@@ -75,6 +75,7 @@ type FavoriteRow = { view_key: string };
 export const MENU_FAVORITE_LIMIT = 8;
 export const MENU_VIEWS: readonly string[] = [
   "dashboard",
+  "approval-inbox",
   "my-work",
   "resources",
   "crm-dashboard",

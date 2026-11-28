@@ -98,8 +98,10 @@ test("menu entries are links to their screen and the address bar follows the ope
   assert.match(app, /const replace = !addressed\.current \|\| \(hashView\(hash\) === view && \(!document \|\| document\.id === recordId\)\);/);
   assert.match(app, /window\.history\[replace \? "replaceState" : "pushState"\]/);
   assert.match(app, /if \(RECORD_LINK\.test\(hash\)\) return;/);
-  // Back/Forward go through setView, so permissions and the unsaved-changes prompt still apply.
-  assert.match(app, /if \(!allowedViews\(bootstrap\)\.includes\(target\) \|\| !(?:\(await setView\(target\)\)|setView\(target\))\)/);
+  // Back/Forward go through setView, so permissions and the unsaved-changes prompt still apply. An Estimate or Inquiry
+  // address hands its record to setView, so the screen opens on it in one render and adds no extra history entry (2026-11-28).
+  assert.match(app, /if \(!allowedViews\(bootstrap\)\.includes\(target\) \|\| !\(await setView\(target, document\?\.id \?\? null\)\)\)/);
+  assert.match(app, /if \(target === "estimates"\) setPreferredEstimateId\(record\);\s*if \(target === "inquiries"\) setPreferredInquiryId\(record\);/);
   assert.match(app, /if \(next !== view && !(?:\(await confirmReportNavigation\(\)\)|confirmReportNavigation\(\))\) return false;/);
   assert.match(app, /restoredView\(saved, allowed, window\.location\.hash, initialVerifyCode, dailyLanding, \(?requested\)? => landingView\(requested as View, data\.permissions\)\)/);
 });

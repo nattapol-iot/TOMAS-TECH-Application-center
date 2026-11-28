@@ -1,15 +1,16 @@
 "use client";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { apiRequest, type BootstrapData } from "../api-client";
-import { approvesEstimates } from "../approvers";
 import { useLanguage } from "../i18n";
 import { Badge, EmptyState, Icon, Modal, Panel, type Tone } from "../ui";
-import { projectHealth, overdueTask, shiftDay, type DashboardLink, type ExecutiveData, type ExecutiveAction } from "../../../backend-node/src/executive-dashboard-model";
+import { projectHealth, overdueTask, shiftDay, type DashboardLink, type ExecutiveData } from "../../../backend-node/src/executive-dashboard-model";
 import { periodRange, within, teamWorkload, projectManagerOptions } from "./executive-metrics";
 import "./executive-dashboard.css";
+import "./approval-entry.css";
 
 type DetailRow = { key: string; title: string; description: string; status?: string; value?: string; destination?: DashboardLink; entityId?: number };
-type Props = { bootstrap: BootstrapData; personal: ReactNode; onOpen: (destination: DashboardLink, id?: number) => void };
+/** approvals: the unified Approvals inbox's entry (name and count of the menu entry), for whoever sees that menu entry. */
+type Props = { bootstrap: BootstrapData; personal: ReactNode; approvals?: { count: number | null; overdue: number } | null; onOpen: (destination: DashboardLink, id?: number) => void };
 const PERMISSIONS: Record<DashboardLink, string> = {
   projects: "project.read",
   inquiries: "inquiry.read",
@@ -22,7 +23,7 @@ const PERMISSIONS: Record<DashboardLink, string> = {
   reports: "report.read",
 };
 const healthTone: Record<string, Tone> = { healthy: "green", watch: "amber", critical: "red", unknown: "slate", closed: "blue" };
-export function ExecutiveDashboard({ bootstrap, personal, onOpen }: Props) {
+export function ExecutiveDashboard({ bootstrap, personal, approvals = null, onOpen }: Props) {
   const { lang } = useLanguage();
   const tr = (en: string, th: string, jp: string) => (lang === "TH" ? th : lang === "JP" ? jp : en);
   const [view, setView] = useState("management");
@@ -96,16 +97,27 @@ export function ExecutiveDashboard({ bootstrap, personal, onOpen }: Props) {
   const canOpen = (destination: DashboardLink) =>
     bootstrap.permissions.includes(PERMISSIONS[destination]) &&
     (!(data?.mode === "executive" && !bootstrap.user.roles.includes("Admin")) || !["projects", "resources", "purchase", "pos", "reports"].includes(destination));
+  // Beside the view switch, both views: the Approvals inbox with the menu entry's name and count (owner design 2026-11-28).
   const tabs = (
-    <div className="exec-view-tabs" role="group" aria-label={tr("Dashboard view", "มุมมอง Dashboard", "表示切替")}>
-      <button type="button" className={view === "management" ? "active" : ""} aria-pressed={view === "management"} onClick={() => setView("management")}>
-        <Icon name="chart" />
-        {tr("Management overview", "ภาพรวมผู้บริหาร", "経営概要")}
-      </button>
-      <button type="button" className={view === "personal" ? "active" : ""} aria-pressed={view === "personal"} onClick={() => setView("personal")}>
-        <Icon name="user" />
-        {tr("My dashboard", "Dashboard ของฉัน", "個人ダッシュボード")}
-      </button>
+    <div className="exec-view-head">
+      <div className="exec-view-tabs" role="group" aria-label={tr("Dashboard view", "มุมมอง Dashboard", "表示切替")}>
+        <button type="button" className={view === "management" ? "active" : ""} aria-pressed={view === "management"} onClick={() => setView("management")}>
+          <Icon name="chart" />
+          {tr("Management overview", "ภาพรวมผู้บริหาร", "経営概要")}
+        </button>
+        <button type="button" className={view === "personal" ? "active" : ""} aria-pressed={view === "personal"} onClick={() => setView("personal")}>
+          <Icon name="user" />
+          {tr("My dashboard", "Dashboard ของฉัน", "個人ダッシュボード")}
+        </button>
+      </div>
+      {view === "management" && approvals ? (
+        <a className={approvals.count ? "exec-approvals-entry waiting" : "exec-approvals-entry"} href="#/approval-inbox" data-guide="exec.approvals">
+          <Icon name="checkCircle" />
+          <span>{tr("Approvals", "รออนุมัติ", "承認待ち")}</span>
+          <b>{approvals.count ?? "…"}</b>
+          {approvals.overdue ? <small>{tr(`${approvals.overdue} overdue`, `เลยกำหนด ${approvals.overdue}`, `期限超過 ${approvals.overdue}`)}</small> : null}
+        </a>
+      ) : null}
     </div>
   );
   if (view === "personal")
@@ -162,41 +174,6 @@ export function ExecutiveDashboard({ bootstrap, personal, onOpen }: Props) {
   )
     .filter((p) => (!department || p.department === department) && (!(project || manager || customer) || p.weeks.some((w) => w.assigned > 0) || p.unknown > 0))
     .sort((a, b) => Number(b.weeks.some((w) => w.overloaded)) - Number(a.weeks.some((w) => w.overloaded)) || b.unknown - a.unknown || a.name.localeCompare(b.name));
-  const actions: ExecutiveAction[] = [
-    ...data.actions.filter((a) => (a.projectId ? selected.projectIds.has(a.projectId) : a.inquiryId ? selected.inquiryIds.has(a.inquiryId) : !department && !manager && !customer && !project)),
-    ...prs
-      .filter((p) => p.waitingMe)
-      .map((p) => ({
-        key: `PR-${p.id}`,
-        number: p.number,
-        name: projects.find((x) => x.id === p.projectId)?.name ?? "",
-        owner: p.owner,
-        kind: "PR approval",
-        destination: "purchase" as const,
-        projectId: p.projectId,
-        inquiryId: null,
-        due: p.due,
-        since: p.date,
-        amount: p.value,
-      })),
-    ...(approvesEstimates(bootstrap)
-      ? estimates
-          .filter((e) => e.status === "Engineering Review")
-          .map((e) => ({
-            key: `EST-${e.id}`,
-            number: e.number,
-            name: e.name,
-            owner: e.owner,
-            kind: "Estimate review",
-            destination: "estimates" as const,
-            projectId: null,
-            inquiryId: e.inquiryId,
-            due: e.due,
-            since: null,
-            amount: e.cost,
-          }))
-      : []),
-  ].sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999") || (a.since ?? "9999").localeCompare(b.since ?? "9999"));
   const projectRows = (items = projects): DetailRow[] =>
     items.map((p) => ({
       key: `P-${p.id}`,
@@ -253,15 +230,6 @@ export function ExecutiveDashboard({ bootstrap, personal, onOpen }: Props) {
       }));
     return [...taskRows(tasks.filter((t) => t.status !== "Done" && t.owners.includes(personId) && overlaps(t.start, t.due))), ...effortRows];
   };
-  const actionRows: DetailRow[] = actions.map((a) => ({
-    key: a.key,
-    title: `${a.number} · ${a.name}`,
-    description: `${a.owner} · ${date(a.due)}${a.since ? ` · ${Math.max(0, Math.floor((Date.parse(data.today) - Date.parse(a.since)) / 86400000))} ${tr("days waiting", "วันที่รอ", "日待ち")}` : ""}`,
-    status: a.kind,
-    value: a.amount === null ? "" : money(a.amount),
-    destination: a.destination,
-    ...(a.destination === "estimates" ? { entityId: Number(a.key.slice(4)) } : {}),
-  }));
   const upcoming = tasks
     .filter((t) => t.milestone && t.status !== "Done" && within(t.forecast ?? t.due, data.today, next30))
     .sort((a, b) => (a.forecast ?? a.due ?? "").localeCompare(b.forecast ?? b.due ?? ""));
@@ -290,7 +258,6 @@ export function ExecutiveDashboard({ bootstrap, personal, onOpen }: Props) {
       tone: "amber",
     },
     { label: tr("Completed work", "งานที่ทำเสร็จ", "完了作業"), value: done.length, note: delta(done.length, oldDone.length), rows: taskRows(done), tone: "green" },
-    { label: tr("My decisions", "รอการตัดสินใจของฉัน", "自分の承認待ち"), value: actions.length, note: snapshot, rows: actionRows, tone: "violet" },
   ];
   const flow = [
     { name: "Inquiry", items: cohort },
@@ -426,27 +393,6 @@ export function ExecutiveDashboard({ bootstrap, personal, onOpen }: Props) {
           </button>
         ))}
       </section>
-      <Panel
-        title={tr("Decisions that need you", "รายการที่ต้องตัดสินใจ", "対応が必要な承認")}
-        subtitle={tr("Ordered by due date. Open the document to review and act.", "เรียงตามกำหนด เปิดเอกสารเพื่อตรวจสอบและดำเนินการ", "期限順。文書を開いて確認してください。")}
-        actions={
-          <button type="button" className="link-btn" onClick={() => openDetail(tr("My decisions", "รอการตัดสินใจของฉัน", "自分の承認待ち"), actionRows)}>
-            {tr("View all", "ดูทั้งหมด", "すべて表示")} ({actions.length})
-          </button>
-        }
-      >
-        <div className="exec-decisions">
-          {actionRows.slice(0, 4).map((a) => (
-            <button key={a.key} type="button" onClick={() => openDetail(a.title, [a])}>
-              <Badge tone="amber">{a.status}</Badge>
-              <strong>{a.title}</strong>
-              <span>{a.description}</span>
-              <b>{a.value}</b>
-            </button>
-          ))}
-          {!actions.length ? <p className="exec-empty">{tr("No decisions waiting for you in this scope.", "ไม่มีรายการรอคุณตัดสินใจในขอบเขตนี้", "この範囲に承認待ちはありません。")}</p> : null}
-        </div>
-      </Panel>
       <div className="exec-two-col">
         <Panel
           title={tr("Inquiry → Project", "Inquiry → Project", "引合 → 案件")}

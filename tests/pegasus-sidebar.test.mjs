@@ -41,7 +41,7 @@ test("entries are 32 px (28 px inside a group) and the open one sits on the acce
 
 test("counts that wait on the person are red pills; Inquiry and Estimate Cost totals stay grey", async () => {
   const [shell, css] = await Promise.all([source("app/system/ProductionApp.tsx"), source("app/globals.css")]);
-  assert.match(shell, /const ACTION_COUNT_VIEWS: ReadonlySet<View> = new Set<View>\(\["my-work", "projects", "approvals", "crm-opportunities"\]\);/);
+  assert.match(shell, /const ACTION_COUNT_VIEWS: ReadonlySet<View> = new Set<View>\(\["approval-inbox", "my-work", "projects", "approvals", "crm-opportunities"\]\);/);
   assert.match(shell, /<em className=\{ACTION_COUNT_VIEWS\.has\(item\.view\) \? "hot" : undefined\}>\{menuBadge\}<\/em>/);
   // The totals badgeFor hands out for these two are every open record, not work waiting on anyone.
   assert.match(shell, /if \(view === "inquiries"\) return bootstrap\.counts\.inquiries;/);

@@ -1,0 +1,53 @@
+/* The Approvals inbox entry beside the management dashboard's view switch (owner design 2026-11-28): the menu entry's name
+   and count. Loaded after executive-dashboard.css, whose view switch it sits beside. */
+.exec-view-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+}
+.exec-view-head .exec-view-tabs,
+.exec-dashboard .exec-view-head {
+  margin-bottom: 0;
+}
+.exec-approvals-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  text-decoration: none;
+}
+.exec-approvals-entry:hover {
+  border-color: var(--blue-line);
+  background: var(--blue-soft);
+}
+.exec-approvals-entry:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+.exec-approvals-entry b {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  background: var(--n-100);
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+  text-align: center;
+}
+.exec-approvals-entry.waiting b {
+  background: var(--red);
+  color: var(--n-0);
+}
+.exec-approvals-entry small {
+  color: var(--red-text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}

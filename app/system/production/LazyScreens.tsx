@@ -86,6 +86,8 @@ export const CeoSummaryScreen = dynamic(() => import("./CeoSummaryScreen").then(
 export const ReportScreens = dynamic(() => import("./ReportScreens").then((m) => m.ReportScreens), screen);
 export const ProductionEstimates = dynamic(() => import("./EstimateScreens").then((m) => m.ProductionEstimates), screen);
 export const ProductionApprovals = dynamic(() => import("./MaterialScreens").then((m) => m.ProductionApprovals), screen);
+// The unified Approvals inbox, on @tomas-tc/ui; the kit and its island stylesheet load with it.
+export const ApprovalInbox = dynamic(() => import("../tomas-ui/ApprovalInbox").then((m) => m.ApprovalInbox), screen);
 export const ProductionBoms = dynamic(() => import("./MaterialScreens").then((m) => m.ProductionBoms), screen);
 export const ProductionGoodsReceiving = dynamic(() => import("./MaterialScreens").then((m) => m.ProductionGoodsReceiving), screen);
 export const ProductionInventoryOperations = dynamic(() => import("./MaterialScreens").then((m) => m.ProductionInventoryOperations), screen);

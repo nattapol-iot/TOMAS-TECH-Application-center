@@ -68,6 +68,7 @@ const modules = new Set([
   "receiving",
   "issues",
   "approvals",
+  "approval-inbox",
   "signing",
   "documents",
   "performance",

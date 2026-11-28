@@ -63,10 +63,10 @@ test("new assignments can be acknowledged in place, one at a time or as a group"
   const workspace = read("app/system/production/ResourceTaskWorkspace.tsx");
   assert.match(
     workspace,
-    /apiRequest\(`\/api\/v1\/resource-tasks\/\$\{task\.id\}\/acknowledge`,\{method:'POST',body:JSON\.stringify\(\{rowVersion:task\.rowVersion,scheduleVersion:task\.scheduleVersion\}\)\}\)/,
+    /apiRequest\(`\/api\/v1\/resource-tasks\/\$\{task\.id\}\/acknowledge`,\s*\{\s*method: "POST",\s*body: JSON\.stringify\(\{ rowVersion: task\.rowVersion, scheduleVersion: task\.scheduleVersion \}\),?\s*\}\)/,
   );
   assert.match(workspace, /className="new-assignment-child-actions"/);
-  assert.match(workspace, /group\.items\.filter\(canAcknowledge\)\.length>1\?<div className="new-assignment-group-actions">/);
+  assert.match(workspace, /group\.items\.filter\(canAcknowledge\)\.length > 1 \?\s*\(?\s*<div className="new-assignment-group-actions">/);
   const css = read("app/system/production/my-work.css");
   assert.match(css, /\.new-assignment-child > \.new-assignment-child-actions \{/, "the two buttons sit side by side, not in the info grid");
 });
@@ -180,9 +180,10 @@ test("review fixes: one quiet-days clock, Inquiry cards that only offer what the
   assert.doesNotMatch(save, /finally \{[^}]*load\(\)/, "a refused save is not followed by a reload that clears its error");
 
   const workspace = read("app/system/production/ResourceTaskWorkspace.tsx");
-  const acknowledge = workspace.slice(workspace.indexOf("const acknowledge=async"), workspace.indexOf("const acknowledge=async") + 900);
-  assert.match(acknowledge, /catch\(e\)\{failures\.push/, "one refusal does not stop the rest");
-  assert.ok(acknowledge.indexOf("await load()") < acknowledge.indexOf("if(failures.length)setError"), "the error is set after the reload that clears it");
+  const acknowledge = workspace.slice(workspace.indexOf("const acknowledge = async"), workspace.indexOf("if (!canRead) return <EmptyState"));
+  assert.match(acknowledge, /catch \(e\) \{\s*failures\.push/, "one refusal does not stop the rest");
+  const reloadAt = acknowledge.indexOf("await load()");
+  assert.ok(reloadAt >= 0 && reloadAt < acknowledge.indexOf("if (failures.length) setError"), "the error is set after the reload that clears it");
 
   // A cleared or superseded search cannot come back, and both counts describe the projects shown.
   assert.match(gantt, /if \(request !== searchSequence\.current\) return;/);

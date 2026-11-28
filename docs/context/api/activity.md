@@ -2,23 +2,23 @@
 
 [Module](../modules/performance.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `b41aeb1f`; generated, do not edit. [backend-node/src/routes/activity.ts](<../../../backend-node/src/routes/activity.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `e6e7a138`; generated, do not edit. [backend-node/src/routes/activity.ts](<../../../backend-node/src/routes/activity.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 
 | Method | Path | Source lines |
 |---|---|---|
-| POST | `/api/v1/activity/presence` | 159–191 |
-| GET | `/api/v1/activity/meta` | 192–222 |
-| GET | `/api/v1/activity/overview` | 223–267 |
-| GET | `/api/v1/activity/members/:id` | 268–282 |
-| POST | `/api/v1/activity/rules` | 283–325 |
-| POST | `/api/v1/activity/rules/:id/stop` | 326–350 |
-| POST | `/api/v1/activity/reports` | 351–408 |
-| POST | `/api/v1/activity/exceptions` | 409–438 |
-| POST | `/api/v1/activity/quality` | 439–484 |
-| POST | `/api/v1/activity/clarifications` | 485–497 |
-| POST | `/api/v1/activity/cycle-policy` | 498–521 |
+| POST | `/api/v1/activity/presence` | 160–192 |
+| GET | `/api/v1/activity/meta` | 193–223 |
+| GET | `/api/v1/activity/overview` | 224–268 |
+| GET | `/api/v1/activity/members/:id` | 269–283 |
+| POST | `/api/v1/activity/rules` | 284–326 |
+| POST | `/api/v1/activity/rules/:id/stop` | 327–351 |
+| POST | `/api/v1/activity/reports` | 352–409 |
+| POST | `/api/v1/activity/exceptions` | 410–439 |
+| POST | `/api/v1/activity/quality` | 440–485 |
+| POST | `/api/v1/activity/clarifications` | 486–498 |
+| POST | `/api/v1/activity/cycle-policy` | 499–522 |
 
 ## Named functions
 
@@ -30,7 +30,7 @@ Evidence: source snapshot `b41aeb1f`; generated, do not edit. [backend-node/src/
 | `textDate` | [backend-node/src/routes/activity.ts](<../../../backend-node/src/routes/activity.ts>) | 31–31 |
 | `periodDays` | [backend-node/src/routes/activity.ts](<../../../backend-node/src/routes/activity.ts>) | 32–32 |
 | `uuid` | [backend-node/src/routes/activity.ts](<../../../backend-node/src/routes/activity.ts>) | 33–37 |
-| `registerActivityRoutes` | [backend-node/src/routes/activity.ts](<../../../backend-node/src/routes/activity.ts>) | 114–522 |
+| `registerActivityRoutes` | [backend-node/src/routes/activity.ts](<../../../backend-node/src/routes/activity.ts>) | 115–523 |
 
 ## Direct local dependencies
 
