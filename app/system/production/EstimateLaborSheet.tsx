@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   apiRequest,
   type BootstrapData,
@@ -17,6 +17,11 @@ import { Badge, EmptyState, Icon, Modal, Panel } from "../ui";
 import { EstimateEffortCells } from "./EstimateEffortCells";
 import { EstimateModuleEditor } from "./EstimateModuleEditor";
 import { ApplyLaborPackageModal, SaveLaborPackageModal } from "./LaborPackagePicker";
+import type { LaborAddChoice } from "../tomas-ui/EstimateAddMenu";
+
+/* One Add entry for the open discipline (UX audit 2026-11-28): in-house activity, supplier man-hour, labor package,
+   travel and a new work package, in one kit menu instead of links spread over the sheet. */
+const EstimateLaborAddMenu = lazy(() => import("../tomas-ui/EstimateAddMenu").then((module) => ({ default: module.EstimateLaborAddMenu })));
 import { LaborPackageMaster } from "./LaborPackageMaster";
 import { ESTIMATE_DISCIPLINES, costTypeOfDiscipline, ratesForDiscipline, type EstimateDiscipline } from "../../../lib/estimate-disciplines";
 import { estimateBusinessDate, estimateUxCopy } from "../../../lib/estimate-ux";
@@ -625,7 +630,6 @@ export function EstimateLaborTab({
 
   const disciplineRow = (section: SectionKey, isOpen: boolean) => {
     const { manhours, labor, site, manDays } = summary(section);
-    const discipline = section === "unassigned" ? null : section;
     return (
       <tr className={(isOpen ? "est-lab-disc open" : "est-lab-disc") + focusClass(`discipline-${section}`)} key={`discipline-${section}`} data-labor-row={`discipline-${section}`}>
         <td colSpan={columnCount}>
@@ -639,23 +643,6 @@ export function EstimateLaborTab({
               {copy(`${manhours.length} กิจกรรม`, `${manhours.length} activities`, `作業 ${manhours.length}`)} ·{" "}
               {site ? `${copy("เดินทาง ที่พัก", "Travel & stay", "旅費・宿泊")} ${formatMoney(site)}` : copy("ยังไม่มีค่าเดินทาง", "No travel yet", "旅費なし")}
             </span>
-            {isOpen && discipline && canAddManhour ? (
-              <>
-                <button type="button" className="link-btn est-lab-link" disabled={busy} onClick={() => onNewPackage(discipline)}>
-                  <Icon name="plus" />
-                  {copy("Work package ใหม่", "New work package", "新しいワークパッケージ")}
-                </button>
-                <button
-                  type="button"
-                  className="link-btn est-lab-link"
-                  disabled={busy}
-                  onClick={() => onAddManhour({ package: manhours[0]?.package ?? defaultWorkPackage(discipline), discipline, costType: costTypeOfDiscipline(discipline), provider: "Supplier" })}
-                >
-                  <Icon name="plus" />
-                  {copy("ค่าแรงผู้ขาย (Supplier man-hour)", "Supplier man-hour", "外注工数 (Supplier man-hour)")}
-                </button>
-              </>
-            ) : null}
             <span className="spacer" />
             <span className="muted">{formatNumber(manDays)} Man-day</span>
             <span className="est-lab-sep" aria-hidden="true" />
@@ -894,17 +881,30 @@ export function EstimateLaborTab({
           <Icon name="table" />
           {copy("คอลัมน์เพิ่มเติม", "More columns", "列を追加")}
         </button>
-        {target && canAddManhour ? (
-          <>
-            <button type="button" className="btn default sm" disabled={busy} onClick={() => setLibraryFor(target)}>
-              <Icon name="package" />
-              {copy("ใช้ชุดค่าแรง", "Add from library", "工数パッケージを使用")} · {disciplineLabel(target)}
-            </button>
-            <button type="button" className="btn primary sm" disabled={busy || quickSaving} onClick={() => startQuickRow(target)}>
-              <Icon name="plus" />
-              {copy("เพิ่มงาน", "Add activity", "作業を追加")} · {disciplineLabel(target)}
-            </button>
-          </>
+        {target && (canAddManhour || canAddExpense) ? (
+          <Suspense
+            fallback={
+              <button type="button" className="btn primary sm" disabled>
+                <Icon name="plus" />
+                {copy("เพิ่ม", "Add", "追加")} · {disciplineLabel(target)}
+              </button>
+            }
+          >
+            <EstimateLaborAddMenu
+              disabled={busy || quickSaving}
+              discipline={disciplineLabel(target)}
+              canAddManhour={canAddManhour}
+              canAddExpense={canAddExpense}
+              onPick={(choice: LaborAddChoice) => {
+                const packages = [...new Set(workspace.manhourLines.filter((line) => line.discipline === target).map((line) => line.package))];
+                if (choice === "activity") startQuickRow(target);
+                else if (choice === "supplier") onAddManhour({ package: packages[0] ?? defaultWorkPackage(target), discipline: target, costType: costTypeOfDiscipline(target), provider: "Supplier" });
+                else if (choice === "package") setLibraryFor(target);
+                else if (choice === "travel") onAddExpense({ discipline: target, costType: costTypeOfDiscipline(target), package: packages[0] ?? defaultWorkPackage(target) });
+                else onNewPackage(target);
+              }}
+            />
+          </Suspense>
         ) : null}
       </div>
       <div className="table-wrap est-labor-wrap">
@@ -943,6 +943,7 @@ export function EstimateLaborTab({
         <ApplyLaborPackageModal
           workspace={workspace}
           currentUserId={bootstrap.user.id}
+          suppliers={bootstrap.suppliers}
           busy={busy}
           discipline={libraryFor}
           onClose={() => setLibraryFor(null)}

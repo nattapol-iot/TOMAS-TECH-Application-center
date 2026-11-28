@@ -867,14 +867,25 @@ const SUPPLIER_QUOTATION: Guide = {
       },
     ),
     {
+      target: "quote.waiting",
+      action: "next",
+      view: "quotations",
+      title: { th: "ใบที่ยังต้องทำต่อ", en: "What still needs work", jp: "残作業のある見積" },
+      body: {
+        th: "ชิปนับใบเสนอราคาในหน้านี้ที่ยังไม่มีบรรทัดราคา ยังไม่ผูก Inquiry หรือยังไม่มีอัตราบาท กดชิปเพื่อดูเฉพาะใบเหล่านั้น แล้วใช้เมนู ⋯ ท้ายแถวเพื่อแก้ไข ดาวน์โหลด หรือลบ",
+        en: "The chips count the quotations on this page that still have no price line, no inquiry link or no THB rate. Press one to see only those, then use the ⋯ menu at the end of a row to edit, download or delete.",
+        jp: "チップは、このページで価格行・引合の紐付け・THBレートがまだない見積の数です。押すとその見積だけを表示し、行末の⋯メニューで編集・ダウンロード・削除できます。",
+      },
+    },
+    {
       target: "quote.upload",
       action: "click",
       view: "quotations",
       title: { th: "กด 'อัปโหลดใบเสนอราคา'", en: "Press Upload quotation", jp: "「見積書をアップロード」を押す" },
       body: {
-        th: "เปิดหน้าต่างอัปโหลด ไฟล์ PDF อยู่ด้านขวา ข้อมูลอยู่ด้านซ้าย",
-        en: "It opens the upload window: the PDF on the right, the details on the left.",
-        jp: "アップロード画面が開きます。右にPDF、左に入力欄があります。",
+        th: "เปิดหน้าต่างอัปโหลด เลือกไฟล์ก่อน แล้วตรวจผู้ขาย วันที่ ยอด และรายการราคา",
+        en: "It opens the upload window: choose the file first, then check the supplier, dates, total and price lines.",
+        jp: "アップロード画面が開きます。まずファイルを選び、仕入先・日付・合計・価格明細を確認します。",
       },
       missing: {
         th: "ถ้าไม่มีปุ่มนี้ แปลว่าบัญชีนี้ยังไม่มีสิทธิ์อัปโหลดใบเสนอราคา",
@@ -888,9 +899,9 @@ const SUPPLIER_QUOTATION: Guide = {
       view: "quotations",
       title: { th: "เลือกไฟล์", en: "Choose the file", jp: "ファイルを選ぶ" },
       body: {
-        th: "เลือก PDF แล้วระบบจะอ่านผู้ขาย วันที่ ยอดรวม และรายการให้เอง ช่องที่ขึ้นสีเหลืองหรือแดงให้ตรวจกับ PDF ด้านขวา รับ Excel, CSV และรูปด้วย",
-        en: "Pick the PDF and the app reads the supplier, dates, total and lines. Check any field marked amber or red against the PDF on the right. Excel, CSV and images are accepted too.",
-        jp: "PDFを選ぶと仕入先・日付・合計・明細が読み取られます。黄色や赤の欄は右のPDFと照合します。Excel・CSV・画像も使えます。",
+        th: "เลือก PDF ถ้าบริการอ่าน PDF ทำงาน ระบบจะเติมผู้ขาย วันที่ ยอดรวม และรายการ และบอกใต้ช่องว่าควรตรวจหรือไม่ กด 'ดู PDF' เพื่อเทียบ ถ้าอ่านไม่ได้จะแจ้งให้กรอกเอง รับ Excel, CSV และรูปภาพด้วย",
+        en: "Pick the PDF: when the reader service runs it fills the supplier, dates, total and lines, and each field it filled says whether to check it; open Show the PDF to compare. When it cannot read the file it says so and you type the details. Excel, CSV and images are accepted too.",
+        jp: "PDFを選ぶと、読取サービスが動いていれば仕入先・日付・合計・明細が入り、各欄に確認の要否が表示されます。「PDFを表示」で照合できます。読めない場合はその旨が表示され、手入力します。Excel・CSV・画像も使えます。",
       },
     },
     {
@@ -940,6 +951,134 @@ const SUPPLIER_QUOTATION: Guide = {
   ],
 };
 
+/* Waiting Supplier Price as a follow-up queue (owner 2026-11-28): why each line waits, and the way back to its estimate. */
+const SUPPLIER_PRICE_FOLLOWUP: Guide = {
+  id: "supplier-price-followup",
+  area: "estimate",
+  minutes: 1,
+  permissions: ["estimate.read"],
+  views: ["missing"],
+  browse: true,
+  title: { th: "ติดตามราคาผู้ขายที่ยังขาด", en: "Follow up missing supplier prices", jp: "不足している仕入先価格をフォロー" },
+  summary: {
+    th: "ดูรายการใน Estimate ที่ยังไม่มีราคาผู้ขาย ไม่มีวันที่ราคา หรือราคาเก่า แล้วเปิด Estimate ของรายการนั้นเพื่อแก้",
+    en: "See the estimate lines whose supplier price is missing, undated or old, and open each line's estimate to fix it.",
+    jp: "仕入先価格がない・日付がない・古い見積明細を確認し、その見積を開いて修正します。",
+  },
+  steps: [
+    menu(
+      "missing",
+      { th: "เปิดเมนูรอราคาผู้ขาย", en: "Open Waiting Supplier Price", jp: "「仕入先価格待ち」を開く" },
+      {
+        th: "รายการที่ต้องขอราคาจากผู้ขายรวมอยู่ที่นี่ คลิกที่เมนูที่ไฮไลต์อยู่",
+        en: "Lines that need a price from their supplier are gathered here. Click the highlighted menu entry.",
+        jp: "仕入先に価格を依頼すべき明細がここに集まります。強調表示のメニューをクリックします。",
+      },
+    ),
+    {
+      target: "missing.reasons",
+      action: "next",
+      view: "missing",
+      title: { th: "ต้องติดตามเพราะอะไร", en: "Why each line waits", jp: "待ちの理由" },
+      body: {
+        th: "ชิปนับรายการที่ยังไม่มีราคา ไม่มีวันที่ราคา และราคาเก่ากว่า 180 วัน กดชิปเพื่อดูเฉพาะกลุ่มนั้น กดซ้ำเพื่อดูทั้งหมด",
+        en: "The chips count the lines with no price, no price date, and a price older than 180 days. Press one to see only that group; press it again for all.",
+        jp: "チップは価格なし・価格日なし・180日超の明細の数です。押すとその群だけ、もう一度押すと全件を表示します。",
+      },
+    },
+    {
+      target: "missing.list",
+      action: "next",
+      view: "missing",
+      title: { th: "เปิด Estimate ของรายการ", en: "Open the line's estimate", jp: "明細の見積を開く" },
+      body: {
+        th: "แต่ละแถวบอกรายการ ผู้ขาย ผู้รับผิดชอบ และสถานะ กดเลข Estimate เพื่อเปิดใบนั้นแล้วใส่ราคา หน้านี้เป็นมุมมองอ่านอย่างเดียว ไม่เปลี่ยนสถานะรายการเอง กด 'จบบทสอน' เมื่อดูเสร็จ",
+        en: "Each row shows the item, supplier, owner and status. Press the estimate number to open it and enter the price. This page only reads; it never changes a line by itself. Press Finish when done.",
+        jp: "各行に明細・仕入先・担当・状態が表示されます。見積番号を押して見積を開き、価格を入力します。この画面は表示のみで、明細を自動で変更しません。終わったら「完了」を押します。",
+      },
+    },
+  ],
+};
+
+/* Creating a module template in the kit form (owner follow-up 2026-11-28). */
+const MODULE_TEMPLATE_CREATE: Guide = {
+  id: "module-template-create",
+  area: "estimate",
+  minutes: 3,
+  // The menu needs estimate.read; creating needs estimate.write.
+  permissions: ["estimate.read", "estimate.write"],
+  views: ["module-templates"],
+  title: { th: "สร้าง Template โมดูล", en: "Create a module template", jp: "モジュールテンプレートを作成" },
+  summary: {
+    th: "เก็บชุดอุปกรณ์ที่ใช้บ่อยไว้เป็น Template รายการต่อ 1 ชุด แล้วเลือกใช้ใน Estimate ได้ทุกใบ",
+    en: "Keep a set of items you use often as a template — the items of one set — and pick it in any estimate.",
+    jp: "よく使う明細セットを1セット分のテンプレートとして保存し、どの見積でも使えるようにします。",
+  },
+  steps: [
+    menu(
+      "module-templates",
+      { th: "เปิดเมนู Template โมดูล", en: "Open Module Templates", jp: "「モジュールテンプレート」を開く" },
+      {
+        th: "Template ของทีมอยู่ที่นี่ คลิกที่เมนูที่ไฮไลต์อยู่",
+        en: "The team's templates are kept here. Click the highlighted menu entry.",
+        jp: "チームのテンプレートはここにあります。強調表示のメニューをクリックします。",
+      },
+    ),
+    {
+      target: "template.create",
+      action: "click",
+      view: "module-templates",
+      title: { th: "กด 'สร้าง Template'", en: "Press Create template", jp: "「テンプレートを作成」を押す" },
+      body: { th: "ปุ่มอยู่มุมขวาบนของหน้า", en: "It is at the top right of the page.", jp: "画面右上にあります。" },
+      missing: { th: "ปุ่มนี้ขึ้นสำหรับคนที่แก้ Estimate ได้", en: "The button shows for people who may edit estimates.", jp: "見積を編集できる人に表示されます。" },
+    },
+    {
+      target: "template.name",
+      action: "next",
+      view: "module-templates",
+      title: { th: "ตั้งชื่อชุด", en: "Name the set", jp: "セット名を付ける" },
+      body: {
+        th: "ตั้งชื่อที่ทีมค้นเจอ รหัสระบบตั้งให้แล้ว เลือกหมวดหลักและประเภทโครงการถ้ามี",
+        en: "Give it a name the team will search for; the code is suggested. Choose the main category and project type if they apply.",
+        jp: "チームが検索しやすい名前を付けます。コードは自動設定です。主カテゴリと案件種別も選べます。",
+      },
+    },
+    {
+      target: "template.items",
+      action: "next",
+      view: "module-templates",
+      title: { th: "รายการต่อ 1 ชุด", en: "Items in one set", jp: "1セット分の明細" },
+      body: {
+        th: "ใส่รหัส รายละเอียด จำนวนต่อชุด หน่วย และราคาอ้างอิง กด 'เพิ่มรายการ' สำหรับรายการถัดไป ผู้ขาย ยี่ห้อ และสเปคอยู่ในส่วนเพิ่มเติมของแต่ละรายการ",
+        en: "Enter the code, description, quantity per set, unit and reference price; Add an item for the next one. Supplier, brand and specification are under each item's More.",
+        jp: "品番・品名・セット当たり数量・単位・参考単価を入力し、「明細を追加」で次へ。仕入先・ブランド・仕様は各明細の詳細にあります。",
+      },
+    },
+    {
+      target: "template.status.choice",
+      action: "next",
+      view: "module-templates",
+      title: { th: "ฉบับร่าง หรือพร้อมใช้", en: "Draft or ready to use", jp: "下書きか使用可か" },
+      body: {
+        th: "ฉบับร่างยังไม่ขึ้นใน Estimate เลือกพร้อมใช้งานเมื่อพร้อมให้ทีมเลือก",
+        en: "A draft is not offered in estimates; choose Ready to use when the team may pick it.",
+        jp: "下書きは見積に表示されません。チームが選べるようになったら使用可を選びます。",
+      },
+    },
+    {
+      target: "template.save",
+      action: "click",
+      view: "module-templates",
+      title: { th: "บันทึก", en: "Save", jp: "保存" },
+      body: {
+        th: "กดบันทึก ถ้ามีช่องที่ยังขาด ระบบบอกใต้ช่องนั้น ถ้าแค่ฝึก กด 'ยกเลิก' แล้ว 'จบบทสอน'",
+        en: "Press Save; anything missing is named under its field. Only practising? Press Cancel, then Finish.",
+        jp: "保存を押します。不足があれば欄の下に表示されます。練習だけなら「キャンセル」→「完了」。",
+      },
+    },
+  ],
+};
+
 const PRICE_LIBRARY: Guide = {
   id: "price-library",
   area: "estimate",
@@ -969,6 +1108,17 @@ const PRICE_LIBRARY: Guide = {
       view: "price",
       title: { th: "ค้นหา", en: "Search", jp: "検索" },
       body: { th: "พิมพ์ชื่อสินค้า ยี่ห้อ รุ่น ผู้ขาย โปรเจกต์ หรือเลขอ้างอิง", en: "Type the item, brand, model, supplier, project or a reference.", jp: "品名・ブランド・型式・仕入先・案件・参照番号を入力します。" },
+    },
+    {
+      target: "price.age",
+      action: "next",
+      view: "price",
+      title: { th: "อายุราคา", en: "How old the price is", jp: "価格の経過" },
+      body: {
+        th: "กดชิปเพื่อดูเฉพาะราคาใหม่ 0–90 วัน 91–180 วัน หรือราคาเก่า/ไม่มีวันที่ กดซ้ำเพื่อดูทั้งหมด แหล่งราคาและผู้ขายอยู่ในปุ่ม 'ตัวกรอง'",
+        en: "Press a chip to see only prices 0–90 days old, 91–180 days, or old and undated ones; press it again for all. Price source and supplier are under Filters.",
+        jp: "チップを押すと0–90日、91–180日、古い・日付なしの価格だけを表示します。もう一度押すと全件です。価格元と仕入先は「絞り込み」にあります。",
+      },
     },
     {
       target: "price.list",
@@ -4109,7 +4259,6 @@ const KPI_REVIEW: Guide = {
 
 export const NO_GUIDE: Readonly<Record<string, string>> = {
   dashboard: "Read-only overview; each tile opens a screen that has its own guide.",
-  missing: "Read-only list of estimate lines still waiting for a supplier price; prices arrive through supplier-quotation.",
   stamps: "Company stamp authority set up by admins.",
   "design-system": "Developer reference of tokens and shared components; nothing to learn as a workflow.",
   activity: "Read-only team activity for heads.",
@@ -4117,7 +4266,6 @@ export const NO_GUIDE: Readonly<Record<string, string>> = {
   customers: "Master data kept by admins; staff with CRM use the CRM customer screens.",
   "visit-master": "Reference data for site visits, kept by coordinators.",
   "schedule-templates": "Master schedules kept by planners; used from project-create.",
-  "module-templates": "Estimate templates kept by estimating leads; used from estimate-create.",
   "labor-packages": "Labour packages are saved and applied from the estimate's labour tab (estimate-create).",
   rates: "Labour rate master kept by estimating leads.",
   audit: "Admin-only audit log.",
@@ -5198,16 +5346,32 @@ export const GUIDES: readonly Guide[] = [
         target: "estimate.addModule",
         action: "next",
         view: "estimates",
-        title: { th: "เพิ่มโมดูลและรายการ", en: "Add modules and lines", jp: "モジュールと明細を追加" },
+        title: { th: "เพิ่มโมดูล", en: "Add a module", jp: "モジュールを追加" },
         body: {
-          th: "'เพิ่มโมดูล' สร้างกลุ่มงาน แล้วเพิ่มรายการทีละแถว หรือใช้ 'นำเข้า / คัดลอก' จาก Excel, Price Library และ Template ถ้าซื้อหลายรายการเป็นชุดเดียว ให้ติ๊กรายการเหล่านั้นแล้วกด 'รวมเป็นเซ็ต' ต้องเลือกผู้ขาย (พิมพ์ชื่อหรือรหัสเพื่อค้นหา) และใส่อ้างอิงใบเสนอราคา ช่องที่ยังว่างจะบอกไว้ใต้ช่องว่าขาดอะไร",
-          en: "Add module creates a group; then add lines one by one, or use Import / copy from Excel, the Price Library or a template. For lines bought as one set, tick them and press Set price: the supplier (type its name or code to find it) and the quotation reference are required, and an empty one says underneath what is missing.",
-          jp: "「モジュールを追加」でグループを作り明細を追加します。「インポート / コピー」でExcel・価格ライブラリ・テンプレートから取り込めます。まとめて1セットで購入する明細はチェックして「セット化」を押します。仕入先（名称またはコードで検索）と見積参照番号は必須で、空欄のときは欄の下に不足内容が表示されます。",
+          th: "'เพิ่มโมดูล' สร้างกลุ่มงานก่อน แล้วเพิ่มรายการในโมดูลด้วยแถวด้านล่างของโมดูล หรือ 'วิธีเพิ่มอื่น' ซึ่งส่งรายการเข้าโมดูลนั้นเสมอ",
+          en: "Add module creates a group first; then add lines with the row under the module, or with More ways to add, which always puts them into that module.",
+          jp: "「モジュールを追加」でまずグループを作り、モジュール下の行か「その他の追加方法」で明細を追加します。明細は常にそのモジュールに入ります。",
+        },
+        missing: {
+          th: "ปุ่มเพิ่มจะขึ้นเมื่อคุณมีสิทธิ์แก้ Estimate นี้และยังเป็นฉบับร่าง",
+          en: "The add buttons appear when you may edit this estimate and it is still a draft.",
+          jp: "この見積を編集でき、下書きの場合に追加ボタンが表示されます。",
+        },
+      },
+      {
+        target: "estimate.addItem",
+        action: "next",
+        view: "estimates",
+        title: { th: "เพิ่มรายการ", en: "Add an item", jp: "明細を追加" },
+        body: {
+          th: "กด 'เพิ่มรายการ' แล้วเลือก 'กรอกเอง' เพื่อพิมพ์รหัส รายละเอียด จำนวน และราคา รายการที่ยังไม่มีราคาจะบันทึกเป็น 'รอราคา' หรือดึงจากคลังราคา ใบเสนอราคา Template ไฟล์ Excel / CSV หรือ Estimate อื่น การนำเข้าไฟล์จะแสดงทุกแถวพร้อมเลขแถว และบอกว่าแถวไหนนำเข้าไม่ได้เพราะอะไรก่อนบันทึก ถ้าซื้อหลายรายการเป็นชุดเดียว ให้ติ๊กแล้วกด 'รวมเป็นเซ็ต' เมื่อรายการมาจากผู้ขายหรือใบเสนอราคาต่างกัน ต้องเลือกผู้ขายและเลขใบเสนอราคาของเซ็ตแล้วติ๊กยืนยันก่อนบันทึก",
+          en: "Press Add item and choose Enter manually to type the code, description, quantity and price; a line with no price yet is saved as waiting for price. Or bring lines in from the price library, a supplier quotation, a template, an Excel or CSV file or another estimate. A file import lists every row with its row number and says which rows cannot be imported, and why, before anything is saved. For lines bought as one set, tick them and press Set price; when they come from different suppliers or quotations, choose the set's supplier and quotation reference and tick the confirmation before saving.",
+          jp: "「明細を追加」→「手入力」で品番・品名・数量・価格を入力します。価格が未定の明細は「価格待ち」で保存されます。価格ライブラリ・仕入先見積・テンプレート・Excel/CSV・別の見積からも取り込めます。ファイル取込では保存前に全行を行番号付きで表示し、取り込めない行とその理由を示します。まとめて1セットで購入する明細はチェックして「セット価格にまとめる」を押します。仕入先や見積が異なる場合は、セットの仕入先と見積番号を選び、確認にチェックしてから保存します。",
         },
         missing: {
           th: "ปุ่มเพิ่มรายการจะขึ้นเมื่อคุณมีสิทธิ์แก้ Estimate นี้และยังเป็นฉบับร่าง",
-          en: "The add buttons appear when you may edit this estimate and it is still a draft.",
-          jp: "この見積を編集でき、下書きの場合に追加ボタンが表示されます。",
+          en: "The Add item button appears when you may edit this estimate and it is still a draft.",
+          jp: "この見積を編集でき、下書きの場合に「明細を追加」ボタンが表示されます。",
         },
       },
       {
@@ -5216,9 +5380,9 @@ export const GUIDES: readonly Guide[] = [
         view: "estimates",
         title: { th: "ค่าแรง", en: "Labour", jp: "労務費" },
         body: {
-          th: "ใส่ man-day ของแต่ละสายงาน ระบบคิดค่าแรงจาก rate ที่ตั้งไว้",
-          en: "Enter the man-days for each discipline; the cost comes from the configured rates.",
-          jp: "分野ごとに人日を入力します。費用は設定済みの単価から計算されます。",
+          th: "เปิดสายงานที่ต้องการ แล้วกด 'เพิ่ม' งานของทีมเราใช้อัตราจาก Rate Master วันนี้ ค่าแรงผู้ขายต้องมีผู้ขาย เลขที่และวันที่ใบเสนอราคา หรือเลือกจากชุดค่าแรง และเพิ่มค่าเดินทาง ที่พัก เบี้ยเลี้ยงได้จากเมนูเดียวกัน",
+          en: "Open a discipline and press Add: an in-house activity takes today's Rate Master rate; a supplier man-hour needs the supplier, the quotation number and its date; or use a labor package. Travel, hotel and per diem are in the same menu.",
+          jp: "分野を開いて「追加」を押します。社内の作業は本日の単価マスターの単価、外注工数は仕入先・見積番号・見積日が必要です。工数パッケージや旅費・宿泊・日当も同じメニューにあります。",
         },
       },
       {
@@ -5263,6 +5427,8 @@ export const GUIDES: readonly Guide[] = [
   },
   SUPPLIER_QUOTATION,
   PRICE_LIBRARY,
+  SUPPLIER_PRICE_FOLLOWUP,
+  MODULE_TEMPLATE_CREATE,
   PROJECT_CREATE,
   PROJECT_DELETE,
   PROJECT_COST,
@@ -5679,6 +5845,11 @@ export const GUIDES: readonly Guide[] = [
           th: "ปุ่มอยู่ที่แถบด้านบนของทุกหน้า ระบบแนบชื่อหน้าที่คุณเปิดอยู่ให้เอง จึงควรกดจากหน้าที่เจอปัญหา",
           en: "It is in the top bar on every screen and records which screen you are on, so press it where the problem happens.",
           jp: "全画面の上部バーにあり、開いている画面名が自動で添付されます。問題が起きた画面から押します。",
+        },
+        missing: {
+          th: "บนมือถือ ปุ่มนี้อยู่ในเมนู ? บนแถบด้านบน ให้กด ? ก่อน",
+          en: "On a phone this button is in the ? menu of the top bar: press ? first.",
+          jp: "スマートフォンでは上部バーの「?」メニューの中にあります。先に「?」を押します。",
         },
       },
       {

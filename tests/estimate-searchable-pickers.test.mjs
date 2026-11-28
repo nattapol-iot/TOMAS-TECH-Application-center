@@ -95,31 +95,31 @@ test("the estimate list's customer filter searches and keeps the All customers, 
 });
 
 test("the travel expense supplier is an optional search that saves no supplier when cleared", async () => {
-  const screen = await source("app/system/production/EstimateScreens.tsx");
-  const expense = screen.match(/function ExpenseEditor\([\s\S]*?\n\}\n/)?.[0] ?? "";
-  assert.match(expense, /<Field label="Supplier">\s*<SearchSelect\s+value=\{pickerValueOf\(form\.supplierId\)\}/);
-  assert.match(expense, /supplierPickerOptions\(\s*bootstrap\.suppliers,\s*form\.supplierId,/);
-  assert.match(expense, /onChange=\{\(value\) => update\("supplierId", pickedId\(value\)\)\}/);
-  assert.doesNotMatch(expense, /<select value=\{form\.supplierId/);
-  // Supplier stays outside the save check: an expense may have none.
-  assert.doesNotMatch(expense.match(/const valid = Boolean\([\s\S]*?\);/)?.[0] ?? "", /supplierId/);
+  // On @tomas-tc/ui since the UX audit of 2026-11-28: the kit picker over the same supplier options.
+  const [dialogs, parts] = await Promise.all([source("app/system/tomas-ui/EstimateItemDialogs.tsx"), source("app/system/tomas-ui/EstimateKitParts.tsx")]);
+  const travel = dialogs.match(/export function EstimateTravelDialog\([\s\S]*?\n\}\n/)?.[0] ?? "";
+  assert.match(travel, /<SupplierPicker\s+id=\{id\("supplierId"\)\}\s+value=\{form\.supplierId\}\s+suppliers=\{props\.suppliers\}\s+disabled=\{busy\}/);
+  assert.match(travel, /onChange=\{\(supplierId\) => patch\(\{ supplierId \}\)\}/);
+  assert.match(parts, /supplierPickerOptions\(suppliers, value,/);
+  assert.match(parts, /onChange=\{\(next\) => onChange\(pickedId\(next\)\)\}/);
+  // An optional picker can be cleared; supplier stays outside the save check: an expense may have none.
+  assert.match(parts, /clearable=\{!required\}/);
+  assert.doesNotMatch(travel.match(/const submit = async \(\) => \{[\s\S]*?if \(report\(/)?.[0] ?? "", /supplierId/);
 });
 
-test("a set price requires its supplier and quotation reference, says so under each field and keeps Save disabled", async () => {
-  const editor = await source("app/system/production/EstimatePriceSetEditor.tsx");
-  assert.match(editor, /const supplierMissing = !\(supplier > 0\),\s+referenceMissing = !reference\.trim\(\);/);
-  assert.match(editor, /const valid =\s+members\.length > 0 &&\s+name\.trim\(\) &&\s+!referenceMissing &&\s+!supplierMissing &&/);
-  assert.match(editor, /<Field label="Supplier \*">\s*<SearchSelect\s+value=\{pickerValueOf\(supplier\)\}\s+options=\{supplierPickerOptions\(bootstrap\.suppliers, supplier,/);
-  assert.match(editor, /onChange=\{\(value\) => setSupplier\(pickedId\(value\) \?\? 0\)\}\s+required\s+invalid=\{supplierMissing\}\s+describedBy=\{supplierMissing \? supplierNoteId : undefined\}/);
-  assert.match(editor, /\{supplierMissing \? \(\s*<small id=\{supplierNoteId\} className="field-error">/);
-  assert.match(
-    editor,
-    /<Field label="Quotation reference \*">\s*<input\s+required\s+aria-invalid=\{referenceMissing \|\| undefined\}\s+aria-describedby=\{referenceMissing \? referenceNoteId : undefined\}/,
-  );
-  assert.match(editor, /\{referenceMissing \? \(\s*<small id=\{referenceNoteId\} className="field-error">/);
-  assert.match(editor, /className="btn primary" disabled=\{busy \|\| !valid\} onClick=\{\(\) => void save\(\)\}>\s*Save set\s*</);
-  // The request is unchanged.
-  assert.match(editor, /supplierId: supplier,\s+referenceNumber: reference,\s+\}\),/);
+test("a set price requires its supplier and quotation reference and says so under each field", async () => {
+  // On @tomas-tc/ui since the UX audit of 2026-11-28: Save checks the form (CRM pattern) instead of staying disabled.
+  const [editor, dialog] = await Promise.all([source("app/system/production/EstimatePriceSetEditor.tsx"), source("app/system/tomas-ui/EstimatePriceSetDialog.tsx")]);
+  assert.match(dialog, /if \(!\(supplier > 0\)\) found\.supplier = /);
+  assert.match(dialog, /if \(!reference\.trim\(\)\) found\.reference = /);
+  // Items from more than one supplier or quotation also need the confirmation tick.
+  assert.match(dialog, /if \(mixed && !confirmed\)\s+found\.confirm = /);
+  assert.match(dialog, /<SupplierPicker\s+id=\{`\$\{formId\}-supplier`\}\s+value=\{supplier\}\s+suppliers=\{suppliers\}\s+required\s+invalid=\{Boolean\(errors\.supplier\)\}/);
+  assert.match(dialog, /aria-invalid=\{Boolean\(errors\.reference\) \|\| undefined\}/);
+  // The supplier and reference start empty when the items disagree (never copied from the first row).
+  assert.match(dialog, /const start = useMemo\(\(\) => initialPriceSetSource\(members, header\), \[members, header\]\);/);
+  // The request is the one the API has always taken, plus the confirmation.
+  assert.match(editor, /supplierId: values\.supplierId,\s+referenceNumber: values\.referenceNumber,\s+confirmSourceChange: values\.confirmSourceChange,/);
   assert.doesNotMatch(editor, /<select value=\{supplier\}/);
 });
 

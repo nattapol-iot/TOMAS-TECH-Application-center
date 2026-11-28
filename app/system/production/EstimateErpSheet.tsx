@@ -272,6 +272,21 @@ export function EstimateErpSheetPanel({
     },
     [erpByKey, draftOf],
   );
+  /* A row stays under the heading of its saved category while a change is pending (UX audit 2026-11-28: rows moved while
+     somebody was still choosing). The row shows where it will go; it moves when the classification is saved. */
+  const savedCategoryOfLine = useCallback(
+    (line: BreakdownLine) => {
+      const key = erpKeyOfBreakdownKey(line.key);
+      const erp = key ? erpByKey.get(key) : undefined;
+      return erp ? erp.erpCategory : null;
+    },
+    [erpByKey],
+  );
+  /** The category a row will have once saved: its first line's draft. */
+  const pendingOf = (row: { erpKeys: string[] }): DraftCategory | null => {
+    const erp = row.erpKeys.length ? erpByKey.get(row.erpKeys[0]!) : undefined;
+    return erp ? draftOf(erp) : null;
+  };
 
   /* A merged line the export would refuse to write must not be drawn as merged
      here, or the screen promises a line the file does not contain. It stops being
@@ -306,10 +321,10 @@ export function EstimateErpSheetPanel({
     const labour = (summary?.lines ?? []).filter((line) => line.sourceType === "ManhourLine");
     return groupErpLaborSections(
       buildEstimateCostBreakdown(workspace, labels),
-      new Map(labour.map((line) => ["manhour:" + line.sourceId, draftOf(line)])),
-      new Set(labour.filter((line) => line.manualOverride || draftOf(line) !== line.erpCategory).map((line) => "manhour:" + line.sourceId)),
+      new Map(labour.map((line) => ["manhour:" + line.sourceId, line.erpCategory])),
+      new Set(labour.filter((line) => line.manualOverride).map((line) => "manhour:" + line.sourceId)),
     );
-  }, [workspace, labels, summary, draftOf]);
+  }, [workspace, labels, summary]);
 
   const headings = useMemo<SheetHeading[]>(() => {
     const collected = new Map<string, SheetRow[]>();
@@ -318,7 +333,7 @@ export function EstimateErpSheetPanel({
       const group = key ? foldableByMember.get(key) : undefined;
       return group ? { id: group.id, title: group.title } : null;
     });
-    for (const part of splitRowsByCategory(modules, categoryOfLine)) {
+    for (const part of splitRowsByCategory(modules, savedCategoryOfLine)) {
       const rows = collected.get(part.category) ?? [];
       rows.push({
         key: part.key,
@@ -347,10 +362,14 @@ export function EstimateErpSheetPanel({
           outsourced: rows.reduce((total, row) => total + row.outsourced, 0),
         };
       });
-  }, [sections, categoryOfLine, foldableByMember, erpByKey, addedHeadings]);
+  }, [sections, savedCategoryOfLine, foldableByMember, erpByKey, addedHeadings]);
 
   const unusedHeadings = ERP_COST_CATEGORIES.filter((category) => !headings.some((heading) => heading.category === category));
   const rowCount = headings.reduce((total, heading) => total + heading.rows.length, 0);
+  /* A row can gather several source lines (a module, a merged line), so the sheet names both counts with their unit. */
+  const sourceLineCount = headings.reduce((total, heading) => total + heading.rows.reduce((sum, row) => sum + row.lines.length, 0), 0);
+  const rowsWord = (count: number) => copy(`${count} แถว`, `${count} row(s)`, `${count}行`);
+  const sourceWord = (count: number) => copy(`${count} บรรทัดต้นทาง`, `${count} source line(s)`, `元明細 ${count}`);
   const selectedRows = headings.flatMap((heading) => heading.rows).filter((row) => row.erpKeys.length > 0 && row.erpKeys.every((key) => selected.has(key)));
   const selectableRows = headings.flatMap((heading) => heading.rows).filter((row) => row.erpKeys.length > 0);
   const allSelected = selectableRows.length > 0 && selectableRows.every((row) => row.erpKeys.every((key) => selected.has(key)));
@@ -755,8 +774,8 @@ export function EstimateErpSheetPanel({
               <select
                 disabled={!canEdit || !row.erpKeys.length}
                 aria-label={"ERP category for " + title}
-                className={heading.category === "Unmapped" ? "est-unmapped" : undefined}
-                value={heading.category}
+                className={(pendingOf(row) ?? heading.category) === "Unmapped" ? "est-unmapped" : undefined}
+                value={pendingOf(row) ?? heading.category}
                 onChange={(event) => classify(row.erpKeys, event.target.value as DraftCategory)}
               >
                 <option value="Unmapped">{unmappedLabel}</option>
@@ -766,7 +785,12 @@ export function EstimateErpSheetPanel({
                   </option>
                 ))}
               </select>
-              {derived && heading.category !== derived ? (
+              {pendingOf(row) && pendingOf(row) !== heading.category ? (
+                <span className="badge amber est-erp-pending" role="status">
+                  → {pendingOf(row) === "Unmapped" ? unmappedLabel : pendingOf(row)} · {copy("ยังไม่บันทึก", "not saved", "未保存")}
+                </span>
+              ) : null}
+              {derived && (pendingOf(row) ?? heading.category) !== derived ? (
                 <button
                   type="button"
                   className="chip"
@@ -867,9 +891,7 @@ export function EstimateErpSheetPanel({
           </td>
           <td>
             {heading.category === "Unmapped" ? <Icon name="alertTriangle" /> : null}
-            <strong className="cb-title">
-              {heading.category === "Unmapped" ? unmappedLabel : heading.category} ({heading.rows.length})
-            </strong>
+            <strong className="cb-title">{heading.category === "Unmapped" ? unmappedLabel : heading.category}</strong> <span className="muted small">· {rowsWord(heading.rows.length)}</span>
             {empty ? <span className="muted small"> {copy("ลากรายการมาวางที่นี่", "Drag a line here", "ここに行をドラッグ")}</span> : null}
           </td>
           <td colSpan={3} />
@@ -1120,9 +1142,9 @@ export function EstimateErpSheetPanel({
         className="est-erp-panel"
         title={copy("ต้นทุนตามหมวด ERP", "Costs by ERP category", "ERP分類別原価")}
         subtitle={copy(
-          `ใช้สร้างไฟล์ ERP หลังอนุมัติ · ${headings.length} หมวด · ${rowCount} รายการ`,
-          `Builds the ERP file after approval · ${headings.length} categories · ${rowCount} lines`,
-          `承認後にERPファイルを作成 · ${headings.length}分類 · ${rowCount}行`,
+          `ใช้สร้างไฟล์ ERP หลังอนุมัติ · ${headings.length} หมวด · ${rowCount} แถว จาก ${sourceLineCount} บรรทัดต้นทาง`,
+          `Builds the ERP file after approval · ${headings.length} categories · ${rowCount} row(s) from ${sourceLineCount} source line(s)`,
+          `承認後にERPファイルを作成 · ${headings.length}分類 · ${rowCount}行（元明細 ${sourceLineCount}）`,
         )}
         actions={
           headings.length ? (
@@ -1140,7 +1162,7 @@ export function EstimateErpSheetPanel({
                 </label>
                 {unclassified.length || unmappedOnly ? (
                   <button className="chip" type="button" aria-pressed={unmappedOnly} onClick={() => setUnmappedOnly((value) => !value)}>
-                    {copy("ยังไม่จัดหมวด", "Unclassified", "未分類")} {unclassified.length}
+                    {copy("ยังไม่จัดหมวด", "Unclassified", "未分類")} · {sourceWord(unclassified.length)}
                   </button>
                 ) : null}
                 {canEdit && unusedHeadings.length ? (
@@ -1191,6 +1213,24 @@ export function EstimateErpSheetPanel({
         {unsaved.length ? (
           <div className="info-strip amber est-erp-save" role="group" aria-label={copy("การจัดหมวดที่ยังไม่บันทึก", "Unsaved ERP classification", "未保存のERP分類")}>
             <span className="est-unsaved-dot">{copy(`จัดหมวดยังไม่บันทึก (${unsaved.length})`, `Classification not saved (${unsaved.length})`, `分類未保存 (${unsaved.length})`)}</span>
+            <details className="est-erp-changes">
+              <summary>{copy("ดูสิ่งที่จะเปลี่ยน", "See what will change", "変更内容を見る")}</summary>
+              <ul>
+                {unsaved.slice(0, 20).map((line) => (
+                  <li key={erpKey(line)}>
+                    {line.description} · {money(line.amount)}: {line.erpCategory === "Unmapped" ? unmappedLabel : line.erpCategory} → {draftOf(line) === "Unmapped" ? unmappedLabel : draftOf(line)}
+                  </li>
+                ))}
+                {unsaved.length > 20 ? <li>+{unsaved.length - 20}</li> : null}
+              </ul>
+              <p className="muted small">
+                {copy(
+                  "ยอดรวมไม่เปลี่ยน เปลี่ยนเฉพาะหมวดที่แถวไปอยู่ แถวจะย้ายหัวข้อเมื่อกดบันทึก",
+                  "Totals do not change, only the category each line sits under. Rows move to their new heading when you save.",
+                  "合計は変わらず、所属する分類だけが変わります。保存すると行が新しい見出しへ移ります。",
+                )}
+              </p>
+            </details>
             <button
               className="btn ghost sm"
               type="button"
@@ -1485,6 +1525,14 @@ export function EstimateErpSheetPanel({
                 "ERPシート上でこの名前が使われます。原価・分類・元のタブは変わりません。",
               )}
             </div>
+            {/* The merged line carries the sum of its rows; nothing is added or lost (UX audit 2026-11-28). */}
+            <p className="muted small" data-guide="estimate.erpMergeTotal">
+              {copy("ยอดของบรรทัดนี้", "Amount of this line", "この行の金額")}:{" "}
+              <strong>
+                {money((merge.group ? merge.group.members : merge.members).reduce((total, member) => total + (erpByKey.get(`${member.sourceType}:${member.sourceId ?? "estimate"}`)?.amount ?? 0), 0))}
+              </strong>{" "}
+              · {copy("เท่ากับผลรวมของแถวที่รวม ยอดรวม Estimate ไม่เปลี่ยน", "the sum of the rows it gathers; the estimate total does not change", "まとめた行の合計で、見積合計は変わりません")}
+            </p>
             <label className="field">
               <span>{copy("ชื่อบรรทัด", "Line name", "行の名前")}</span>
               <input

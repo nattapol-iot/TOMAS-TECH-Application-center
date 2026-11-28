@@ -1462,3 +1462,55 @@ select.est-unmapped {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* General table import: every row with its sheet row number, the rows that will not be imported and why (UX audit 2026-11-28). */
+.est-import-filter {
+  margin-top: 12px;
+}
+.est-import-filter button strong {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.est-import-table tr.est-import-blocked td {
+  background: var(--red-soft);
+}
+.est-import-problems {
+  margin: 0;
+  padding-left: 16px;
+  font-size: var(--fs-xs);
+  white-space: normal;
+}
+.est-import-problems li.error {
+  color: var(--red-text);
+}
+.est-import-problems li.warning {
+  color: var(--amber-text);
+}
+.est-import-confirm {
+  align-items: flex-start;
+  margin-top: 12px;
+}
+.est-import-confirm label {
+  cursor: pointer;
+}
+
+/* ERP sheet: a row waits under its saved heading and says where it will go until the classification is saved. */
+.est-erp-pending {
+  white-space: nowrap;
+}
+.est-erp-changes {
+  flex-basis: 100%;
+  font-size: var(--fs-xs);
+}
+.est-erp-changes summary {
+  cursor: pointer;
+  color: var(--amber-text);
+  font-weight: 600;
+}
+.est-erp-changes ul {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+.est-erp-save {
+  flex-wrap: wrap;
+}

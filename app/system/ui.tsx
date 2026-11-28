@@ -1176,7 +1176,21 @@ export function Pagination({ page, pageCount, from, to, total, onPage }: { page:
 }
 
 /** Copies the address of what is on screen (its tab, open record and filters; screen-link.tsx), ready to paste to a teammate. */
-export function CopyLinkButton({ notify, label = true, className = "btn default sm" }: { notify: (message: string) => void; label?: boolean; className?: string }) {
+export function CopyLinkButton({
+  notify,
+  label = true,
+  className = "btn default sm",
+  role,
+  onDone,
+}: {
+  notify: (message: string) => void;
+  label?: boolean;
+  className?: string;
+  /** "menuitem" when the button is an entry of a menu (the top bar's help menu on a phone). */
+  role?: "menuitem";
+  /** Called once clicked, e.g. to close the menu it sits in. */
+  onDone?: () => void;
+}) {
   const t = useT();
   const copy = async () => {
     const href = window.location.href;
@@ -1192,8 +1206,10 @@ export function CopyLinkButton({ notify, label = true, className = "btn default 
     <button
       className={className}
       type="button"
+      role={role}
       onClick={() => {
         void copy();
+        onDone?.();
       }}
       title={t("Link.copyHint")}
       aria-label={t("Link.copy")}

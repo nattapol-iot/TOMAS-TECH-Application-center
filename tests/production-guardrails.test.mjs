@@ -569,7 +569,10 @@ test("production baseline verifier checks schema, app role, and real identities"
 test("estimate revisions remain immutable and writes are record-scoped", async () => {
   // The labor sheet is part of the estimate screen; it lives in its own file.
   const [estimateScreen, workspaceApi, costs, workspaceWrites, immutabilityMigration, workspaceMigration, deployment, seed] = await Promise.all([
-    Promise.all(["EstimateScreens.tsx", "EstimateLaborSheet.tsx"].map((file) => readFile(new URL(`app/system/production/${file}`, root), "utf8"))).then((files) => files.join("\n")),
+    // The general table import has its own file since the UX audit of 2026-11-28 (EstimateFlatImport.tsx).
+    Promise.all(["EstimateScreens.tsx", "EstimateLaborSheet.tsx", "EstimateFlatImport.tsx"].map((file) => readFile(new URL(`app/system/production/${file}`, root), "utf8"))).then((files) =>
+      files.join("\n"),
+    ),
     readFile(new URL("backend-node/src/routes/estimate-workspace-read.ts", root), "utf8"),
     readFile(new URL("backend-node/src/routes/estimate-cost-write.ts", root), "utf8"),
     readFile(new URL("backend-node/src/routes/estimate-workspace-write.ts", root), "utf8"),
@@ -607,7 +610,8 @@ test("estimate revisions remain immutable and writes are record-scoped", async (
   assert.match(estimateScreen, /readSpreadsheet/);
   assert.match(estimateScreen, /createCostItem\(estimateId, \{ \.\.\.seed, estimateRowVersion: rowVersion \}/);
   assert.match(estimateScreen, /Price selected from live Price Library/);
-  assert.match(estimateScreen, /written to SQL Server/);
+  // The message says how many lines were saved, in words people use (UX audit 2026-11-28: no "SQL Server" on the entry page).
+  assert.match(estimateScreen, /\$\{saved\} line\(s\) saved`/);
   // The row carries sheet-specific classes alongside this one, so match the
   // class inside the attribute rather than pinning the whole value.
   assert.match(estimateScreen, /className="[^"]*inline-draft-row/);
@@ -626,7 +630,8 @@ test("estimate revisions remain immutable and writes are record-scoped", async (
   assert.match(estimateScreen, /issue\.severity\.trim\(\)\.toLowerCase\(\) === "error"/);
   assert.match(estimateScreen, /Warnings do not block submitting or approving/);
   assert.doesNotMatch(estimateScreen, /priceDate:\s*""/);
-  assert.match(estimateScreen, /update\("priceDate", event\.target\.value \|\| undefined\)/);
+  // The material form (tomas-ui since the UX audit of 2026-11-28) sends an emptied price date as no date.
+  assert.match(await readFile(new URL("app/system/tomas-ui/EstimateItemDialogs.tsx", root), "utf8"), /priceDate: form\.priceDate \|\| undefined/);
   for (const warning of [
     "cost_reference_missing",
     "cost_price_stale",
@@ -724,12 +729,17 @@ test("audited supplier purchase history is read-only to the application and reus
   assert.match(estimateScreen, /Historical Purchase/);
   assert.match(estimateScreen, /Purchase Price/);
   assert.match(pricingScreen, /loadAllSupplierPriceHistory/);
-  assert.match(pricingScreen, /record\.sourceKind === "Estimate"/);
-  const priceLibrarySource = pricingScreen.slice(pricingScreen.indexOf("export function ProductionPriceLibrary"), pricingScreen.indexOf("const supplierQuotationCurrency"));
-  assert.match(priceLibrarySource, /useState\(50\)/);
-  assert.match(priceLibrarySource, /<TablePageSize\s+value=\{pageSize\}/);
-  assert.match(priceLibrarySource, /<Pagination page=\{currentPage\}/);
-  assert.match(priceLibrarySource, /table style=\{\{ minWidth: 1580 \}\}/);
+  // The Price Library and Waiting Supplier Price lists are on @tomas-tc/ui since 2026-11-28 (tomas-ui/EstimatingLibraryPages.tsx):
+  // the same records, 50 to a page with the kit's pager, the table scrolling inside its card.
+  const libraryKit = await readFile(new URL("app/system/tomas-ui/EstimatingLibraryPages.tsx", root), "utf8");
+  assert.match(libraryKit, /record\.sourceKind === "Estimate"/);
+  const priceLibraryKit = libraryKit.slice(
+    libraryKit.indexOf("export function PriceLibraryView"),
+    libraryKit.indexOf("/* ------------------------------------------------------------------ supplier quotations */"),
+  );
+  assert.match(priceLibraryKit, /const \[perPage, setPerPage\] = useState\(50\);/);
+  assert.match(priceLibraryKit, /paging=\{paging\}/);
+  assert.match(pricingScreen, /<KitPriceLibrary\s+records=\{records\}/);
   assert.match(grants, /GRANT SELECT ON OBJECT::dbo\.supplier_price_history/);
   assert.match(grants, /REVOKE INSERT, UPDATE, DELETE ON OBJECT::dbo\.supplier_price_history/);
   assert.match(verifier, /\(N'supplier_price_history', N'SELECT'\)/);
@@ -749,9 +759,10 @@ test("supplier quotations are uploaded to secure storage and listed in the stand
   assert.match(client, /createSupplierQuotation/);
   assert.match(client, /downloadSupplierQuotation/);
   assert.match(screen, /function SupplierQuotationUploadModal/);
-  assert.match(screen, /<TablePageSize\s+value=\{pageSize\}/);
-  assert.match(screen, /<Pagination page=\{page\}/);
+  // The register is drawn on @tomas-tc/ui since 2026-11-28; the server query still pages 50 at a time.
+  assert.match(screen, /paging=\{\{ page, perPage: pageSize, total: result\.total, onPage: setPage,/);
   assert.match(screen, /useState\(50\)/);
+  assert.match(await readFile(new URL("app/system/tomas-ui/EstimatingLibraryPages.tsx", root), "utf8"), /export function SupplierQuotationsView/);
   assert.match(grants, /GRANT SELECT ON OBJECT::dbo\.supplier_quotations/);
   assert.match(grants, /GRANT INSERT ON OBJECT::dbo\.supplier_quotations/);
   assert.match(verifier, /\(N'supplier_quotations', N'SELECT'\), \(N'supplier_quotations', N'INSERT'\)/);
@@ -782,7 +793,7 @@ test("a quotation's price lines reach the Price Library or the screen says they 
   // A document that carries no price says so, in the register and before uploading.
   assert.match(route, /FROM dbo\.supplier_quotation_lines l WHERE l\.quotation_id=q\.id\) line_count/);
   assert.match(client, /lineCount: number;/);
-  assert.match(screen, /text=\{"No price line"\}/);
+  assert.match(await readFile(new URL("app/system/tomas-ui/EstimatingLibraryPages.tsx", root), "utf8"), /tri\("ยังไม่มีบรรทัดราคา", "No price line", "価格行なし"\)/);
   assert.match(screen, /ยังไม่มีรายการราคา/);
 
   // Lines stay correctable after the upload, and a failed load never saves as "none".
@@ -792,7 +803,8 @@ test("a quotation's price lines reach the Price Library or the screen says they 
   // The Price Library offers the add path itself rather than sending people elsewhere.
   const priceLibrary = screen.slice(screen.indexOf("export function ProductionPriceLibrary"), screen.indexOf("const supplierQuotationCurrency"));
   assert.match(priceLibrary, /<SupplierQuotationUploadModal/);
-  assert.match(priceLibrary, /text=\{"Add price"\}/);
+  assert.match(priceLibrary, /onAddPrice=\{\(\) => setShowLink\(true\)\}/);
+  assert.match(await readFile(new URL("app/system/tomas-ui/EstimatingLibraryPages.tsx", root), "utf8"), /tri\("เพิ่มราคา", "Add price", "価格を追加"\)/);
 
   assert.match(styles, /\.quotation-lines-grid \{/);
   assert.match(styles, /\.quotation-lines-empty \{/);

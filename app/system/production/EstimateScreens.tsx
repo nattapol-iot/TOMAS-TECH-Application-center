@@ -23,15 +23,16 @@ import { estimatePrimaryAction, type EstimateHeaderAction } from "../../../lib/e
 import "./estimate-flow.css";
 import { ALL_START_LEDGERS, EstimateSourcePicker, StartFromChoice, anyStartLedger, startFromCreatedMessage, startFromInput, type StartLedgers } from "./EstimateStartFrom";
 import { EstimateLaborTab, defaultWorkPackage, disciplineLabel, disciplineRates, useEngineeringRateOptions, type LaborExpenseSeed, type LaborFocus, type LaborSeed } from "./EstimateLaborSheet";
-import { ESTIMATE_DISCIPLINES, costTypeOfDiscipline, isEstimateDiscipline, type EstimateDiscipline } from "../../../lib/estimate-disciplines";
+import { costTypeOfDiscipline, type EstimateDiscipline } from "../../../lib/estimate-disciplines";
 import { currentLocale, useT as useUiText } from "../i18n";
 import { LocalizedText } from "../LocalizedText";
-import { CostItemFields, COST_CATEGORIES, PRICE_SOURCES, UNITS } from "./CostItemFields";
+import { COST_CATEGORIES, PRICE_SOURCES, UNITS } from "./CostItemFields";
+import { EstimateFlatImport, rowList } from "./EstimateFlatImport";
+import type { MaterialAddSource } from "../tomas-ui/EstimateAddMenu";
 import { CostItemLookupInput, SupplierLookupInput } from "./CostItemLookup";
 import { SearchSelect } from "./SearchSelect";
-import { customerPickerOptions, pickedId, pickerValueOf, supplierPickerOptions } from "../../../lib/estimate-picker-options";
+import { customerPickerOptions } from "../../../lib/estimate-picker-options";
 import type { CostItemLookupPatch } from "../../../lib/cost-item-lookup";
-import { validCostItemNumbers } from "../../../lib/cost-item-validation";
 import {
   estimateApplyOwnerId,
   estimateEngineeringDiscipline,
@@ -45,7 +46,7 @@ import {
 import { afterBeat, afterLoad, collisions, parseEditingKey, reloadDecision, type LiveSyncState, type RecordViewer } from "../../../lib/record-live-sync";
 import { DraftHoldProvider, RecordViewers, anyDialogOpen, typingInside, useDraftHolds, useHeartbeat } from "./RecordPresence";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiClientError,
   apiRequest,
@@ -108,7 +109,6 @@ import {
 } from "../api-client";
 import { Badge, EmptyState, Field, Icon, Modal, PageHeader, Pagination, Panel, Progress, ProgressCell, SearchInput, TablePageSize, Tabs, type Tone } from "../ui";
 import { exportXlsx } from "../../../lib/export-xlsx";
-import { readSpreadsheet, type SpreadsheetRow } from "../../../lib/import-spreadsheet";
 import { DateInput } from "../DateInput";
 import { ESTIMATE_OWNER_ROLES, hasRole, type RoleBearer } from "../../../backend-node/src/user-roles";
 
@@ -2220,7 +2220,7 @@ Remove this module and all ${group.lines.length} cost items?`,
                   rowVersion = result.estimateRowVersion;
                   saved += 1;
                 }
-                await afterMutation(`${message} · ${saved} line(s) written to SQL Server`);
+                await afterMutation(`${message} · ${saved} line(s) saved`);
                 return true;
               } catch (requestError) {
                 notify(`${saved} line(s) saved before the operation stopped`);
@@ -2415,10 +2415,14 @@ Remove this module and all ${group.lines.length} cost items?`,
             workspace={workspace}
             line={costEditor === "new" ? null : costEditor}
             seed={costSeed}
-            busy={busy}
             onClose={() => {
               setCostEditor(null);
               setCostSeed({});
+            }}
+            onReload={() => {
+              setCostEditor(null);
+              setCostSeed({});
+              void load();
             }}
             onSave={async (input, lineId) => {
               setBusy(true);
@@ -2429,8 +2433,6 @@ Remove this module and all ${group.lines.length} cost items?`,
                 setCostEditor(null);
                 setCostSeed({});
                 await afterMutation(lineId ? "Cost item updated" : "Cost item created");
-              } catch (requestError) {
-                await mutationError(requestError);
               } finally {
                 setBusy(false);
               }
@@ -2455,10 +2457,14 @@ Remove this module and all ${group.lines.length} cost items?`,
             workspace={workspace}
             line={manhourEditor === "new" ? null : manhourEditor}
             seed={manhourSeed}
-            busy={busy}
             onClose={() => {
               setManhourEditor(null);
               setManhourSeed({});
+            }}
+            onReload={() => {
+              setManhourEditor(null);
+              setManhourSeed({});
+              void load();
             }}
             onSave={async (input, lineId) => {
               setBusy(true);
@@ -2469,8 +2475,6 @@ Remove this module and all ${group.lines.length} cost items?`,
                 setManhourEditor(null);
                 setManhourSeed({});
                 await afterMutation(lineId ? "Man-hour updated" : "Man-hour created");
-              } catch (requestError) {
-                await mutationError(requestError);
               } finally {
                 setBusy(false);
               }
@@ -2483,10 +2487,14 @@ Remove this module and all ${group.lines.length} cost items?`,
             workspace={workspace}
             line={expenseEditor === "new" ? null : expenseEditor}
             seed={expenseSeed}
-            busy={busy}
             onClose={() => {
               setExpenseEditor(null);
               setExpenseSeed({});
+            }}
+            onReload={() => {
+              setExpenseEditor(null);
+              setExpenseSeed({});
+              void load();
             }}
             onSave={async (input, lineId) => {
               setBusy(true);
@@ -2497,8 +2505,6 @@ Remove this module and all ${group.lines.length} cost items?`,
                 setExpenseEditor(null);
                 setExpenseSeed({});
                 await afterMutation(lineId ? "Expense updated" : "Expense created");
-              } catch (requestError) {
-                await mutationError(requestError);
               } finally {
                 setBusy(false);
               }
@@ -2893,7 +2899,12 @@ function EstimateCostItemsTab({
   const [setError, setSetError] = useState("");
   const [setBusy, setSetBusy] = useState(false);
   const detachSetItem = async (line: EstimateCostItem) => {
-    if (!(await confirmDialog("นำรายการออกจากเซ็ต? ราคาต่อชิ้นจะเป็นรอราคา และต้องตรวจราคาใหม่ หากเป็นชิ้นสุดท้าย เซ็ตจะถูกลบด้วย", { danger: true }))) return;
+    const question = estimateCopy(
+      "นำรายการออกจากเซ็ต? รายการนี้จะกลับไปรอราคาและต้องใส่ราคาใหม่ ถ้าเป็นรายการสุดท้าย เซ็ตจะถูกลบด้วย",
+      "Take this item out of the set? It goes back to waiting for its own price. If it is the last item, the set is removed too.",
+      "この明細をセットから外しますか？明細は単価待ちに戻ります。最後の明細ならセットも削除されます。",
+    );
+    if (!(await confirmDialog(question, { danger: true }))) return;
     setSetBusy(true);
     setSetError("");
     try {
@@ -2914,7 +2925,6 @@ function EstimateCostItemsTab({
   const uiText = useUiText();
   const [category, setCategory] = useState("all");
   const [tool, setTool] = useState<"price" | "import" | "import-flat" | "copy" | "module" | "template" | "quotation" | null>(null);
-  const [addSource, setAddSource] = useState<AddItemsSource>("price");
   const [addTarget, setAddTarget] = useState<AddItemsTarget | null>(null);
   const [addSwitched, setAddSwitched] = useState(false);
   const [attention, setAttention] = useState<"" | "price" | "supplier">("");
@@ -3058,16 +3068,27 @@ function EstimateCostItemsTab({
     }
     return severity;
   }, [workspace.validationIssues]);
-  /* The toolbar opens the source used last; a module footer opens the price library aimed at that module. */
-  const openAddItems = (target: AddItemsTarget | null) => {
-    setAddTarget(target);
-    setAddSwitched(false);
-    setTool(target ? "price" : addSource);
-  };
   const closeTool = () => {
     setTool(null);
     setAddTarget(null);
   };
+  /* The Add menu: typing in opens the material form (aimed at the module when it came from a module footer); every other
+     choice opens that source's dialog with the same module as its destination. */
+  const pickAdd = (source: MaterialAddSource, target: AddItemsTarget | null) => {
+    if (source === "manual") {
+      onAdd(target ? { module: target.module, categoryCode: target.categoryCode, category: target.category } : { module: "", categoryCode: category === "all" ? undefined : category });
+      return;
+    }
+    setAddTarget(target);
+    setAddSwitched(false);
+    setTool(source);
+  };
+  const addMenuFallback = (
+    <button className="btn primary sm" type="button" disabled>
+      <Icon name="plus" />
+      {estimateUxCopy(currentLocale(), "เพิ่มรายการ", "Add item", "明細を追加")}
+    </button>
+  );
   const sourceTabs = (active: AddItemsSource) =>
     function renderSourceTabs(locked: boolean) {
       return (
@@ -3076,7 +3097,6 @@ function EstimateCostItemsTab({
           switched={addSwitched}
           locked={locked}
           onSwitch={(next) => {
-            setAddSource(next);
             setAddSwitched(true);
             setTool(next);
           }}
@@ -3676,18 +3696,13 @@ function EstimateCostItemsTab({
                   {estimateUxCopy(currentLocale(), "รวมเป็นเซ็ต", "Set price", "セット化")} ({setSelection.length})
                 </button>
               ) : null}
-              <button className="btn default sm" type="button" disabled={busy} onClick={() => onAdd({ module: "", categoryCode: category === "all" ? "01" : category })}>
-                <Icon name="plus" />
-                {estimateUxCopy(currentLocale(), "เพิ่มรายการ", "Add item", "明細を追加")}
-              </button>
-              <button className="btn default sm" type="button" disabled={busy} onClick={() => openAddItems(null)}>
-                <Icon name="upload" />
-                {estimateUxCopy(currentLocale(), "นำเข้า / คัดลอก", "Import / copy", "インポート / コピー")}
-              </button>
-              <button className="btn primary sm" type="button" data-guide="estimate.addModule" disabled={busy} onClick={() => setTool("module")}>
+              <button className="btn default sm" type="button" data-guide="estimate.addModule" disabled={busy} onClick={() => setTool("module")}>
                 <Icon name="layers" />
                 {estimateUxCopy(currentLocale(), "เพิ่มโมดูล", "Add module", "モジュールを追加")}
               </button>
+              <Suspense fallback={addMenuFallback}>
+                <EstimateMaterialAddMenu disabled={busy} onPick={(source) => pickAdd(source, null)} />
+              </Suspense>
             </>
           ) : null}
         </div>
@@ -3861,9 +3876,7 @@ function EstimateCostItemsTab({
                           ) : numberOf(line.unitCost) > 0 ? (
                             formatMoney(line.unitCost)
                           ) : (
-                            <span className="soft-warn">
-                              <LocalizedText text={"รอราคา"} />
-                            </span>
+                            <span className="soft-warn">{estimateCopy("รอราคา", "Waiting for price", "価格待ち")}</span>
                           )}
                         </td>
                         <td className="num">
@@ -3908,7 +3921,14 @@ function EstimateCostItemsTab({
                                 {estimateCopy("แก้ไขเซ็ต", "Edit set", "セット編集")}
                               </button>
                             ) : line.canEdit && line.priceSetKey ? (
-                              <button type="button" className="icon-btn" disabled={busy || setBusy} title="นำออกจากเซ็ต / Remove from set" onClick={() => void detachSetItem(line)}>
+                              <button
+                                type="button"
+                                className="icon-btn"
+                                disabled={busy || setBusy}
+                                title={estimateCopy("นำออกจากเซ็ต", "Take out of the set", "セットから外す")}
+                                aria-label={estimateCopy("นำออกจากเซ็ต", "Take out of the set", "セットから外す") + " " + line.itemCode}
+                                onClick={() => void detachSetItem(line)}
+                              >
                                 ↗
                               </button>
                             ) : null}
@@ -4000,15 +4020,14 @@ function EstimateCostItemsTab({
                                     {estimateUxCopy(currentLocale(), "เพิ่มรายการในโมดูลนี้", "Add item to this module", "このモジュールに明細を追加")}
                                   </span>
                                 </button>
-                                <button
-                                  type="button"
-                                  className="link-btn est-add-from"
-                                  disabled={busy || quickSaving}
-                                  onClick={() => openAddItems({ categoryCode: group.categoryCode, category: group.category, module: group.module })}
-                                >
-                                  <Icon name="search" />
-                                  {estimateCopy("เพิ่มจากคลังราคา / นำเข้า", "Add from the price library / import", "価格ライブラリ・取込から追加")}
-                                </button>
+                                <Suspense fallback={null}>
+                                  <EstimateMaterialAddMenu
+                                    compact
+                                    module={group.module}
+                                    disabled={busy || quickSaving}
+                                    onPick={(source) => pickAdd(source, { categoryCode: group.categoryCode, category: group.category, module: group.module })}
+                                  />
+                                </Suspense>
                               </>
                             ) : null}
                             {quickDraft?.groupKey === group.key ? (
@@ -4063,13 +4082,16 @@ function EstimateCostItemsTab({
           <EmptyState
             icon="package"
             title={uiText("No cost item")}
-            message={canAdd ? "เพิ่มรายการเดี่ยวได้ทันที หรือสร้าง Main Module เพื่อจัดกลุ่มรายการ" : "ไม่มีรายการที่บัญชีนี้อ่านได้"}
+            message={
+              canAdd
+                ? estimateCopy("เพิ่มรายการได้ทันที หรือสร้างโมดูลเพื่อจัดกลุ่มรายการ", "Add an item now, or create a module to group items.", "すぐに明細を追加するか、モジュールを作成して明細をまとめます。")
+                : estimateCopy("ไม่มีรายการที่บัญชีนี้อ่านได้", "There is no line this account can read.", "このアカウントで読める明細はありません。")
+            }
             action={
               canAdd ? (
-                <button className="btn primary" type="button" onClick={() => onAdd({ module: "", categoryCode: category === "all" ? "01" : category })}>
-                  <Icon name="plus" />
-                  <LocalizedText text={"Add a standalone item"} />
-                </button>
+                <Suspense fallback={addMenuFallback}>
+                  <EstimateMaterialAddMenu disabled={busy} onPick={(source) => pickAdd(source, null)} />
+                </Suspense>
               ) : undefined
             }
           />
@@ -4148,13 +4170,22 @@ function EstimateCostItemsTab({
         <EstimateExcelImport workspace={workspace} bootstrap={bootstrap} sources={sourceTabs("import")} onClose={closeTool} onImported={onExcelImported} onLegacy={() => setTool("import-flat")} />
       ) : null}
       {tool === "import-flat" ? (
-        <ImportCostItemsModal
+        <EstimateFlatImport
           bootstrap={bootstrap}
           workspace={workspace}
           busy={busy}
           onClose={() => setTool(null)}
-          onImport={async (seeds) => {
-            const saved = await onBulkAddCost(seeds, "Excel import completed");
+          onImport={async (seeds, summary) => {
+            /* The message names the rows left out, so nobody reads the import as "every row saved". */
+            const skipped = summary.blocked
+              ? " · " +
+                estimateCopy(
+                  `ไม่นำเข้า ${summary.blocked} แถว (แถว ${rowList(summary.blockedRows)})`,
+                  `${summary.blocked} row(s) not imported (row ${rowList(summary.blockedRows)})`,
+                  `${summary.blocked}行は取り込んでいません（行 ${rowList(summary.blockedRows)}）`,
+                )
+              : "";
+            const saved = await onBulkAddCost(seeds, "Excel import completed" + skipped);
             if (saved) setTool(null);
           }}
         />
@@ -4259,7 +4290,7 @@ function costSeedFromLine(line: EstimateCostItem, ownerId: number, priceSource: 
 /* Price Library, Template, Excel and Copy used to be four entries of a menu, each with its own dialog.
    They are now the tabs of one dialog. Each tab is still its own component, so switching remounts the
    dialog; estimate-flow.css skips the opening animation once a switch has happened. */
-type AddItemsSource = "price" | "quotation" | "template" | "import" | "copy";
+type AddItemsSource = Exclude<MaterialAddSource, "manual">;
 type AddItemsTarget = { categoryCode: string; category: string; module: string };
 const ADD_ITEM_SOURCES = [
   ["price", "search", "คลังราคา", "Price library", "価格ライブラリ"],
@@ -4789,213 +4820,6 @@ function CopyPreviousEstimateModal({
 }
 
 const OTHER_COST_SECTION_BY_CATEGORY: Record<string, string> = { Outsource: "07", Transportation: "08", Accommodation: "09", "Other Cost": "10" };
-
-const normalizedHeader = (value: string) => value.toLocaleLowerCase().replace(/[^a-z0-9ก-๙]+/g, "");
-const spreadsheetValue = (row: SpreadsheetRow, aliases: string[]) => {
-  const match = Object.entries(row).find(([key]) => aliases.includes(normalizedHeader(key)));
-  return match?.[1] ?? "";
-};
-const spreadsheetText = (row: SpreadsheetRow, aliases: string[]) => String(spreadsheetValue(row, aliases)).trim();
-const spreadsheetNumber = (row: SpreadsheetRow, aliases: string[], fallback: number) => {
-  const parsed = Number(String(spreadsheetValue(row, aliases)).replace(/[^0-9.-]+/g, ""));
-  return Number.isFinite(parsed) ? parsed : fallback;
-};
-const excelDate = (value: string | number) => {
-  if (typeof value === "number" && value > 1) return new Date(Date.UTC(1899, 11, 30) + value * 86_400_000).toISOString().slice(0, 10);
-  const parsed = new Date(String(value));
-  return Number.isNaN(parsed.getTime()) ? businessDate() : parsed.toISOString().slice(0, 10);
-};
-
-function ImportCostItemsModal({
-  bootstrap,
-  workspace,
-  busy,
-  onClose,
-  onImport,
-}: {
-  bootstrap: BootstrapData;
-  workspace: EstimateCostWorkspace;
-  busy: boolean;
-  onClose: () => void;
-  onImport: (seeds: CostItemSeed[]) => Promise<void>;
-}) {
-  const uiText = useUiText();
-  const [fileName, setFileName] = useState("");
-  const [rows, setRows] = useState<SpreadsheetRow[]>([]);
-  const [error, setError] = useState("");
-  const [reading, setReading] = useState(false);
-  const allowedCodes = COST_CATEGORIES.filter(([code]) => workspace.capabilities.canEditAllSections || workspace.capabilities.editableSections.includes(code)).map(([code]) => code);
-  const seeds = rows
-    .map((row, index): CostItemSeed | null => {
-      const rawCategory = spreadsheetText(row, ["categorycode", "category", "discipline", "หมวด", "หมวดหมู่"]);
-      const matchedCategory = COST_CATEGORIES.find(([code, name]) => code === rawCategory.padStart(2, "0") || normalizedHeader(name) === normalizedHeader(rawCategory)) ?? COST_CATEGORIES[0];
-      if (!allowedCodes.includes(matchedCategory[0])) return null;
-      const supplierName = spreadsheetText(row, ["supplier", "suppliername", "vendor", "ผู้ขาย"]);
-      const supplier = bootstrap.suppliers.find((item) => [item.name, item.code].some((value) => normalizedHeader(value) === normalizedHeader(supplierName)));
-      const description = spreadsheetText(row, ["description", "itemdescription", "name", "รายละเอียด", "รายการ"]);
-      if (!description) return null;
-      const itemCode = spreadsheetText(row, ["itemcode", "partno", "partnumber", "modelno", "รหัส", "รหัสสินค้า"]) || `IMPORT-${String(index + 1).padStart(4, "0")}`;
-      const quantity = spreadsheetNumber(row, ["qty", "quantity", "จำนวน"], 1);
-      const unitCost = spreadsheetNumber(row, ["unitcost", "price", "unitprice", "ราคา", "ราคาต่อหน่วย"], 0);
-      if (quantity <= 0 || unitCost < 0 || quantity * unitCost > MAX_LEDGER_LINE_TOTAL) return null;
-      const priceDateValue = spreadsheetValue(row, ["pricedate", "date", "วันที่ราคา"]);
-      return {
-        categoryCode: matchedCategory[0],
-        category: matchedCategory[1],
-        subcategory: spreadsheetText(row, ["subcategory", "subcategoryname", "หมวดย่อย"]),
-        module: spreadsheetText(row, ["module", "mainmodule", "workpackage", "โมดูล"]) || matchedCategory[1],
-        itemCode,
-        description,
-        brand: spreadsheetText(row, ["brand", "ยี่ห้อ"]),
-        model: spreadsheetText(row, ["model", "รุ่น"]),
-        specification: spreadsheetText(row, ["specification", "spec", "ขนาด", "สเปค"]),
-        supplierId: supplier?.id,
-        quantity,
-        unit: spreadsheetText(row, ["unit", "uom", "หน่วย"]) || "Pcs",
-        unitCost,
-        priceSource: spreadsheetText(row, ["pricesource", "source", "แหล่งราคา"]) || "Supplier Quotation",
-        referenceNumber: spreadsheetText(row, ["referencenumber", "reference", "quotationno", "quoteno", "เลขที่ใบเสนอราคา"]),
-        referenceProject: workspace.header.number,
-        priceDate: priceDateValue === "" ? businessDate() : excelDate(priceDateValue),
-        remark: spreadsheetText(row, ["remark", "note", "หมายเหตุ"]),
-        ownerId: workspace.header.ownerId,
-      };
-    })
-    .filter((seed): seed is CostItemSeed => Boolean(seed));
-  const choose = async (file: File | null) => {
-    if (!file) return;
-    setReading(true);
-    setError("");
-    setRows([]);
-    setFileName(file.name);
-    try {
-      const imported = await readSpreadsheet(file);
-      if (!imported.length) throw new Error("ไม่พบแถวข้อมูลใต้ Header ในชีตแรก");
-      setRows(imported);
-    } catch (requestError) {
-      setError(toError(requestError));
-    } finally {
-      setReading(false);
-    }
-  };
-  return (
-    <Modal
-      title={uiText("Import Excel")}
-      subtitle="รองรับ .xlsx, .csv และ .tsv · อ่านชีตแรก · ตรวจ Preview ก่อนเขียนลง SQL Server"
-      size="xl"
-      onClose={onClose}
-      footer={
-        <>
-          <span className="muted">
-            {seeds.length} <LocalizedText text={"valid of"} /> {rows.length} <LocalizedText text={"row(s)"} />
-          </span>
-          <span className="spacer" />
-          <button className="btn default" type="button" disabled={busy} onClick={onClose}>
-            <LocalizedText text={"Cancel"} />
-          </button>
-          <button
-            className="btn primary"
-            type="button"
-            disabled={busy || reading || !seeds.length}
-            onClick={() => {
-              void onImport(seeds);
-            }}
-          >
-            <Icon name="upload" />
-            <LocalizedText text={"Import"} /> {seeds.length} <LocalizedText text={"row(s)"} />
-          </button>
-        </>
-      }
-    >
-      <Field label="Excel file *" hint="Header ที่รองรับ เช่น Category, Module, Item Code, Description, Brand, Model, Supplier, Qty, Unit, Unit Cost">
-        <input
-          type="file"
-          accept=".xlsx,.csv,.tsv"
-          disabled={busy || reading}
-          onChange={(event) => {
-            void choose(event.target.files?.[0] ?? null);
-          }}
-        />
-      </Field>
-      {fileName ? (
-        <div className="info-strip">
-          <Icon name="file" />
-          <span>
-            <strong>{fileName}</strong> <LocalizedText text={"·"} /> {reading ? "Reading…" : `${rows.length} source row(s)`}
-          </span>
-        </div>
-      ) : null}
-      {error ? (
-        <div className="callout danger">
-          <Icon name="alertTriangle" />
-          <span>{error}</span>
-        </div>
-      ) : null}
-      {rows.length ? (
-        <div className="table-wrap tall" style={{ marginTop: 12 }}>
-          <table>
-            <thead>
-              <tr>
-                <th>
-                  <LocalizedText text={"Category"} />
-                </th>
-                <th>
-                  <LocalizedText text={"Module"} />
-                </th>
-                <th>
-                  <LocalizedText text={"Item code"} />
-                </th>
-                <th>
-                  <LocalizedText text={"Description"} />
-                </th>
-                <th>
-                  <LocalizedText text={"Brand / Model"} />
-                </th>
-                <th>
-                  <LocalizedText text={"Supplier"} />
-                </th>
-                <th className="num">
-                  <LocalizedText text={"Qty"} />
-                </th>
-                <th>
-                  <LocalizedText text={"Unit"} />
-                </th>
-                <th className="num">
-                  <LocalizedText text={"Unit cost"} />
-                </th>
-                <th className="num">
-                  <LocalizedText text={"Total"} />
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {seeds.slice(0, 100).map((seed, index) => (
-                <tr key={`${seed.itemCode}-${index}`}>
-                  <td>
-                    <span className="pill">{seed.categoryCode}</span> {seed.category}
-                  </td>
-                  <td>{seed.module}</td>
-                  <td>
-                    <strong className="mono">{seed.itemCode}</strong>
-                  </td>
-                  <td>{seed.description}</td>
-                  <td>{[seed.brand, seed.model].filter(Boolean).join(" · ") || "—"}</td>
-                  <td>{bootstrap.suppliers.find((supplier) => supplier.id === seed.supplierId)?.name ?? "—"}</td>
-                  <td className="num">{formatNumber(seed.quantity)}</td>
-                  <td>{seed.unit}</td>
-                  <td className="num">{formatMoney(seed.unitCost)}</td>
-                  <td className="num">
-                    <strong>{formatMoney(numberOf(seed.quantity) * numberOf(seed.unitCost))}</strong>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
-    </Modal>
-  );
-}
 
 /* Pull a whole module out of the library. The engineer says how many of it the project
    needs; the multiplication is the point of the feature. */
@@ -6621,146 +6445,61 @@ function EstimateReviewSummary({
   );
 }
 
+/* Material, labor and travel are added and edited in @tomas-tc/ui dialogs (UX audit 2026-11-28, tomas-ui/EstimateItemDialogs.tsx).
+   These wrappers keep what the screen decides: who may own a line, which categories and expense types this person may
+   write, the rate list and its master.read rule. A refused save stays in the dialog with what was typed. */
+const EstimateMaterialDialog = lazy(() => import("../tomas-ui/EstimateItemDialogs").then((module) => ({ default: module.EstimateMaterialDialog })));
+const EstimateLaborDialog = lazy(() => import("../tomas-ui/EstimateItemDialogs").then((module) => ({ default: module.EstimateLaborDialog })));
+const EstimateTravelDialog = lazy(() => import("../tomas-ui/EstimateItemDialogs").then((module) => ({ default: module.EstimateTravelDialog })));
+/* One Add entry per tab (UX audit 2026-11-28): typing an item in first, then the price library, quotation, template, import and copy. */
+const EstimateMaterialAddMenu = lazy(() => import("../tomas-ui/EstimateAddMenu").then((module) => ({ default: module.EstimateMaterialAddMenu })));
+
+function lineOwners(bootstrap: BootstrapData, workspace: EstimateCostWorkspace, lineOwnerId: number | undefined) {
+  const allOwners = bootstrap.team.filter((member) => canOwnEstimate(member));
+  const owners = workspace.capabilities.canEditAllSections ? allOwners : allOwners.filter((owner) => owner.id === (lineOwnerId ?? bootstrap.user.id));
+  const defaultOwner = owners.find((owner) => owner.id === workspace.header.ownerId)?.id ?? owners.find((owner) => owner.id === bootstrap.user.id)?.id ?? owners[0]?.id ?? 0;
+  return { owners: owners.map((owner) => ({ id: owner.id, label: `${owner.name} · ${owner.department}` })), defaultOwner };
+}
+
 function CostItemEditor({
   bootstrap,
   workspace,
   line,
   seed = {},
-  busy,
   onClose,
   onSave,
+  onReload,
 }: {
   bootstrap: BootstrapData;
   workspace: EstimateCostWorkspace;
   line: EstimateCostItem | null;
   seed?: CostItemSeed;
-  busy: boolean;
   onClose: () => void;
   onSave: (input: CostItemInput, lineId?: number) => Promise<void>;
+  onReload: () => void;
 }) {
-  const allOwners = bootstrap.team.filter((member) => canOwnEstimate(member));
-  const owners = workspace.capabilities.canEditAllSections ? allOwners : allOwners.filter((owner) => owner.id === (line?.ownerId ?? bootstrap.user.id));
-  const defaultOwner = owners.find((owner) => owner.id === workspace.header.ownerId)?.id ?? owners.find((owner) => owner.id === bootstrap.user.id)?.id ?? owners[0]?.id ?? 0;
+  const { owners, defaultOwner } = lineOwners(bootstrap, workspace, line?.ownerId);
   const allowedCategories = COST_CATEGORIES.filter(([code]) => workspace.capabilities.canEditAllSections || workspace.capabilities.editableSections.includes(code) || line?.categoryCode === code);
-  const initialCategory = allowedCategories[0] ?? COST_CATEGORIES[0];
-  const [form, setForm] = useState<CostItemInput>(() => ({
-    estimateRowVersion: workspace.header.rowVersion,
-    lineRowVersion: line?.rowVersion,
-    categoryCode: line?.categoryCode ?? seed.categoryCode ?? initialCategory[0],
-    category: line?.category ?? seed.category ?? initialCategory[1],
-    subcategory: line?.subcategory ?? seed.subcategory ?? "",
-    module: line?.module ?? seed.module ?? "",
-    itemCode: line?.itemCode ?? seed.itemCode ?? "",
-    description: line?.description ?? seed.description ?? "",
-    brand: line?.brand ?? seed.brand ?? "",
-    model: line?.model ?? seed.model ?? "",
-    specification: line?.specification ?? seed.specification ?? "",
-    supplierId: line?.supplierId ?? seed.supplierId ?? undefined,
-    quantity: numberOf(line?.quantity ?? seed.quantity) || 1,
-    unit: line?.unit ?? seed.unit ?? "Set",
-    unitCost: numberOf(line?.unitCost ?? seed.unitCost),
-    priceSource: line?.priceSource ?? seed.priceSource ?? "Supplier Quotation",
-    referenceNumber: line?.referenceNumber ?? seed.referenceNumber ?? "",
-    referenceProject: line?.referenceProject ?? seed.referenceProject ?? "",
-    priceDate: dateValue(line?.priceDate ?? seed.priceDate) || businessDate(),
-    remark: line?.remark ?? seed.remark ?? "",
-    ownerId: line?.ownerId ?? seed.ownerId ?? defaultOwner,
-  }));
-  const update = <K extends keyof CostItemInput>(key: K, value: CostItemInput[K]) => setForm((current) => ({ ...current, [key]: value }));
-  const valid =
-    form.categoryCode.length === 2 &&
-    form.itemCode.trim() &&
-    form.description.trim() &&
-    Number.isInteger(form.quantity) &&
-    validCostItemNumbers(form.quantity, form.unitCost) &&
-    form.unit.trim() &&
-    form.priceSource &&
-    form.ownerId > 0;
   return (
-    <Modal
-      title={line ? `Edit ${line.itemCode}` : "Add cost item"}
-      subtitle={line ? "Save checks both estimate and line row versions" : "New line is written to the current revision and audit trail"}
-      size="xl"
-      onClose={onClose}
-      footer={
-        <>
-          <button className="btn ghost" type="button" disabled={busy} onClick={onClose}>
-            <LocalizedText text={"Cancel"} />
-          </button>
-          <button
-            className="btn primary"
-            type="button"
-            disabled={busy || !valid}
-            onClick={() => {
-              void onSave(form, line?.id);
-            }}
-          >
-            <Icon name="check" />
-            {busy ? <LocalizedText text={"Saving…"} /> : line ? "Save changes" : "Create item"}
-          </button>
-        </>
-      }
-    >
-      <CostItemFields
-        form={form}
-        onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
-        onLookupPick={(patch) => setForm((current) => ({ ...current, ...patch, priceDate: patch.priceDate ?? current.priceDate }))}
+    <Suspense fallback={null}>
+      <EstimateMaterialDialog
+        line={line}
+        seed={seed}
+        estimateRowVersion={workspace.header.rowVersion}
+        categories={allowedCategories}
+        modulesOf={(code) => workspace.costItems.filter((item) => item.categoryCode === code).map((item) => item.module)}
+        owners={owners}
+        ownerLocked={!workspace.capabilities.canEditAllSections && Boolean(line)}
+        defaultOwnerId={defaultOwner}
         suppliers={bootstrap.suppliers}
-        allowedCategories={allowedCategories}
-        moduleField={
-          <Field
-            label="Main module (optional)"
-            hint={estimateUxCopy(
-              currentLocale(),
-              "เลือกโมดูลปลายทาง หรือรายการทั่วไปหากไม่อยู่ในโมดูล",
-              "Choose the destination module, or General items for an ungrouped line",
-              "追加先モジュールまたは一般明細を選択",
-            )}
-          >
-            {line ? (
-              <input maxLength={200} value={form.module} onChange={(event) => update("module", event.target.value)} />
-            ) : (
-              <select value={form.module} onChange={(event) => update("module", event.target.value)}>
-                <option value="">{estimateUxCopy(currentLocale(), "รายการทั่วไป (ไม่อยู่ในโมดูล)", "General items (no module)", "一般明細（モジュールなし）")}</option>
-                {[...new Set([form.module, ...workspace.costItems.filter((item) => item.categoryCode === form.categoryCode).map((item) => item.module)].filter(Boolean))].map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-        }
-        ownerField={
-          <Field label="Owner *" hint={workspace.capabilities.canEditAllSections ? "Estimate owner can reassign a cost line" : "Line owner is protected by section permission"}>
-            <select disabled={!workspace.capabilities.canEditAllSections && Boolean(line)} value={form.ownerId} onChange={(event) => update("ownerId", Number(event.target.value))}>
-              {owners.map((owner) => (
-                <option key={owner.id} value={owner.id}>
-                  {owner.name} <LocalizedText text={"·"} /> {owner.department}
-                </option>
-              ))}
-            </select>
-          </Field>
-        }
-        referenceNumberField={
-          <Field label="Reference number">
-            <input maxLength={200} value={form.referenceNumber ?? ""} onChange={(event) => update("referenceNumber", event.target.value)} />
-          </Field>
-        }
-        referenceProjectField={
-          <Field label="Reference project">
-            <input maxLength={200} value={form.referenceProject ?? ""} onChange={(event) => update("referenceProject", event.target.value)} />
-          </Field>
-        }
-        statusField={
-          line ? (
-            <Field label="Line status">
-              <input readOnly value={line.status} />
-            </Field>
-          ) : null
-        }
+        priceSources={PRICE_SOURCES}
+        units={UNITS}
+        today={businessDate()}
+        onSave={onSave}
+        onClose={onClose}
+        onReload={onReload}
       />
-    </Modal>
+    </Suspense>
   );
 }
 
@@ -6809,303 +6548,57 @@ function WorkPackageEditor({ discipline, busy, onClose, onContinue }: { discipli
   );
 }
 
-function DisciplineSelect({ value, onChange }: { value: EstimateDiscipline | undefined; onChange: (discipline: EstimateDiscipline) => void }) {
-  return (
-    <select
-      value={value ?? ""}
-      onChange={(event) => {
-        if (isEstimateDiscipline(event.target.value)) onChange(event.target.value);
-      }}
-    >
-      {value ? null : <option value="">{estimateUxCopy(currentLocale(), "เลือกสาขา", "Choose a discipline", "分野を選択")}</option>}
-      {ESTIMATE_DISCIPLINES.map((discipline) => (
-        <option key={discipline} value={discipline}>
-          {disciplineLabel(discipline)}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 function ManhourEditor({
   bootstrap,
   workspace,
   line,
   seed = {},
-  busy,
   onClose,
   onSave,
+  onReload,
 }: {
   bootstrap: BootstrapData;
   workspace: EstimateCostWorkspace;
   line: EstimateManhourLine | null;
   seed?: ManhourSeed;
-  busy: boolean;
   onClose: () => void;
   onSave: (input: EstimateManhourInput, lineId?: number) => Promise<void>;
+  onReload: () => void;
 }) {
-  const copy = (th: string, en: string, ja: string) => estimateUxCopy(currentLocale(), th, en, ja);
-  const allOwners = bootstrap.team.filter((member) => canOwnEstimate(member));
-  const owners = workspace.capabilities.canEditAllSections ? allOwners : allOwners.filter((owner) => owner.id === (line?.ownerId ?? bootstrap.user.id));
-  const defaultOwner = owners.find((owner) => owner.id === workspace.header.ownerId)?.id ?? owners.find((owner) => owner.id === bootstrap.user.id)?.id ?? owners[0]?.id ?? 0;
+  const { owners, defaultOwner } = lineOwners(bootstrap, workspace, line?.ownerId);
   // Amounts in the rate list stay with master.read; the list itself only needs estimate.write.
   const canSeeRates = bootstrap.permissions.includes("master.read");
   const importedExcelRate = line?.provider === "Internal" && line.level === "Imported Excel rate";
   const { rates: rateOptions, loading: rateLoading, error: rateLoadError } = useEngineeringRateOptions(!importedExcelRate);
-  const supplierRateDraft = useRef(line?.provider === "Supplier" ? numberOf(line.dailyRate) : 0);
-  const initialDiscipline = line ? line.discipline : (seed.discipline ?? null);
-  const [form, setForm] = useState<EstimateManhourInput>(() => ({
-    estimateRowVersion: workspace.header.rowVersion,
-    lineRowVersion: line?.rowVersion,
-    package: line?.package ?? seed.package ?? (initialDiscipline ? defaultWorkPackage(initialDiscipline) : "Design & Engineering"),
-    activity: line?.activity ?? "",
-    department: line?.department ?? bootstrap.user.department,
-    level: line?.level ?? bootstrap.team.find((member) => member.id === bootstrap.user.id)?.level ?? "Middle Engineer",
-    costType: line?.costType ?? seed.costType ?? (initialDiscipline ? costTypeOfDiscipline(initialDiscipline) : "Engineering"),
-    discipline: initialDiscipline ?? undefined,
-    provider: line?.provider ?? seed.provider ?? "Internal",
-    supplierId: line?.supplierId ?? undefined,
-    quotationNumber: line?.quotationNumber ?? "",
-    priceDate: line?.priceDate ? dateValue(line.priceDate) : undefined,
-    engineers: numberOf(line?.engineers) || 1,
-    manDays: numberOf(line?.manDays) || 1,
-    hoursPerDay: numberOf(line?.hoursPerDay) || 8,
-    dailyRate: numberOf(line?.dailyRate),
-    ownerId: line?.ownerId ?? defaultOwner,
-    remark: line?.remark ?? "",
-  }));
-  const update = <K extends keyof EstimateManhourInput>(key: K, value: EstimateManhourInput[K]) => setForm((current) => ({ ...current, [key]: value }));
-  const availableRateOptions = form.discipline
-    ? disciplineRates(rateOptions, form.discipline)
-    : rateOptions.filter((rate) => (form.costType === "Installation" ? rate.installationDaily : rate.engineeringDaily) > 0);
-  const selectedRate = availableRateOptions.find((rate) => rate.department === form.department && rate.level === form.level);
-  const rateDaily = (rate: { engineeringDaily: number; installationDaily: number }) => (form.costType === "Installation" ? rate.installationDaily : rate.engineeringDaily);
-  const internal = form.provider === "Internal";
-  const choosingRate = internal && !importedExcelRate && !rateLoadError;
-  // The server resolves an internal line's rate on save; the form only previews it.
-  const dailyRate = internal && !importedExcelRate && selectedRate && canSeeRates ? rateDaily(selectedRate) : form.dailyRate;
-  const internalRateReady = !choosingRate || (!rateLoading && Boolean(selectedRate));
-  const supplierValid = internal || Boolean(form.supplierId && form.quotationNumber?.trim() && form.priceDate);
-  const lineCostWithinRange = internal || form.engineers * form.manDays * form.dailyRate <= MAX_LEDGER_LINE_TOTAL;
-  const valid = Boolean(
-    form.discipline &&
-    form.package.trim() &&
-    form.activity.trim() &&
-    form.department.trim() &&
-    form.level.trim() &&
-    form.engineers > 0 &&
-    form.manDays > 0 &&
-    form.hoursPerDay > 0 &&
-    form.dailyRate >= 0 &&
-    form.ownerId &&
-    supplierValid &&
-    lineCostWithinRange &&
-    internalRateReady,
-  );
-  const chooseRate = (rateId: string) => {
-    const rate = availableRateOptions.find((option) => option.id === Number(rateId));
-    if (rate) setForm((current) => ({ ...current, department: rate.department, level: rate.level }));
-  };
-  const changeDiscipline = (discipline: EstimateDiscipline) => setForm((current) => ({ ...current, discipline, costType: costTypeOfDiscipline(discipline) }));
+  const ratesFor = (discipline: EstimateDiscipline | undefined, costType: "Engineering" | "Installation") =>
+    (discipline ? disciplineRates(rateOptions, discipline) : rateOptions.filter((rate) => (costType === "Installation" ? rate.installationDaily : rate.engineeringDaily) > 0)).map((rate) => ({
+      id: rate.id,
+      department: rate.department,
+      level: rate.level,
+      daily: costType === "Installation" ? rate.installationDaily : rate.engineeringDaily,
+    }));
   return (
-    <Modal
-      title={line ? `${copy("แก้ไข", "Edit", "編集")} ${line.activity}` : copy("เพิ่มค่าแรง", "Add labor", "工数を追加")}
-      subtitle={copy(
-        "เลือกสาขาและอัตราที่ใช้งานได้ ระบบจะตรวจอัตราอีกครั้งตอนบันทึก",
-        "Choose the discipline and an available rate. The API verifies the rate again on save.",
-        "分野と利用可能な単価を選択してください。保存時にAPIが再確認します。",
-      )}
-      size="xl"
-      onClose={onClose}
-      footer={
-        <>
-          <button className="btn ghost" type="button" disabled={busy} onClick={onClose}>
-            <LocalizedText text={"Cancel"} />
-          </button>
-          <button
-            className="btn primary"
-            type="button"
-            disabled={busy || !valid}
-            onClick={() => {
-              void onSave({ ...form, dailyRate: internal ? 0 : form.dailyRate }, line?.id);
-            }}
-          >
-            <Icon name="check" />
-            {busy ? <LocalizedText text={"Saving…"} /> : line ? <LocalizedText text={"Save changes"} /> : copy("บันทึกค่าแรง", "Save labor", "工数を保存")}
-          </button>
-        </>
-      }
-    >
-      {choosingRate && !rateLoading && !availableRateOptions.length ? (
-        <div className="info-strip red" role="alert" style={{ marginBottom: 12 }}>
-          <Icon name="alertTriangle" />
-          <span>
-            <strong>{copy("ยังไม่มีอัตราค่าแรงที่ใช้งานได้", "No available engineering rate", "利用可能な技術単価がありません")}</strong>
-            <br />
-            {copy(
-              "กรุณาให้ผู้ดูแลเพิ่ม Engineering Rate ที่มีผลวันนี้และมากกว่า 0 ก่อนสร้างรายการค่าแรง",
-              "Ask an administrator to add an Engineering Rate effective today and greater than zero before creating this line.",
-              "この工数を作成する前に、本日有効で0より大きい技術単価を管理者に登録してもらってください。",
-            )}
-          </span>
-        </div>
-      ) : null}
-      {internal && rateLoadError ? (
-        <div className="info-strip amber" role="alert" style={{ marginBottom: 12 }}>
-          <Icon name="alertTriangle" />
-          <span>
-            {copy("โหลด Rate Master ไม่สำเร็จ", "Could not load the Rate Master", "単価マスターを読み込めませんでした")}: {rateLoadError}{" "}
-            {copy("กรุณาตรวจ Department และ Level ก่อนลองบันทึก", "Check Department and Level before trying to save.", "保存する前に部門とレベルを確認してください。")}
-          </span>
-        </div>
-      ) : null}
-      {!line?.discipline && line ? (
-        <div className="info-strip amber" style={{ marginBottom: 12 }}>
-          <Icon name="alertTriangle" />
-          <span>{copy("บรรทัดนี้ยังไม่ระบุสาขา เลือกสาขาแล้วบันทึก", "This line has no discipline yet. Choose one and save.", "この行には分野がありません。選択して保存してください。")}</span>
-        </div>
-      ) : null}
-      {line?.disciplineInferred ? (
-        <div className="info-strip" style={{ marginBottom: 12 }}>
-          <Icon name="alertTriangle" />
-          <span>
-            {copy(
-              "ระบบเดาสาขาจากชื่อ Work Package ตรวจแล้วกดบันทึกเพื่อยืนยัน",
-              "The discipline was read from the package name. Check it and save to confirm.",
-              "分野はパッケージ名から推定しました。確認して保存してください。",
-            )}
-          </span>
-        </div>
-      ) : null}
-      <div className="form-grid four">
-        <Field label="Discipline *">
-          <DisciplineSelect value={form.discipline} onChange={changeDiscipline} />
-        </Field>
-        <Field label="Provider *">
-          <select
-            value={form.provider}
-            onChange={(event) => {
-              const provider = event.target.value as EstimateManhourInput["provider"];
-              setForm((current) => ({
-                ...current,
-                provider,
-                dailyRate: provider === "Supplier" ? supplierRateDraft.current : current.dailyRate,
-                ...(provider === "Internal" ? { supplierId: undefined, quotationNumber: "", priceDate: undefined } : {}),
-              }));
-            }}
-          >
-            <option value="Internal">
-              <LocalizedText text={"Own engineer"} />
-            </option>
-            <option value="Supplier">
-              <LocalizedText text={"Supplier man-hour"} />
-            </option>
-          </select>
-        </Field>
-        <Field label="Work package *">
-          <input required maxLength={200} value={form.package} onChange={(event) => update("package", event.target.value)} />
-        </Field>
-        <Field label="Activity *">
-          <input required maxLength={300} value={form.activity} onChange={(event) => update("activity", event.target.value)} />
-        </Field>
-        {choosingRate ? (
-          <Field
-            label={copy("แผนกและระดับ *", "Department and level *", "部門とレベル *")}
-            span={2}
-            hint={
-              rateLoading
-                ? copy("กำลังโหลด Rate Master…", "Loading Rate Master…", "単価マスターを読み込み中…")
-                : selectedRate
-                  ? `${form.department} · ${form.level}`
-                  : copy("เลือกจากอัตราที่มีผลวันนี้เท่านั้น", "Only rates effective today are shown.", "本日有効な単価のみ表示します。")
-            }
-          >
-            <select disabled={rateLoading || !availableRateOptions.length} value={selectedRate?.id ?? ""} onChange={(event) => chooseRate(event.target.value)}>
-              <option value="">{rateLoading ? copy("กำลังโหลดอัตรา…", "Loading rates…", "単価を読み込み中…") : copy("เลือกอัตราที่ใช้งานได้", "Select an available rate", "利用可能な単価を選択")}</option>
-              {availableRateOptions.map((rate) => (
-                <option key={rate.id} value={rate.id}>
-                  {rate.department} — {rate.level}
-                  {canSeeRates ? ` · ${formatMoney(rateDaily(rate))}/${copy("วัน", "day", "日")}` : ""}
-                </option>
-              ))}
-            </select>
-          </Field>
-        ) : (
-          <>
-            <Field label="Department *">
-              <input required maxLength={100} value={form.department} onChange={(event) => update("department", event.target.value)} />
-            </Field>
-            <Field label="Engineer level *">
-              <input required maxLength={100} value={form.level} onChange={(event) => update("level", event.target.value)} />
-            </Field>
-          </>
-        )}
-        <Field label="Supplier" hint={form.provider === "Supplier" ? "Required" : "Not used for internal rate"}>
-          <select disabled={internal} value={form.supplierId ?? ""} onChange={(event) => update("supplierId", event.target.value ? Number(event.target.value) : undefined)}>
-            <option value="">
-              <LocalizedText text={"Select supplier"} />
-            </option>
-            {bootstrap.suppliers.map((supplier) => (
-              <option key={supplier.id} value={supplier.id}>
-                {supplier.code} — {supplier.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Quotation number" hint={form.provider === "Supplier" ? "Required" : undefined}>
-          <input disabled={internal} maxLength={100} value={form.quotationNumber ?? ""} onChange={(event) => update("quotationNumber", event.target.value)} />
-        </Field>
-        <Field label="Quotation date" hint={form.provider === "Supplier" ? "Required" : undefined}>
-          <DateInput disabled={internal} value={form.priceDate ?? ""} onChange={(event) => update("priceDate", event.target.value || undefined)} />
-        </Field>
-        <Field label="Owner *" hint={workspace.capabilities.canEditAllSections ? "Estimate owner can reassign" : "Assigned line must remain yours"}>
-          <select disabled={!workspace.capabilities.canEditAllSections} value={form.ownerId} onChange={(event) => update("ownerId", Number(event.target.value))}>
-            {owners.map((owner) => (
-              <option key={owner.id} value={owner.id}>
-                {owner.name} · {owner.department}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Engineer qty *">
-          <input type="number" min="0.01" max="10000" step="0.01" value={form.engineers} onChange={(event) => update("engineers", Number(event.target.value))} />
-        </Field>
-        <Field label="Man-days *">
-          <input type="number" min="0.01" max="100000" step="0.01" value={form.manDays} onChange={(event) => update("manDays", Number(event.target.value))} />
-        </Field>
-        <Field label="Hours / day *">
-          <input type="number" min="0.01" max="24" step="0.01" value={form.hoursPerDay} onChange={(event) => update("hoursPerDay", Number(event.target.value))} />
-        </Field>
-        <Field
-          label={internal ? (importedExcelRate ? "Daily rate (Excel)" : "Daily rate (Rate Master)") : "Daily rate (THB) *"}
-          hint={internal ? (importedExcelRate ? "Original Excel rate is retained when adjusting quantity" : "Server resolves the active rate after save") : "Supplier quotation rate"}
-        >
-          <input
-            type="number"
-            readOnly={internal}
-            className={internal ? "calculated" : undefined}
-            min="0"
-            max="1000000000"
-            step="0.0001"
-            value={dailyRate}
-            onChange={(event) => {
-              const next = Number(event.target.value);
-              supplierRateDraft.current = next;
-              update("dailyRate", next);
-            }}
-          />
-        </Field>
-        <Field label="Man-hours">
-          <input className="calculated" readOnly value={formatNumber(form.engineers * form.manDays * form.hoursPerDay)} />
-        </Field>
-        <Field label="Line cost" hint={!lineCostWithinRange ? "Exceeds the maximum amount supported by the estimate ledger" : undefined}>
-          <input className="calculated" readOnly value={formatMoney(form.engineers * form.manDays * dailyRate)} />
-        </Field>
-        <Field label="Remark" span={2}>
-          <textarea maxLength={20000} rows={2} value={form.remark ?? ""} onChange={(event) => update("remark", event.target.value)} />
-        </Field>
-      </div>
-    </Modal>
+    <Suspense fallback={null}>
+      <EstimateLaborDialog
+        line={line}
+        seed={seed}
+        estimateRowVersion={workspace.header.rowVersion}
+        owners={owners}
+        ownerLocked={!workspace.capabilities.canEditAllSections}
+        defaultOwnerId={defaultOwner}
+        defaultDepartment={bootstrap.user.department}
+        defaultLevel={bootstrap.team.find((member) => member.id === bootstrap.user.id)?.level ?? "Middle Engineer"}
+        suppliers={bootstrap.suppliers}
+        ratesFor={ratesFor}
+        ratesLoading={rateLoading}
+        ratesError={rateLoadError}
+        canSeeRates={canSeeRates}
+        defaultPackage={defaultWorkPackage}
+        onSave={onSave}
+        onClose={onClose}
+        onReload={onReload}
+      />
+    </Suspense>
   );
 }
 
@@ -7114,164 +6607,40 @@ function ExpenseEditor({
   workspace,
   line,
   seed = {},
-  busy,
   onClose,
   onSave,
+  onReload,
 }: {
   bootstrap: BootstrapData;
   workspace: EstimateCostWorkspace;
   line: EstimateExpenseLine | null;
   seed?: ExpenseSeed;
-  busy: boolean;
   onClose: () => void;
   onSave: (input: EstimateExpenseInput, lineId?: number) => Promise<void>;
+  onReload: () => void;
 }) {
-  const uiText = useUiText();
-  const copy = (th: string, en: string, ja: string) => estimateUxCopy(currentLocale(), th, en, ja);
-  const allOwners = bootstrap.team.filter((member) => canOwnEstimate(member));
-  const owners = workspace.capabilities.canEditAllSections ? allOwners : allOwners.filter((owner) => owner.id === (line?.ownerId ?? bootstrap.user.id));
-  const defaultOwner = owners.find((owner) => owner.id === workspace.header.ownerId)?.id ?? owners.find((owner) => owner.id === bootstrap.user.id)?.id ?? owners[0]?.id ?? 0;
+  const { owners, defaultOwner } = lineOwners(bootstrap, workspace, line?.ownerId);
   const allowedExpenseTypes = EXPENSE_TYPES.filter(
     (expenseType) => workspace.capabilities.canEditAllSections || workspace.capabilities.editableSections.includes(EXPENSE_SECTION_BY_TYPE[expenseType]) || line?.expenseType === expenseType,
   );
-  const initialDiscipline = line ? line.discipline : (seed.discipline ?? null);
-  const [form, setForm] = useState<EstimateExpenseInput>(() => ({
-    estimateRowVersion: workspace.header.rowVersion,
-    lineRowVersion: line?.rowVersion,
-    package: line?.package ?? seed.package ?? (initialDiscipline ? defaultWorkPackage(initialDiscipline) : "Site Installation"),
-    expenseType: line?.expenseType ?? allowedExpenseTypes[0] ?? "Other",
-    description: line?.description ?? "",
-    costType: line?.costType ?? seed.costType ?? (initialDiscipline ? costTypeOfDiscipline(initialDiscipline) : "Installation"),
-    discipline: initialDiscipline ?? undefined,
-    supplierId: line?.supplierId ?? undefined,
-    referenceNumber: line?.referenceNumber ?? "",
-    quantity: numberOf(line?.quantity) || 1,
-    unit: line?.unit ?? "Trip",
-    unitCost: numberOf(line?.unitCost),
-    ownerId: line?.ownerId ?? defaultOwner,
-    remark: line?.remark ?? "",
-  }));
-  const update = <K extends keyof EstimateExpenseInput>(key: K, value: EstimateExpenseInput[K]) => setForm((current) => ({ ...current, [key]: value }));
-  const valid = Boolean(
-    form.discipline &&
-    form.package.trim() &&
-    form.description.trim() &&
-    form.expenseType &&
-    form.quantity > 0 &&
-    form.unit &&
-    form.unitCost >= 0 &&
-    form.quantity * form.unitCost <= MAX_LEDGER_LINE_TOTAL &&
-    form.ownerId,
-  );
   return (
-    <Modal
-      title={line ? `${copy("แก้ไข", "Edit", "編集")} ${line.description}` : copy("เพิ่มค่าเดินทาง ที่พัก หรือเบี้ยเลี้ยง", "Add travel, hotel or per diem", "旅費・宿泊・日当を追加")}
-      subtitle="Expense is reported under transportation, accommodation or other cost"
-      size="xl"
-      onClose={onClose}
-      footer={
-        <>
-          <button className="btn ghost" type="button" disabled={busy} onClick={onClose}>
-            <LocalizedText text={"Cancel"} />
-          </button>
-          <button
-            className="btn primary"
-            type="button"
-            disabled={busy || !valid}
-            onClick={() => {
-              void onSave(form, line?.id);
-            }}
-          >
-            <Icon name="check" />
-            {busy ? <LocalizedText text={"Saving…"} /> : line ? <LocalizedText text={"Save changes"} /> : copy("บันทึกค่าใช้จ่าย", "Save expense", "費用を保存")}
-          </button>
-        </>
-      }
-    >
-      {!line?.discipline && line ? (
-        <div className="info-strip amber" style={{ marginBottom: 12 }}>
-          <Icon name="alertTriangle" />
-          <span>{copy("บรรทัดนี้ยังไม่ระบุสาขา เลือกสาขาแล้วบันทึก", "This line has no discipline yet. Choose one and save.", "この行には分野がありません。選択して保存してください。")}</span>
-        </div>
-      ) : null}
-      {line?.disciplineInferred ? (
-        <div className="info-strip" style={{ marginBottom: 12 }}>
-          <Icon name="alertTriangle" />
-          <span>
-            {copy(
-              "ระบบเดาสาขาจากชื่อ Work Package ตรวจแล้วกดบันทึกเพื่อยืนยัน",
-              "The discipline was read from the package name. Check it and save to confirm.",
-              "分野はパッケージ名から推定しました。確認して保存してください。",
-            )}
-          </span>
-        </div>
-      ) : null}
-      <div className="form-grid four">
-        <Field label="Discipline *">
-          <DisciplineSelect value={form.discipline} onChange={(discipline) => setForm((current) => ({ ...current, discipline, costType: costTypeOfDiscipline(discipline) }))} />
-        </Field>
-        <Field label="Expense type *" hint={workspace.capabilities.canEditAllSections ? "Mapped to canonical section 08, 09 or 10" : "Only expense types assigned to your sections"}>
-          <select value={form.expenseType} onChange={(event) => update("expenseType", event.target.value)}>
-            {allowedExpenseTypes.map((type) => (
-              <option key={type} value={type}>
-                {uiText(type)}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Work package *" span={2}>
-          <input required maxLength={200} value={form.package} onChange={(event) => update("package", event.target.value)} />
-        </Field>
-        <Field label="Description *" span={2}>
-          <input required maxLength={500} value={form.description} onChange={(event) => update("description", event.target.value)} />
-        </Field>
-        {/* Optional: found by name, code or ERP code; cleared with ×, an empty box saves with no supplier (QA 2026-11-27). */}
-        <Field label="Supplier">
-          <SearchSelect
-            value={pickerValueOf(form.supplierId)}
-            options={supplierPickerOptions(bootstrap.suppliers, form.supplierId, (id) => `${copy("ผู้ขาย #", "Supplier #", "仕入先 #")}${id} ${copy("(ไม่ใช้งานแล้ว)", "(inactive)", "(無効)")}`)}
-            onChange={(value) => update("supplierId", pickedId(value))}
-            label={uiText("Supplier")}
-            placeholder={copy("ไม่ระบุผู้ขาย · พิมพ์ชื่อหรือรหัสเพื่อค้นหา", "No supplier · type a name or code", "仕入先なし · 名称またはコードで検索")}
-            noMatchText={copy("ไม่พบผู้ขายนี้ในทะเบียน เพิ่มได้ที่ Master Data", "No such supplier in the register; add it under Master Data.", "登録にない仕入先です。マスタデータで追加してください。")}
-            clearLabel={uiText("CRM.clearChoice")}
-            showLabel={copy("แสดงรายชื่อผู้ขาย", "Show supplier list", "仕入先リストを表示")}
-            moreText={uiText("CRM.listCut")}
-          />
-        </Field>
-        <Field label="Reference number">
-          <input maxLength={200} value={form.referenceNumber ?? ""} onChange={(event) => update("referenceNumber", event.target.value)} />
-        </Field>
-        <Field label="Quantity *">
-          <input type="number" min="0.0001" max="1000000000" step="0.0001" value={form.quantity} onChange={(event) => update("quantity", Number(event.target.value))} />
-        </Field>
-        <Field label="Unit *">
-          <select value={form.unit} onChange={(event) => update("unit", event.target.value)}>
-            {UNITS.map((unit) => (
-              <option key={unit}>{unit}</option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Unit cost (THB) *">
-          <input type="number" min="0" max="1000000000" step="0.0001" value={form.unitCost} onChange={(event) => update("unitCost", Number(event.target.value))} />
-        </Field>
-        <Field label="Line total">
-          <input readOnly className="calculated" value={formatMoney(form.quantity * form.unitCost)} />
-        </Field>
-        <Field label="Owner *" hint={workspace.capabilities.canEditAllSections ? "Estimate owner can reassign" : "Assigned line must remain yours"}>
-          <select disabled={!workspace.capabilities.canEditAllSections} value={form.ownerId} onChange={(event) => update("ownerId", Number(event.target.value))}>
-            {owners.map((owner) => (
-              <option key={owner.id} value={owner.id}>
-                {owner.name} · {owner.department}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Remark" span={3}>
-          <textarea maxLength={20000} rows={2} value={form.remark ?? ""} onChange={(event) => update("remark", event.target.value)} />
-        </Field>
-      </div>
-    </Modal>
+    <Suspense fallback={null}>
+      <EstimateTravelDialog
+        line={line}
+        seed={seed}
+        estimateRowVersion={workspace.header.rowVersion}
+        types={allowedExpenseTypes}
+        units={UNITS}
+        owners={owners}
+        ownerLocked={!workspace.capabilities.canEditAllSections}
+        defaultOwnerId={defaultOwner}
+        suppliers={bootstrap.suppliers}
+        defaultPackage={defaultWorkPackage}
+        onSave={onSave}
+        onClose={onClose}
+        onReload={onReload}
+      />
+    </Suspense>
   );
 }
 

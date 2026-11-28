@@ -2,23 +2,24 @@
 
 [Module](../modules/estimate.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `ecf228f0`; generated, do not edit. [backend-node/src/routes/estimate-price-sets.ts](<../../../backend-node/src/routes/estimate-price-sets.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `7976385a`; generated, do not edit. [backend-node/src/routes/estimate-price-sets.ts](<../../../backend-node/src/routes/estimate-price-sets.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 
 | Method | Path | Source lines |
 |---|---|---|
-| POST | `/api/v1/estimates/:id/price-sets` | 23–69 |
-| PUT | `/api/v1/estimates/:id/cost-items/:lineId/quantity` | 70–91 |
-| POST | `/api/v1/estimates/:id/price-set-detach` | 92–105 |
+| POST | `/api/v1/estimates/:id/price-sets` | 47–167 |
+| PUT | `/api/v1/estimates/:id/cost-items/:lineId/quantity` | 168–215 |
+| POST | `/api/v1/estimates/:id/price-set-detach` | 216–245 |
 
 ## Named functions
 
 | Symbol | Source | Lines |
 |---|---|---|
-| `setNumber` | [backend-node/src/routes/estimate-price-sets.ts](<../../../backend-node/src/routes/estimate-price-sets.ts>) | 11–14 |
-| `validateSetMembers` | [backend-node/src/routes/estimate-price-sets.ts](<../../../backend-node/src/routes/estimate-price-sets.ts>) | 16–21 |
-| `registerEstimatePriceSetRoutes` | [backend-node/src/routes/estimate-price-sets.ts](<../../../backend-node/src/routes/estimate-price-sets.ts>) | 22–106 |
+| `setNumber` | [backend-node/src/routes/estimate-price-sets.ts](<../../../backend-node/src/routes/estimate-price-sets.ts>) | 11–15 |
+| `setSourceCount` | [backend-node/src/routes/estimate-price-sets.ts](<../../../backend-node/src/routes/estimate-price-sets.ts>) | 29–38 |
+| `validateSetMembers` | [backend-node/src/routes/estimate-price-sets.ts](<../../../backend-node/src/routes/estimate-price-sets.ts>) | 39–45 |
+| `registerEstimatePriceSetRoutes` | [backend-node/src/routes/estimate-price-sets.ts](<../../../backend-node/src/routes/estimate-price-sets.ts>) | 46–246 |
 
 ## Direct local dependencies
 
