@@ -11,7 +11,9 @@ test("Copy Previous Estimate sends the whole selection to one server transaction
   assert.match(app, /registerEstimateCopyRoutes\(app, config, database, users\);/);
   // The copy tool is the one that was already there, now a tab of the add-items dialog, calling the transactional endpoint.
   assert.match(screen, /\["copy", "copy", "คัดลอกจาก Estimate"/);
-  assert.match(screen, /onSwitch=\{\(next\) => \{\s*setAddSource\(next\);\s*setAddSwitched\(true\);\s*setTool\(next\);\s*\}\}/);
+  assert.match(screen, /onSwitch=\{\(next\) => \{\s*setAddSwitched\(true\);\s*setTool\(next\);\s*\}\}/);
+  // The tab's one Add menu opens the copy tool too (UX audit 2026-11-28).
+  assert.match(screen, /const pickAdd = \(source: MaterialAddSource, target: AddItemsTarget \| null\) => \{/);
   assert.match(screen, /tool === "copy" \? \(\s*<CopyPreviousEstimateModal/);
   assert.match(screen, /copyEstimateContent\(estimateId, \{ \.\.\.input, estimateRowVersion: workspace\.header\.rowVersion, ownerId: workspace\.header\.ownerId \}\)/);
   // The per-line loop must not be how a copy is written any more.

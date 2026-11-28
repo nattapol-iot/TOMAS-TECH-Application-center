@@ -12340,3 +12340,56 @@ tbody tr.link-row:hover td {
   font-size: 14px;
   border-radius: var(--r-sm);
 }
+
+/* --- Top bar on a phone (Estimate Cost release gate 2026-11-28) ----------
+   At 390 px the bar's right-hand group was 552–563 px wide, so the browser widened the whole page to 745–756 px. On a
+   phone the guide, Copy link and Report a problem buttons move into the help menu (which already holds the guide and the
+   support centre), the account button shows only its avatar (no name, no chevron), and the bar's spacing tightens. It
+   must also fit a 360 px window that shows a 15 px scrollbar (345 px usable). The notifications panel hangs from the whole
+   bar instead of the bell, so it stays inside the usable width. Wider screens are unchanged. */
+.topbar-compact-only {
+  display: none !important;
+}
+@media (max-width: 640px) {
+  .topbar {
+    gap: 8px;
+    padding: 0 10px;
+  }
+  .topbar-right {
+    gap: 4px;
+  }
+  .topbar-wide {
+    display: none !important;
+  }
+  .topbar-compact-only {
+    display: flex !important;
+  }
+  .topbar-user {
+    gap: 0;
+    padding: 3px;
+  }
+  .topbar-user-text,
+  .topbar-user > .icon {
+    display: none;
+  }
+  .lang-switch button {
+    padding: 4px 6px;
+  }
+  .topbar .menu {
+    max-width: calc(100vw - 20px);
+  }
+  .notification-wrap {
+    position: static;
+  }
+  .topbar .notification-menu {
+    top: calc(100% + 6px);
+    right: 10px;
+    left: 10px;
+    width: auto;
+  }
+}
+@media (max-width: 480px) {
+  .production-indicator strong {
+    display: none;
+  }
+}

@@ -5,7 +5,7 @@ import { useT as useStaticCopy } from "../i18n";
 import { currentLocale, useLanguage, useT as useUiText } from "../i18n";
 import { changeLabel, changeText } from "./schedule-change-text";
 import { LocalizedText } from "../LocalizedText";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CreateSignableDocumentModal } from "./SigningScreens";
 import { ResourceTaskWorkspace, type ResourceTask } from "./ResourceTaskWorkspace";
 import { SearchMultiPicker } from "./SearchMultiPicker";
@@ -13,7 +13,7 @@ import { buildScheduleWorkbook, scheduleWorkbookName } from "../../../lib/schedu
 import { PLAN_DISCIPLINES, disciplineLabel, isPlanDiscipline, type PlanDiscipline } from "../../../lib/plan-discipline";
 import { MyIssuesPanel } from "./MyIssues";
 import { downloadErpEstimateWorkbookBytes } from "../../../lib/erp-estimate-workbook";
-import { estimateBusinessDate, estimateUxCopy } from "../../../lib/estimate-ux";
+import { estimateBusinessDate } from "../../../lib/estimate-ux";
 import { useActivitySubView } from "../use-activity-presence";
 import { MyWorkQueue } from "./LazyScreens";
 import { listProjectOverview, type ProjectOverviewItem } from "../project-overview-client";
@@ -50,7 +50,6 @@ import {
   listAllQuotationLinesForPriceLibrary,
   listEstimates,
   listMyEstimateAssignments,
-  listInquiries,
   listProjects,
   listQuotationLines,
   lookupCostItems,
@@ -59,7 +58,6 @@ import {
   listSupplierQuotations,
   listSupplierPriceHistory,
   loadEstimateCostWorkspace,
-  parsePdfViaBackend,
   saveQuotationLines,
   type BootstrapData,
   type EstimateCostItem,
@@ -70,11 +68,10 @@ import {
   type ProjectSummary,
   type QuotationLineForPriceLibrary,
   type QuotationLineItem,
-  type ParsedQuotationResult,
   type SupplierQuotationRecord,
   type SupplierPriceHistoryRecord,
 } from "../api-client";
-import { CopyLinkButton, Badge, Drawer, EmptyState, Field, Icon, KpiCard, Modal, PageHeader, Pagination, Panel, Pill, ProgressCell, SearchInput, Select, TablePageSize, Tabs, Toolbar } from "../ui";
+import { CopyLinkButton, Badge, Drawer, EmptyState, Field, Icon, Modal, PageHeader, Panel, Pill, ProgressCell, SearchInput, Tabs, Toolbar } from "../ui";
 import { COST_ITEM_LOOKUP_MIN_CHARS } from "../../../lib/cost-item-lookup";
 import { assignmentNextAction, assignmentQueueSummary, assignmentUrgency, isActionableAssignment, sectionName, sortAssignmentQueue } from "../../../lib/estimate-assignment-queue";
 import {
@@ -101,6 +98,11 @@ import { CrmMyWork } from "./CrmScreens";
 import { DateInput } from "../DateInput";
 import { MyWeek } from "./MyWeekScreen";
 import { VendorWork } from "./VendorWork";
+import type { QuotationHeader } from "../tomas-ui/SupplierQuotationDialogs";
+/* Price Library, Supplier Quotation and Waiting Supplier Price are drawn on @tomas-tc/ui (owner 2026-11-28); the kit loads with the page. */
+const KitPriceLibrary = lazy(() => import("../tomas-ui/EstimatingLibraryPages").then((module) => ({ default: module.PriceLibraryView })));
+const KitSupplierQuotations = lazy(() => import("../tomas-ui/EstimatingLibraryPages").then((module) => ({ default: module.SupplierQuotationsView })));
+const KitWaitingSupplierPrice = lazy(() => import("../tomas-ui/EstimatingLibraryPages").then((module) => ({ default: module.WaitingSupplierPriceView })));
 
 type ProductionPlanningProps = {
   /** The plan shown inside a project's own page (task doc 5.2): that project only, no project picker. */
@@ -337,7 +339,7 @@ export type ProjectSchedule = {
   unconfirmedHours?: { userId: number; dates: string[] }[];
 };
 
-type PriceRecord = {
+export type PriceRecord = {
   key: string;
   /* "Web Reference" is a price someone read off a public page: a link and a date,
      with no document behind it. It is kept apart from the three evidenced kinds. */
@@ -415,21 +417,13 @@ const dateTime = (value: string) =>
     timeStyle: "short",
   }).format(new Date(value));
 // The business day in the configured zone, whatever zone the reader's device is set to.
-const isoToday = () => estimateBusinessDate(new Date(), process.env.NEXT_PUBLIC_BUSINESS_TIME_ZONE ?? "Asia/Bangkok");
+export const isoToday = () => estimateBusinessDate(new Date(), process.env.NEXT_PUBLIC_BUSINESS_TIME_ZONE ?? "Asia/Bangkok");
 const ageInDays = (value: string | null) => {
   if (!value) return null;
   const parsed = Date.parse(`${value.slice(0, 10)}T00:00:00Z`);
   if (!Number.isFinite(parsed)) return null;
   const today = Date.parse(`${isoToday()}T00:00:00Z`);
   return Math.max(0, Math.floor((today - parsed) / 86_400_000));
-};
-/* Only the host earns the column width; the full link lives on the href and title. */
-const hostOf = (url: string) => {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
 };
 const flattenTasks = (tasks: ScheduleTask[]): ScheduleTask[] => tasks.flatMap((task) => [task, ...flattenTasks(task.children)]);
 
@@ -4960,49 +4954,6 @@ function PlanTaskDrawer({
   );
 }
 
-function PriceAgeBadge({ record }: { record: PriceRecord }) {
-  if (record.ageDays === null)
-    return (
-      <Badge tone="amber">
-        <LocalizedText text={"No date"} />
-      </Badge>
-    );
-  if (record.ageDays <= 90)
-    return (
-      <Badge tone="green">
-        {record.ageDays} {"days"}
-      </Badge>
-    );
-  if (record.ageDays <= 180)
-    return (
-      <Badge tone="amber">
-        {record.ageDays} {"days"}
-      </Badge>
-    );
-  return (
-    <Badge tone="red">
-      {record.ageDays} {"days"}
-    </Badge>
-  );
-}
-
-function PriceLoadWarning({ estimateCount, skippedWorkspaces }: Pick<PriceLoadState, "estimateCount" | "skippedWorkspaces">) {
-  return skippedWorkspaces ? (
-    <div className="callout warning">
-      <Icon name="alertTriangle" />
-      <span>
-        <strong>
-          <LocalizedText text={"Price view บางส่วนไม่ถูกโหลด"} />
-        </strong>
-        <small>
-          <LocalizedText text={"ไม่สามารถอ่าน Cost workspace"} /> {skippedWorkspaces} <LocalizedText text={"From"} /> {estimateCount}{" "}
-          <LocalizedText text={"estimates ได้ รายการที่แสดงยังคงเป็นข้อมูลจริงที่โหลดสำเร็จเท่านั้น"} />
-        </small>
-      </span>
-    </div>
-  ) : null;
-}
-
 export function ProductionPriceLibrary({ bootstrap, notify }: ProductionPlanningProps) {
   const uiText = useUiText();
   const allowed = bootstrap.permissions.includes("estimate.read");
@@ -5012,12 +4963,6 @@ export function ProductionPriceLibrary({ bootstrap, notify }: ProductionPlanning
   const { records, estimateCount, historicalCount, quotationLineCount, skippedWorkspaces, loading, error, load } = usePrices(allowed);
   const [showAdd, setShowAdd] = useState(false);
   const [showLink, setShowLink] = useState(false);
-  const [search, setSearch] = useState("");
-  const [source, setSource] = useState("All sources");
-  const [supplier, setSupplier] = useState("All suppliers");
-  const [age, setAge] = useState("All ages");
-  const [pageSize, setPageSize] = useState(50);
-  const [page, setPage] = useState(1);
   if (!allowed)
     return (
       <>
@@ -5025,245 +4970,23 @@ export function ProductionPriceLibrary({ bootstrap, notify }: ProductionPlanning
         <PermissionNotice permission="estimate.read" message="ผู้ดูแลระบบต้องเพิ่มสิทธิ์ Estimate Read ให้บทบาทนี้" />
       </>
     );
-  const priced = records.filter((record) => record.unitCost > 0);
-  const sources = ["All sources", ...Array.from(new Set(priced.map((record) => record.priceSource).filter(Boolean))).sort()];
-  const suppliers = ["All suppliers", ...Array.from(new Set(priced.map((record) => record.supplierName).filter((value): value is string => Boolean(value)))).sort()];
-  const rows = priced.filter((record) => {
-    const haystack =
-      `${record.itemCode} ${record.description} ${record.brand} ${record.model} ${record.supplierName ?? ""} ${record.estimateNo} ${record.projectName} ${record.referenceNumber ?? ""}`.toLowerCase();
-    const ageMatches =
-      age === "All ages" ||
-      (age === "Fresh 0–90 days" && record.ageDays !== null && record.ageDays <= 90) ||
-      (age === "Aging 91–180 days" && record.ageDays !== null && record.ageDays > 90 && record.ageDays <= 180) ||
-      (age === "Stale / undated" && (record.ageDays === null || record.ageDays > 180));
-    return haystack.includes(search.toLowerCase()) && (source === "All sources" || record.priceSource === source) && (supplier === "All suppliers" || record.supplierName === supplier) && ageMatches;
-  });
-  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
-  const currentPage = Math.min(page, pageCount);
-  const from = rows.length ? (currentPage - 1) * pageSize + 1 : 0;
-  const to = Math.min(currentPage * pageSize, rows.length);
-  const pageRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const fresh = priced.filter((record) => record.ageDays !== null && record.ageDays <= 90).length;
-  const aging = priced.filter((record) => record.ageDays !== null && record.ageDays > 90 && record.ageDays <= 180).length;
-  const stale = priced.filter((record) => record.ageDays === null || record.ageDays > 180).length;
   return (
     <>
-      <PageHeader
-        eyebrow="COST KNOWLEDGE"
-        title={uiText("Price Library")}
-        subtitle="รวม Cost item ของ Estimate ปัจจุบันและราคาซื้อจริงที่ตรวจสอบจาก PR/ใบเสนอราคา; ไม่มี Mock price"
-        actions={
-          <>
-            <button
-              className="btn ghost"
-              type="button"
-              disabled={loading}
-              onClick={() => {
-                void load();
-              }}
-            >
-              <Icon name="refresh" />
-              <LocalizedText text={"Refresh"} />
-            </button>
-            {canAdd ? (
-              <button className="btn default" type="button" onClick={() => setShowAdd(true)}>
-                <Icon name="upload" />
-                <LocalizedText text={"Upload quotation"} />
-              </button>
-            ) : null}
-            {canAdd ? (
-              <button className="btn primary" type="button" data-guide="price.add" onClick={() => setShowLink(true)}>
-                <Icon name="globe" />
-                <LocalizedText text={"Add price"} />
-              </button>
-            ) : null}
-          </>
-        }
-      />
-      <div className="kpi-grid four">
-        <KpiCard label="Price usages" value={priced.length} note={`${estimateCount} estimates · ${historicalCount} purchases · ${quotationLineCount} quotation lines`} tone="blue" icon="book" />
-        <KpiCard label="Fresh 0–90 days" value={fresh} note="ตรวจ Price date" tone="green" icon="checkCircle" />
-        <KpiCard label="Aging 91–180" value={aging} note="พิจารณายืนยันราคา" tone="amber" icon="clock" />
-        <KpiCard label="Stale / undated" value={stale} note="ขอราคาใหม่ก่อนอนุมัติ" tone={stale ? "red" : "green"} icon="alertTriangle" />
-      </div>
-      <Toolbar>
-        <SearchInput
-          guide="price.search"
-          link="q"
-          value={search}
-          onChange={(value) => {
-            setSearch(value);
-            setPage(1);
-          }}
-          placeholder="Search item, brand, model, supplier, project or reference…"
+      <Suspense fallback={null}>
+        <KitPriceLibrary
+          records={records}
+          estimateCount={estimateCount}
+          historicalCount={historicalCount}
+          quotationLineCount={quotationLineCount}
+          skippedWorkspaces={skippedWorkspaces}
+          loading={loading}
+          error={error}
+          onReload={() => void load()}
+          canAdd={canAdd}
+          onUpload={() => setShowAdd(true)}
+          onAddPrice={() => setShowLink(true)}
         />
-        <Select
-          link="source"
-          label="Price source"
-          value={source}
-          onChange={(value) => {
-            setSource(value);
-            setPage(1);
-          }}
-          options={sources}
-        />
-        <Select
-          link="supplier"
-          label="Supplier"
-          value={supplier}
-          onChange={(value) => {
-            setSupplier(value);
-            setPage(1);
-          }}
-          options={suppliers}
-        />
-        <Select
-          link="age"
-          label="Price age"
-          value={age}
-          onChange={(value) => {
-            setAge(value);
-            setPage(1);
-          }}
-          options={["All ages", "Fresh 0–90 days", "Aging 91–180 days", "Stale / undated"]}
-        />
-      </Toolbar>
-      <PriceLoadWarning estimateCount={estimateCount} skippedWorkspaces={skippedWorkspaces} />
-      {error ? (
-        <LoadError
-          message={error}
-          retry={() => {
-            void load();
-          }}
-        />
-      ) : null}
-      <Panel guide="price.list" title={rows.length + " live price records"} subtitle="แต่ละแถวสืบย้อนกลับไปยัง Estimate หรือ PR/PO ที่ซื้อจริงได้" flush>
-        <TablePageSize
-          value={pageSize}
-          onChange={(value) => {
-            setPageSize(value);
-            setPage(1);
-          }}
-        />
-        {pageRows.length ? (
-          <div className="table-wrap">
-            <table style={{ minWidth: 1580 }}>
-              <thead>
-                <tr>
-                  <th>
-                    <LocalizedText text={"Item"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Brand / Model"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Supplier"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Qty / Unit"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Unit price"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Line total"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Price date / Age"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Source / Reference"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Estimate / Project"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Owner"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Status"} />
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {pageRows.map((record) => (
-                  <tr key={record.key}>
-                    <td>
-                      <div className="cell-primary">
-                        <strong className="mono">{record.itemCode || "LINE-" + record.itemId}</strong>
-                        <span>{record.description}</span>
-                      </div>
-                    </td>
-                    <td>
-                      <div className="cell-primary">
-                        <strong>{record.brand || "—"}</strong>
-                        <span>{record.model || "—"}</span>
-                      </div>
-                    </td>
-                    <td>{record.supplierName || "—"}</td>
-                    <td className="num">
-                      <strong>{number(record.quantity)}</strong>
-                      <small className="muted"> {record.unit}</small>
-                    </td>
-                    <td className="num">
-                      <strong>{money(record.unitCost)}</strong>
-                      <small className="muted">
-                        {" "}
-                        <LocalizedText text={"of"} /> {record.unit}
-                      </small>
-                    </td>
-                    <td className="num">
-                      <strong>{money(record.lineTotal)}</strong>
-                    </td>
-                    <td>
-                      <div className="cell-primary">
-                        <strong>{date(record.priceDate)}</strong>
-                        <span>
-                          <PriceAgeBadge record={record} />
-                        </span>
-                      </div>
-                    </td>
-                    <td>
-                      <div className="cell-primary">
-                        <strong>{record.priceSource || "Unspecified"}</strong>
-                        {/* A referenced price is only as good as the page it came from, so the
-                  page is one click away rather than a number nobody can check. */}
-                        {record.sourceUrl ? (
-                          <a className="mono" href={record.sourceUrl} target="_blank" rel="noopener noreferrer" title={record.sourceUrl}>
-                            {record.referenceNumber || "—"} <Icon name="externalLink" /> {hostOf(record.sourceUrl)}
-                          </a>
-                        ) : (
-                          <span className="mono">
-                            {record.referenceNumber || "—"} <LocalizedText text={"·"} /> {record.sourceKind}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td>
-                      <div className="cell-primary">
-                        <strong className="mono">{record.estimateNo}</strong>
-                        <span>{record.projectName}</span>
-                      </div>
-                    </td>
-                    <td>{record.ownerName}</td>
-                    <td>
-                      <Badge>{record.lineStatus}</Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : loading ? (
-          <div className="empty">
-            <span className="spinner" />
-            <LocalizedText text={"Loading cost workspaces…"} />
-          </div>
-        ) : (
-          <EmptyState icon="book" title="No priced cost item found" message="ไม่พบข้อมูลตามตัวกรอง หรือยังไม่มี Unit cost ใน Estimate" />
-        )}
-        <Pagination page={currentPage} pageCount={pageCount} from={from} to={to} total={rows.length} onPage={setPage} />
-      </Panel>
+      </Suspense>
       {showAdd ? (
         <SupplierQuotationUploadModal
           bootstrap={bootstrap}
@@ -5293,21 +5016,13 @@ export function ProductionPriceLibrary({ bootstrap, notify }: ProductionPlanning
 const supplierQuotationCurrency = (value: number, currency: SupplierQuotationRecord["currency"]) =>
   new Intl.NumberFormat(currentLocale(), { style: "currency", currency, maximumFractionDigits: currency === "JPY" ? 0 : 2 }).format(value);
 
-const addIsoDays = (value: string, days: number) => {
+export const addIsoDays = (value: string, days: number) => {
   const parsed = new Date(value + "T00:00:00Z");
   parsed.setUTCDate(parsed.getUTCDate() + days);
   return parsed.toISOString().slice(0, 10);
 };
 
-const quotationFileKind = (name: string) => {
-  const extension = name.split(".").pop()?.toLowerCase();
-  if (extension === "pdf") return "PDF";
-  if (extension === "xls" || extension === "xlsx" || extension === "csv") return "Excel";
-  if (extension === "jpg" || extension === "jpeg" || extension === "png") return "Image";
-  return "File";
-};
-
-const blankQuotationLine = (lineNo: number, currency: string): QuotationLineItem => ({
+export const blankQuotationLine = (lineNo: number, currency: string): QuotationLineItem => ({
   lineNo,
   itemCode: "",
   description: "",
@@ -5320,17 +5035,17 @@ const blankQuotationLine = (lineNo: number, currency: string): QuotationLineItem
   remark: "",
 });
 
-const quotationLinesTotal = (lines: QuotationLineItem[]) => lines.reduce((sum, line) => sum + (Number(line.qty) || 0) * (Number(line.unitPrice) || 0), 0);
+export const quotationLinesTotal = (lines: QuotationLineItem[]) => lines.reduce((sum, line) => sum + (Number(line.qty) || 0) * (Number(line.unitPrice) || 0), 0);
 
 /* A cost line has no currency, so a JPY, USD or EUR quotation needs its baht rate before any of
    its lines can reach an estimate. It is asked for here, from whoever holds the document. */
-const thbRateInvalid = (currency: SupplierQuotationRecord["currency"], value: string) => {
+export const thbRateInvalid = (currency: SupplierQuotationRecord["currency"], value: string) => {
   if (currency === "THB") return false;
   const rate = Number(value);
   return !value.trim() || !Number.isFinite(rate) || rate <= 0 || rate > 100_000;
 };
 
-const thbRateOf = (currency: SupplierQuotationRecord["currency"], value: string) => (currency === "THB" ? null : Number(value));
+export const thbRateOf = (currency: SupplierQuotationRecord["currency"], value: string) => (currency === "THB" ? null : Number(value));
 
 export type QuotationInquiry = { id: number; number: string; projectName: string; customerName: string };
 
@@ -5348,14 +5063,14 @@ const CATALOGUE_MATCH_LIMIT = 20;
 const CATALOGUE_DEBOUNCE_MS = 400;
 
 /** "code:PLC-01" or "desc:Media converter" — a part number identifies far better. */
-function catalogueKeyOf(line: QuotationLineItem): string | null {
+export function catalogueKeyOf(line: QuotationLineItem): string | null {
   const code = line.itemCode.trim();
   if (code.length >= COST_ITEM_LOOKUP_MIN_CHARS) return `code:${code}`;
   const description = line.description.trim();
   return description.length >= COST_ITEM_LOOKUP_MIN_CHARS ? `desc:${description}` : null;
 }
 
-function useCatalogueMatches(lines: QuotationLineItem[]): Record<string, CostItemLookupRecord> {
+export function useCatalogueMatches(lines: QuotationLineItem[]): Record<string, CostItemLookupRecord> {
   const [matches, setMatches] = useState<Record<string, CostItemLookupRecord>>({});
   const searched = useRef(new Set<string>());
   /* The effect depends on this one string rather than the array, and reads the keys
@@ -5396,7 +5111,7 @@ function useCatalogueMatches(lines: QuotationLineItem[]): Record<string, CostIte
 }
 
 /** Percentage this line moved against the catalogue, or null when there is nothing to compare. */
-function priceChange(line: QuotationLineItem, match: CostItemLookupRecord): number | null {
+export function priceChange(line: QuotationLineItem, match: CostItemLookupRecord): number | null {
   if (!(match.unitCost > 0) || !(line.unitPrice > 0)) return null;
   return ((line.unitPrice - match.unitCost) / match.unitCost) * 100;
 }
@@ -5679,6 +5394,10 @@ function QuotationLinesEditor({
   );
 }
 
+/* Upload and edit are drawn on @tomas-tc/ui (owner follow-up 2026-11-28, tomas-ui/SupplierQuotationDialogs.tsx); the requests stay here. */
+const KitQuotationUpload = lazy(() => import("../tomas-ui/SupplierQuotationDialogs").then((module) => ({ default: module.QuotationUploadDialog })));
+const KitQuotationEdit = lazy(() => import("../tomas-ui/SupplierQuotationDialogs").then((module) => ({ default: module.QuotationEditDialog })));
+
 export function SupplierQuotationUploadModal({
   bootstrap,
   defaultInquiry,
@@ -5691,748 +5410,79 @@ export function SupplierQuotationUploadModal({
   onClose: () => void;
   onCreated: (quotationNumber: string, lineCount: number, quotationId: number) => Promise<void>;
 }) {
-  const [supplierId, setSupplierId] = useState("");
-  const [supplierReference, setSupplierReference] = useState("");
-  const [receivedDate, setReceivedDate] = useState(isoToday());
-  const [validUntil, setValidUntil] = useState(addIsoDays(isoToday(), 30));
-  const [currency, setCurrency] = useState<SupplierQuotationRecord["currency"]>("THB");
-  const [thbRate, setThbRate] = useState("");
-  const [amount, setAmount] = useState("");
-  /* True once the total has been stated rather than derived — by the PDF or by hand. */
-  const [amountPinned, setAmountPinned] = useState(false);
-  const [inquiryId, setInquiryId] = useState(defaultInquiry ? String(defaultInquiry.id) : "");
-  const [inquiries, setInquiries] = useState<QuotationInquiry[]>([]);
-  const inquiryOptions = defaultInquiry && !inquiries.some((inquiry) => inquiry.id === defaultInquiry.id) ? [defaultInquiry, ...inquiries] : inquiries;
-  const [file, setFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [parsing, setParsing] = useState(false);
-  const [error, setError] = useState("");
-  const [parseWarning, setParseWarning] = useState("");
-  const [lines, setLines] = useState<QuotationLineItem[]>([]);
-  const [confidence, setConfidence] = useState<Record<string, "high" | "low" | "none">>({});
-  // Editable new-supplier name — pre-filled from PDF extraction, user can correct before Upload
-  const [newSupplierName, setNewSupplierName] = useState("");
-  const [pdfObjectUrl, setPdfObjectUrl] = useState<string | null>(null);
-  const [showPdf, setShowPdf] = useState(false);
-  const pdfObjectUrlRef = useRef<string | null>(null);
-
-  const hasParsed = Object.keys(confidence).length > 0;
-
-  const selectFile = (selectedFile: File | null) => {
-    if (pdfObjectUrlRef.current) URL.revokeObjectURL(pdfObjectUrlRef.current);
-
-    setFile(selectedFile);
-    if (selectedFile?.name.toLowerCase().endsWith(".pdf")) {
-      const url = URL.createObjectURL(selectedFile);
-      pdfObjectUrlRef.current = url;
-      setPdfObjectUrl(url);
-      setShowPdf(true);
-      return;
+  const save = async (file: File, header: QuotationHeader) => {
+    // The supplier chosen, or a typed name found or created in Master Data.
+    let resolvedSupplierId = header.supplierId;
+    if (!resolvedSupplierId) {
+      const found = await findOrCreateSupplier({ name: header.newSupplierName.trim(), taxId: "" });
+      resolvedSupplierId = found.id;
     }
-
-    pdfObjectUrlRef.current = null;
-    setPdfObjectUrl(null);
-    setShowPdf(false);
+    /* Lines travel with the document: the backend commits both or neither, so an
+       upload can no longer succeed while the prices it carried vanish unreported. */
+    const created = await createSupplierQuotation({
+      file,
+      supplierId: resolvedSupplierId,
+      supplierReference: header.supplierReference.trim(),
+      receivedDate: header.receivedDate,
+      validUntil: header.validUntil,
+      inquiryId: header.inquiryId ?? undefined,
+      currency: header.currency,
+      amount: header.amount,
+      thbRate: header.thbRate,
+      lines: header.lines,
+    });
+    await onCreated(created.quotationNumber, created.lineCount, created.id);
   };
-
-  useEffect(() => {
-    return () => {
-      if (pdfObjectUrlRef.current) URL.revokeObjectURL(pdfObjectUrlRef.current);
-    };
-  }, []);
-
-  // Left-border colour per confidence level — applied as wrapper div style
-  const confWrap = (key: string): React.CSSProperties => {
-    if (!hasParsed) return {};
-    const c = confidence[key];
-    if (c === "high") return { borderLeft: "3px solid #22c55e", paddingLeft: 6, marginLeft: -6, borderRadius: 2 };
-    if (c === "low") return { borderLeft: "3px solid #f59e0b", paddingLeft: 6, marginLeft: -6, borderRadius: 2 };
-    return { borderLeft: "3px solid #ef4444", paddingLeft: 6, marginLeft: -6, borderRadius: 2 };
-  };
-
-  // hint string shown under each field (Field label prop only accepts string)
-  const confHint = (key: string): string | undefined => {
-    if (!hasParsed) return undefined;
-    const c = confidence[key];
-    if (c === "high") return "✓ อ่านได้";
-    if (c === "low") return "⚠ ควรตรวจสอบ";
-    return "ไม่พบใน PDF — กรอกเอง";
-  };
-
-  useEffect(() => {
-    let active = true;
-    void listInquiries({ page: 1, pageSize: 100 })
-      .then((response) => {
-        if (active)
-          setInquiries(
-            response.items.map((item) => ({
-              id: item.id,
-              number: item.number,
-              projectName: item.projectName,
-              customerName: item.customerName,
-            })),
-          );
-      })
-      .catch((requestError) => {
-        if (active) setError(toError(requestError));
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  // Accept File directly so we can call from onChange before state updates
-  const parsePdf = async (targetFile: File) => {
-    if (!targetFile.name.toLowerCase().endsWith(".pdf")) return;
-    setParsing(true);
-    setParseWarning("");
-    setError("");
-    setConfidence({});
-    setNewSupplierName("");
-    // Reset header fields so stale values from a previous PDF don't persist
-    setSupplierReference("");
-    setReceivedDate(isoToday());
-    setValidUntil(addIsoDays(isoToday(), 30));
-    setCurrency("THB");
-    setAmount("");
-    setAmountPinned(false);
-    setLines([]);
-    try {
-      const result: ParsedQuotationResult = await parsePdfViaBackend(targetFile);
-
-      setConfidence(result.confidence ?? {});
-
-      if (result.quotationNumber) setSupplierReference(result.quotationNumber);
-      if (result.receivedDate) setReceivedDate(result.receivedDate);
-      if (result.validUntil) setValidUntil(result.validUntil);
-      if (result.currency) setCurrency(result.currency);
-      /* A total printed on the document outranks the line arithmetic: it can include
-         freight, discount or tax that no single line carries. */
-      if (result.totalAmount > 0) {
-        setAmount(String(result.totalAmount));
-        setAmountPinned(true);
-      }
-
-      // Auto-match supplier: try exact/substring match against master data first;
-      // fall back to pre-filling the new-supplier text box so user can confirm.
-      if (result.supplierName) {
-        const normalizedParsed = result.supplierName.toLowerCase().trim();
-        const matched = bootstrap.suppliers.find(
-          (s) => s.name.toLowerCase() === normalizedParsed || s.name.toLowerCase().includes(normalizedParsed) || normalizedParsed.includes(s.name.toLowerCase()),
-        );
-        if (matched) {
-          setSupplierId(String(matched.id));
-          setNewSupplierName("");
-        } else {
-          setNewSupplierName(result.supplierName);
-        }
-      }
-
-      // Auto-populate line items extracted from the PDF
-      if (result.lines?.length > 0) {
-        const parsed = result.lines.map((l, i) => ({ ...l, lineNo: i + 1, currency: l.currency || result.currency }));
-        setLines(parsed);
-        /* No total was printed, so the lines are the only statement of what it costs. */
-        if (!(result.totalAmount > 0)) {
-          const total = quotationLinesTotal(parsed);
-          if (total > 0) setAmount(String(Number(total.toFixed(4))));
-        }
-      }
-
-      if (result.requiresOcr) {
-        setParseWarning("PDF เป็นไฟล์สแกน — ระบบอ่านได้บางส่วน กรุณาตรวจสอบทุก field");
-      }
-    } catch (e) {
-      setError(`Parse PDF ไม่สำเร็จ: ${String(e instanceof Error ? e.message : e)}`);
-    } finally {
-      setParsing(false);
-    }
-  };
-
-  /* While nothing has stated the total, the lines are the total — typing a price is
-     then the whole job. Once the PDF or the user states one it stays put. */
-  const applyLines = (next: QuotationLineItem[]) => {
-    setLines(next);
-    if (amountPinned) return;
-    const total = quotationLinesTotal(next);
-    setAmount(total > 0 ? String(Number(total.toFixed(4))) : "");
-  };
-
-  const parsedAmount = Number(amount);
-  const hasSupplier = !!supplierId || !!newSupplierName.trim();
-  const invalid = !hasSupplier || !receivedDate || !validUntil || validUntil < receivedDate || !Number.isFinite(parsedAmount) || parsedAmount <= 0 || !file || thbRateInvalid(currency, thbRate);
-
-  // Warn when manual line items total doesn't match declared amount (>1% diff)
-  const linesTotal = quotationLinesTotal(lines);
-  const linesTotalMismatch = lines.length > 0 && parsedAmount > 0 && Math.abs(linesTotal - parsedAmount) > parsedAmount * 0.01;
-
-  const submit = async () => {
-    if (invalid || !file) return;
-    setBusy(true);
-    setError("");
-    try {
-      // Resolve supplier:
-      //   1. User selected from dropdown → use that ID directly
-      //   2. PDF extracted a name → find-or-create in Master Data
-      //   3. User typed a name manually → find-or-create in Master Data
-      let resolvedSupplierId = supplierId ? Number(supplierId) : 0;
-
-      if (!resolvedSupplierId) {
-        const nameToUse = newSupplierName.trim();
-        if (!nameToUse) throw new Error("กรุณาเลือกหรือกรอกชื่อ Supplier");
-        const found = await findOrCreateSupplier({ name: nameToUse, taxId: "" });
-        resolvedSupplierId = found.id;
-        setSupplierId(String(found.id));
-        if (found.created) setParseWarning(`เพิ่ม Supplier ใหม่: "${found.name}" ใน Master Data แล้ว`);
-      }
-
-      /* Lines travel with the document: the backend commits both or neither, so an
-         upload can no longer succeed while the prices it carried vanish unreported. */
-      const created = await createSupplierQuotation({
-        file,
-        supplierId: resolvedSupplierId,
-        supplierReference: supplierReference.trim(),
-        receivedDate,
-        validUntil,
-        inquiryId: inquiryId ? Number(inquiryId) : undefined,
-        currency,
-        amount: parsedAmount,
-        thbRate: thbRateOf(currency, thbRate),
-        lines,
-      });
-      await onCreated(created.quotationNumber, created.lineCount, created.id);
-    } catch (requestError) {
-      setError(toError(requestError));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const isPdf = file?.name.toLowerCase().endsWith(".pdf") ?? false;
-
-  // Summary counts for the parse-result banner
-  const confValues = Object.values(confidence);
-  const highCount = confValues.filter((v) => v === "high").length;
-  const lowCount = confValues.filter((v) => v === "low").length;
-  const noneCount = confValues.filter((v) => v === "none").length;
-
   return (
-    <Modal
-      title="Upload supplier quotation"
-      subtitle="เลือกไฟล์ PDF · ดู PDF ต้นฉบับด้านขวา · กรอก Supplier + Line items ด้านซ้าย"
-      size="xl"
-      onClose={onClose}
-      footer={
-        <>
-          <button className="btn default" type="button" disabled={busy} onClick={onClose}>
-            <LocalizedText text={"Cancel"} />
-          </button>
-          <button
-            className="btn primary"
-            type="button"
-            data-guide="quote.save"
-            disabled={busy || invalid}
-            onClick={() => {
-              void submit();
-            }}
-          >
-            <Icon name="upload" />
-            <LocalizedText text={busy ? "Uploading…" : "Upload quotation"} />
-          </button>
-        </>
-      }
-    >
-      {error ? (
-        <div className="callout danger" role="alert">
-          <Icon name="alertTriangle" />
-          <span>
-            <strong>
-              <LocalizedText text={"Error"} />
-            </strong>{" "}
-            {error}
-          </span>
-        </div>
-      ) : null}
-      {parseWarning ? (
-        <div className="callout warning">
-          <Icon name="alertTriangle" />
-          <span>{parseWarning}</span>
-        </div>
-      ) : null}
-
-      {/* Parse result summary banner */}
-      {hasParsed && !parseWarning && (
-        <div
-          className="callout"
-          style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 6, padding: "8px 12px", marginBottom: 12, display: "flex", alignItems: "center", gap: 10, fontSize: 13 }}
-        >
-          <Icon name="check" />
-          <span>
-            <strong>อ่าน PDF แล้ว</strong> · Supplier / วันที่ / ยอดรวม / สกุลเงิน / รายการสินค้า ถูก fill อัตโนมัติ
-            {highCount > 0 && (
-              <>
-                {" "}
-                · <span style={{ color: "#15803d" }}>●</span> {highCount} field มั่นใจ
-              </>
-            )}
-            {lowCount > 0 && (
-              <>
-                {" "}
-                · <span style={{ color: "#a16207" }}>●</span> {lowCount} field ควรตรวจสอบ
-              </>
-            )}
-            {noneCount > 0 && (
-              <>
-                {" "}
-                · <span style={{ color: "#dc2626" }}>●</span> {noneCount} field ดูจาก PDF
-              </>
-            )}
-          </span>
-          <div style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
-            {isPdf && (
-              <button
-                className="btn ghost sm"
-                type="button"
-                disabled={parsing || busy}
-                onClick={() => {
-                  if (file) void parsePdf(file);
-                }}
-                style={{ whiteSpace: "nowrap" }}
-              >
-                {parsing ? (
-                  <>
-                    <span className="spinner" /> กำลังอ่าน…
-                  </>
-                ) : (
-                  <>
-                    <Icon name="refresh" /> อ่านใหม่
-                  </>
-                )}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-      {/* Uploading with no lines stores a document and no price — say so before it happens. */}
-      {file && !parsing && !lines.length ? (
-        <div className="callout warning" style={{ marginBottom: 12 }}>
-          <Icon name="alertTriangle" />
-          <span>
-            <strong>ยังไม่มีรายการราคา</strong>
-            อัปโหลดตอนนี้จะได้เฉพาะไฟล์เอกสาร คลังราคาจะไม่ได้ราคาจากใบนี้ — เพิ่มรายการด้านล่างก่อน
-          </span>
-        </div>
-      ) : null}
-      {linesTotalMismatch && (
-        <div className="callout warning" style={{ marginBottom: 12 }}>
-          <Icon name="alertTriangle" />
-          <span>
-            ผลรวมรายการ ({number(linesTotal, 2)}) ไม่ตรงกับยอดใบเสนอราคา ({number(parsedAmount, 2)}) — ต่างกันได้ถ้ามีค่าขนส่ง ภาษี หรือส่วนลด
-          </span>
-          <button
-            className="btn ghost sm"
-            type="button"
-            style={{ whiteSpace: "nowrap", alignSelf: "center" }}
-            onClick={() => {
-              setAmount(String(Number(linesTotal.toFixed(4))));
-              setAmountPinned(true);
-            }}
-          >
-            ใช้ยอดรวมรายการ
-          </button>
-        </div>
-      )}
-
-      {/* Main layout: form on left, PDF viewer on right when showPdf */}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
-        {/* ── Left: form content ── */}
-        <div style={{ flex: "1 1 0", minWidth: 0 }}>
-          {/* File selector — auto-parses PDF on select */}
-          <div className="form-grid two" style={{ marginBottom: 16 }}>
-            <Field guide="quote.file" label="Quotation file *" hint="PDF → อ่านอัตโนมัติ · Excel, CSV, JPG, PNG · maximum 50 MB" span={2}>
-              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                <input
-                  type="file"
-                  accept=".pdf,.xls,.xlsx,.csv,.jpg,.jpeg,.png"
-                  onChange={(event) => {
-                    const f = event.target.files?.[0] ?? null;
-                    selectFile(f);
-                    setConfidence({});
-                    setParseWarning("");
-                    setNewSupplierName("");
-                    setLines([]);
-                    setAmount("");
-                    setAmountPinned(false);
-                    if (f?.name.toLowerCase().endsWith(".pdf")) void parsePdf(f);
-                  }}
-                />
-                {isPdf && parsing && (
-                  <span style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 4 }}>
-                    <span className="spinner" /> กำลังอ่าน PDF…
-                  </span>
-                )}
-                {isPdf && !parsing && !hasParsed && (
-                  <button
-                    className="btn ghost sm"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      if (file) void parsePdf(file);
-                    }}
-                    style={{ whiteSpace: "nowrap" }}
-                  >
-                    <Icon name="eye" /> Parse PDF
-                  </button>
-                )}
-                {/* Hiding the document used to be one-way: the only path back was picking the file again. */}
-                {pdfObjectUrl && !showPdf ? (
-                  <button className="btn ghost sm" type="button" style={{ whiteSpace: "nowrap" }} onClick={() => setShowPdf(true)}>
-                    <Icon name="eye" /> แสดง PDF
-                  </button>
-                ) : null}
-              </div>
-            </Field>
-          </div>
-
-          {/* Header form — fields tinted by confidence */}
-          <div className="form-grid two">
-            <Field label="System quotation no." hint="Generated automatically after upload">
-              <input value="SQ-YYMM-XXXX" readOnly />
-            </Field>
-            <div>
-              <Field guide="quote.supplier" label="Supplier *">
-                <select
-                  value={supplierId}
-                  onChange={(event) => {
-                    setSupplierId(event.target.value);
-                    setNewSupplierName("");
-                  }}
-                >
-                  <option value="">— เลือก Supplier (หรือกรอกชื่อใหม่ด้านล่าง) —</option>
-                  {bootstrap.suppliers.map((supplier) => (
-                    <option key={supplier.id} value={supplier.id}>
-                      {supplier.code} · {supplier.name}
-                    </option>
-                  ))}
-                </select>
-                {!supplierId && (
-                  <div style={{ marginTop: 6 }}>
-                    <input placeholder="ชื่อ Supplier ใหม่..." value={newSupplierName} onChange={(e) => setNewSupplierName(e.target.value)} maxLength={200} style={{ width: "100%" }} />
-                    <div style={{ fontSize: 12, color: newSupplierName.trim() ? "var(--accent)" : "var(--text-muted)", marginTop: 3 }}>
-                      {newSupplierName.trim() ? `จะสร้าง Supplier ใหม่ "${newSupplierName.trim()}" ใน Master Data เมื่อกด Upload` : "กรอกชื่อ Supplier ใหม่ หรือเลือกจากรายการด้านบน"}
-                    </div>
-                  </div>
-                )}
-              </Field>
-            </div>
-            <div style={confWrap("quotationNumber")}>
-              <Field label="Supplier quotation / reference" hint={confHint("quotationNumber")}>
-                <input maxLength={200} value={supplierReference} onChange={(event) => setSupplierReference(event.target.value)} placeholder="e.g. QT-2609-001" />
-              </Field>
-            </div>
-            <Field guide="quote.inquiry" label="Related inquiry">
-              <select value={inquiryId} onChange={(event) => setInquiryId(event.target.value)}>
-                <option value="">Not linked</option>
-                {inquiryOptions.map((inquiry) => (
-                  <option key={inquiry.id} value={inquiry.id}>
-                    {inquiry.number} · {inquiry.projectName} · {inquiry.customerName}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <div style={confWrap("receivedDate")}>
-              <Field label="Received date *" hint={confHint("receivedDate")}>
-                <DateInput
-                  value={receivedDate}
-                  onChange={(event) => {
-                    setReceivedDate(event.target.value);
-                    if (event.target.value && validUntil < event.target.value) setValidUntil(addIsoDays(event.target.value, 30));
-                  }}
-                />
-              </Field>
-            </div>
-            <div style={confWrap("validUntil")}>
-              <Field label="Valid until *" hint={confHint("validUntil")}>
-                <DateInput min={receivedDate || undefined} value={validUntil} onChange={(event) => setValidUntil(event.target.value)} />
-              </Field>
-            </div>
-            <Field label="Currency *">
-              <select value={currency} onChange={(event) => setCurrency(event.target.value as SupplierQuotationRecord["currency"])}>
-                <option value="THB">THB</option>
-                <option value="JPY">JPY</option>
-                <option value="USD">USD</option>
-                <option value="EUR">EUR</option>
-              </select>
-            </Field>
-            <ThbRateField currency={currency} date={receivedDate} value={thbRate} onChange={setThbRate} />
-            <div style={confWrap("totalAmount")}>
-              <Field label="Quotation amount *" hint={confHint("totalAmount") ?? (amountPinned ? undefined : "คิดจากผลรวมรายการให้อัตโนมัติ แก้เองได้")}>
-                <input
-                  type="number"
-                  min="0.0001"
-                  step="0.01"
-                  value={amount}
-                  placeholder="0.00"
-                  onChange={(event) => {
-                    setAmount(event.target.value);
-                    setAmountPinned(true);
-                  }}
-                />
-              </Field>
-            </div>
-          </div>
-
-          {/* Legend */}
-          {hasParsed && (
-            <div style={{ display: "flex", gap: 16, marginTop: 10, fontSize: 11, color: "var(--text-muted)" }}>
-              <span>
-                <span style={{ color: "#22c55e" }}>●</span> มั่นใจ
-              </span>
-              <span>
-                <span style={{ color: "#f59e0b" }}>●</span> ควรตรวจสอบ
-              </span>
-              <span>
-                <span style={{ color: "#ef4444" }}>●</span> ไม่พบ — กรอกเอง
-              </span>
-            </div>
-          )}
-
-          {file ? (
-            <div className="file-row" style={{ marginTop: 12 }}>
-              <span className="file-icon">
-                <Icon name="paperclip" />
-              </span>
-              <div className="cell-primary">
-                <strong>{file.name}</strong>
-                <span>
-                  {quotationFileKind(file.name)} · {number(file.size / 1024, 1)} KB
-                </span>
-              </div>
-            </div>
-          ) : null}
-        </div>
-
-        {/* ── Right: PDF viewer (sticky — stays in view while scrolling the form) ── */}
-        {showPdf && pdfObjectUrl && (
-          <div className="quotation-pdf-pane">
-            <div className="quotation-pdf-head">
-              <span>PDF ต้นฉบับ</span>
-              <button className="btn ghost sm" type="button" onClick={() => setShowPdf(false)} style={{ padding: "2px 8px" }}>
-                <Icon name="x" /> ซ่อน
-              </button>
-            </div>
-            <iframe src={pdfObjectUrl} title="PDF Preview" />
-          </div>
-        )}
-      </div>
-
-      {/*
-      The price lines get the full width of the dialog rather than the half left over
-      beside the PDF. Squeezed into that half, the description column — the one thing
-      an engineer reads to know what the line is — collapsed to a single character.
-    */}
-      <QuotationLinesEditor
-        lines={lines}
-        currency={currency}
-        disabled={busy}
-        emptyHint={parsing ? "กำลังอ่าน PDF…" : hasParsed ? "ไม่พบรายการในไฟล์ — กรอกเองได้เลย ชื่อรายการกับราคาต่อหน่วยก็พอ" : "กรอกชื่อรายการกับราคาต่อหน่วย หรือเลือกไฟล์ PDF ให้ระบบอ่านรายการให้"}
-        onChange={applyLines}
-      />
-    </Modal>
+    <Suspense fallback={null}>
+      <KitQuotationUpload suppliers={bootstrap.suppliers} defaultInquiry={defaultInquiry} onSave={save} onClose={onClose} />
+    </Suspense>
   );
 }
 
 function EditQuotationModal({ record, bootstrap, onClose, onSaved }: { record: SupplierQuotationRecord; bootstrap: BootstrapData; onClose: () => void; onSaved: () => void }) {
-  const [supplierId, setSupplierId] = useState(String(record.supplierId));
-  const [supplierReference, setSupplierReference] = useState(record.supplierReference);
-  const [receivedDate, setReceivedDate] = useState(record.receivedDate);
-  const [validUntil, setValidUntil] = useState(record.validUntil);
-  const [currency, setCurrency] = useState<SupplierQuotationRecord["currency"]>(record.currency);
-  const [thbRate, setThbRate] = useState(record.thbRate ? String(record.thbRate) : "");
-  const [amount, setAmount] = useState(String(record.amount));
-  const [inquiryId, setInquiryId] = useState(record.inquiryId ? String(record.inquiryId) : "");
-  const [inquiries, setInquiries] = useState<{ id: number; number: string; projectName: string; customerName: string }[]>([]);
-  const [sourceUrl, setSourceUrl] = useState(record.sourceUrl);
-  const [lines, setLines] = useState<QuotationLineItem[]>([]);
+  const [loadedLines, setLoadedLines] = useState<QuotationLineItem[]>([]);
   /* Until the existing lines are in hand, saving must not touch them: a write replaces
      them wholesale, so saving an unloaded list would erase the prices already stored. */
   const [linesLoaded, setLinesLoaded] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    void listInquiries({ page: 1, pageSize: 100 })
-      .then((r) => setInquiries(r.items.map((i) => ({ id: i.id, number: i.number, projectName: i.projectName, customerName: i.customerName }))))
-      .catch(() => undefined);
-  }, []);
-
+  const [linesError, setLinesError] = useState("");
   useEffect(() => {
     let active = true;
     void listQuotationLines(record.id)
       .then((loaded) => {
         if (active) {
-          setLines(loaded);
+          setLoadedLines(loaded);
           setLinesLoaded(true);
         }
       })
       .catch((loadError) => {
-        if (active) setError("โหลดรายการราคาไม่สำเร็จ: " + toError(loadError));
+        if (active) setLinesError(toError(loadError));
       });
     return () => {
       active = false;
     };
   }, [record.id]);
-
-  const isReference = record.sourceKind === "WebReference";
-  const urlLooksOpenable = /^https?:\/\/[^\s<>"']+$/i.test(sourceUrl.trim());
-  const parsedAmount = Number(amount);
-  const invalid =
-    !supplierId ||
-    !receivedDate ||
-    !validUntil ||
-    validUntil < receivedDate ||
-    !Number.isFinite(parsedAmount) ||
-    parsedAmount <= 0 ||
-    (isReference && !urlLooksOpenable) ||
-    thbRateInvalid(currency, thbRate);
-  const linesTotal = quotationLinesTotal(lines);
-  const linesTotalMismatch = lines.length > 0 && parsedAmount > 0 && Math.abs(linesTotal - parsedAmount) > parsedAmount * 0.01;
-
-  const submit = async () => {
-    if (invalid) return;
-    setBusy(true);
-    setError("");
-    try {
-      await updateSupplierQuotation(record.id, {
-        supplierId: Number(supplierId),
-        supplierReference: supplierReference.trim(),
-        receivedDate,
-        validUntil,
-        currency,
-        amount: parsedAmount,
-        thbRate: thbRateOf(currency, thbRate),
-        inquiryId: inquiryId ? Number(inquiryId) : null,
-        ...(isReference ? { sourceUrl: sourceUrl.trim() } : {}),
-        rowVersion: record.rowVersion,
-      });
-      if (linesLoaded) await saveQuotationLines(record.id, lines);
-      onSaved();
-    } catch (e) {
-      setError(toError(e));
-    } finally {
-      setBusy(false);
-    }
+  const save = async (header: QuotationHeader) => {
+    const lines = header.lines;
+    await updateSupplierQuotation(record.id, {
+      supplierId: header.supplierId,
+      supplierReference: header.supplierReference.trim(),
+      receivedDate: header.receivedDate,
+      validUntil: header.validUntil,
+      currency: header.currency,
+      amount: header.amount,
+      thbRate: header.thbRate,
+      inquiryId: header.inquiryId,
+      ...(record.sourceKind === "WebReference" ? { sourceUrl: header.sourceUrl } : {}),
+      rowVersion: record.rowVersion,
+    });
+    if (linesLoaded) await saveQuotationLines(record.id, lines);
+    onSaved();
   };
-
   return (
-    <Modal
-      title={`Edit ${record.quotationNumber}`}
-      subtitle="แก้หัวใบเสนอราคาและรายการราคา — รายการที่บันทึกคือสิ่งที่เข้าคลังราคา"
-      size="xl"
-      onClose={onClose}
-      footer={
-        <>
-          <button className="btn default" type="button" disabled={busy} onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            className="btn primary"
-            type="button"
-            disabled={busy || invalid}
-            onClick={() => {
-              void submit();
-            }}
-          >
-            <Icon name="check" />
-            {busy ? "Saving…" : "Save changes"}
-          </button>
-        </>
-      }
-    >
-      {error ? (
-        <div className="callout danger" role="alert">
-          <Icon name="alertTriangle" />
-          <span>{error}</span>
-        </div>
-      ) : null}
-      {linesTotalMismatch ? (
-        <div className="callout warning">
-          <Icon name="alertTriangle" />
-          <span>
-            ผลรวมรายการ ({number(linesTotal, 2)}) ไม่ตรงกับยอดใบเสนอราคา ({number(parsedAmount, 2)}) — ต่างกันได้ถ้ามีค่าขนส่ง ภาษี หรือส่วนลด
-          </span>
-          <button className="btn ghost sm" type="button" style={{ whiteSpace: "nowrap", alignSelf: "center" }} onClick={() => setAmount(String(Number(linesTotal.toFixed(4))))}>
-            ใช้ยอดรวมรายการ
-          </button>
-        </div>
-      ) : null}
-      <div className="form-grid two">
-        <Field label="Supplier *">
-          <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
-            <option value="">— เลือก Supplier —</option>
-            {bootstrap.suppliers.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.code} · {s.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Supplier reference">
-          <input maxLength={200} value={supplierReference} onChange={(e) => setSupplierReference(e.target.value)} placeholder="e.g. QT-2609-001" />
-        </Field>
-        <Field label="Received date *">
-          <DateInput
-            value={receivedDate}
-            onChange={(e) => {
-              setReceivedDate(e.target.value);
-              if (e.target.value && validUntil < e.target.value) setValidUntil(addIsoDays(e.target.value, 30));
-            }}
-          />
-        </Field>
-        <Field label="Valid until *">
-          <DateInput min={receivedDate || undefined} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
-        </Field>
-        <Field label="Currency *">
-          <select value={currency} onChange={(e) => setCurrency(e.target.value as SupplierQuotationRecord["currency"])}>
-            <option value="THB">THB</option>
-            <option value="JPY">JPY</option>
-            <option value="USD">USD</option>
-            <option value="EUR">EUR</option>
-          </select>
-        </Field>
-        <Field label="Amount *">
-          <input type="number" min="0.0001" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
-        </Field>
-        <ThbRateField currency={currency} date={receivedDate} value={thbRate} onChange={setThbRate} />
-        {/* A reference price is only checkable through its link, so the link is editable
-            here; a document-backed row keeps its stored file and the server refuses one. */}
-        {isReference ? (
-          <Field label="Source link *" span={2} hint={urlLooksOpenable ? "หน้าเว็บที่อ่านราคานี้มา" : "ต้องขึ้นต้นด้วย http:// หรือ https://"}>
-            <input value={sourceUrl} maxLength={1000} inputMode="url" placeholder="https://..." onChange={(e) => setSourceUrl(e.target.value)} />
-          </Field>
-        ) : null}
-        <Field label="Related inquiry" span={2}>
-          <select value={inquiryId} onChange={(e) => setInquiryId(e.target.value)}>
-            <option value="">Not linked</option>
-            {inquiries.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.number} · {i.projectName} · {i.customerName}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
-      {linesLoaded ? (
-        <QuotationLinesEditor lines={lines} currency={currency} disabled={busy} onChange={setLines} />
-      ) : (
-        <div className="quotation-lines">
-          <div className="empty">
-            <span className="spinner" />
-            กำลังโหลดรายการราคา…
-          </div>
-        </div>
-      )}
-    </Modal>
+    <Suspense fallback={null}>
+      <KitQuotationEdit record={record} suppliers={bootstrap.suppliers} lines={loadedLines} linesLoaded={linesLoaded} linesError={linesError} onSave={save} onClose={onClose} />
+    </Suspense>
   );
 }
 
@@ -6650,10 +5700,6 @@ export function ProductionSupplierQuotations({ bootstrap, notify }: ProductionPl
       </>
     );
 
-  const pageCount = Math.max(1, Math.ceil(result.total / pageSize));
-  const from = result.total ? (page - 1) * pageSize + 1 : 0;
-  const to = Math.min(page * pageSize, result.total);
-  const countStatus = (value: SupplierQuotationRecord["status"]) => result.items.filter((item) => item.status === value).length;
   const download = async (record: SupplierQuotationRecord) => {
     setDownloadingId(record.id);
     try {
@@ -6689,280 +5735,40 @@ export function ProductionSupplierQuotations({ bootstrap, notify }: ProductionPl
 
   return (
     <>
-      <PageHeader
-        eyebrow="SUPPLIER SOURCING"
-        title="Supplier Quotations"
-        subtitle="ใบเสนอราคาผู้ขายพร้อมไฟล์ต้นฉบับ และราคาอ้างอิงจากหน้าเว็บที่บันทึกลิงก์ไว้แทนไฟล์"
-        actions={
-          <>
-            <button className="btn ghost" type="button" disabled={loading} onClick={() => setRefreshKey((value) => value + 1)}>
-              <Icon name="refresh" />
-              <LocalizedText text={"Refresh"} />
-            </button>
-            {canUpload ? (
-              <button className="btn default" type="button" onClick={() => setShowLink(true)}>
-                <Icon name="globe" />
-                <LocalizedText text={"Add price"} />
-              </button>
-            ) : null}
-            {canUpload ? (
-              <button className="btn primary" type="button" data-guide="quote.upload" onClick={() => setShowUpload(true)}>
-                <Icon name="upload" />
-                <LocalizedText text={"Upload quotation"} />
-              </button>
-            ) : null}
-          </>
-        }
-      />
-      <div className="kpi-grid four">
-        <KpiCard label="All quotations" value={result.total} note="stored quotation documents" tone="blue" icon="quote" />
-        <KpiCard label="Valid on this page" value={countStatus("Valid")} note="more than 30 days remaining" tone="green" icon="checkCircle" />
-        <KpiCard label="Expiring on this page" value={countStatus("Expiring")} note="within 30 days" tone="amber" icon="clock" />
-        <KpiCard label="Expired on this page" value={countStatus("Expired")} note="validity ended" tone={countStatus("Expired") ? "red" : "green"} icon="alertTriangle" />
-      </div>
-      <Toolbar>
-        <SearchInput
-          link="q"
-          value={search}
-          onChange={(value) => {
+      <Suspense fallback={null}>
+        <KitSupplierQuotations
+          items={result.items}
+          total={result.total}
+          paging={{ page, perPage: pageSize, total: result.total, onPage: setPage, onPerPage: (value) => (setPageSize(value), setPage(1)) }}
+          search={search}
+          onSearch={(value) => {
             setSearch(value);
             setPage(1);
           }}
-          placeholder="Search quotation no., supplier, inquiry, project or file…"
-        />
-        <label className="select-field">
-          <span className="sr-only">
-            <LocalizedText text={"Supplier"} />
-          </span>
-          <select
-            value={supplierId}
-            onChange={(event) => {
-              setSupplierId(event.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">
-              <LocalizedText text={"All suppliers"} />
-            </option>
-            {bootstrap.suppliers.map((supplier) => (
-              <option key={supplier.id} value={supplier.id}>
-                {supplier.code} <LocalizedText text={"·"} /> {supplier.name}
-              </option>
-            ))}
-          </select>
-          <Icon name="chevronDown" />
-        </label>
-        <Select
-          link="status"
-          label="Quotation status"
-          value={status}
-          options={["All statuses", "Valid", "Expiring", "Expired", "Superseded"]}
-          onChange={(value) => {
+          status={status}
+          onStatus={(value) => {
             setStatus(value);
             setPage(1);
           }}
-        />
-      </Toolbar>
-      {error ? (
-        <LoadError
-          message={error}
-          retry={() => {
-            void load();
-          }}
-        />
-      ) : null}
-      <Panel title={result.total + " supplier quotations"} subtitle="เอกสารทุกแถวจัดเก็บใน secure document storage และ metadata อยู่ใน SQL Server" flush>
-        <TablePageSize
-          value={pageSize}
-          onChange={(value) => {
-            setPageSize(value);
+          supplierId={supplierId}
+          onSupplier={(value) => {
+            setSupplierId(value);
             setPage(1);
           }}
+          suppliers={bootstrap.suppliers}
+          loading={loading}
+          error={error}
+          onReload={() => setRefreshKey((value) => value + 1)}
+          canUpload={canUpload}
+          onUpload={() => setShowUpload(true)}
+          onAddPrice={() => setShowLink(true)}
+          onDownload={(record) => void download(record)}
+          onEdit={setEditingRecord}
+          onDelete={(record) => void deleteQuotation(record)}
+          busyId={downloadingId ?? deletingId}
+          amountText={(record) => supplierQuotationCurrency(record.amount, record.currency)}
         />
-        {result.items.length ? (
-          <div className="table-wrap">
-            <table style={{ minWidth: 1600 }}>
-              <thead>
-                <tr>
-                  <th>
-                    <LocalizedText text={"Quotation No."} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Supplier reference"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Supplier"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Received"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Valid until"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Inquiry / Project"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Currency"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Amount"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Price lines"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Uploaded by"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Status"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Attachment"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Action"} />
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {result.items.map((record) => (
-                  <tr key={record.id}>
-                    <td>
-                      <strong className="mono">{record.quotationNumber}</strong>
-                    </td>
-                    <td className="mono">{record.supplierReference || "—"}</td>
-                    <td>
-                      <strong>{record.supplierName}</strong>
-                    </td>
-                    <td>{date(record.receivedDate)}</td>
-                    <td>{date(record.validUntil)}</td>
-                    <td>
-                      <div className="cell-primary">
-                        <strong className="mono">{record.inquiryNumber || "Not linked"}</strong>
-                        <span>{record.projectName || "—"}</span>
-                      </div>
-                    </td>
-                    {/* Without a rate a foreign quotation's prices cannot reach an estimate, so say so here. */}
-                    <td>
-                      <Badge>{record.currency}</Badge>
-                      {record.currency === "THB" ? null : record.thbRate ? (
-                        <div className="muted">1 = {number(record.thbRate, 6)} THB</div>
-                      ) : (
-                        <div>
-                          <Badge tone="amber">{estimateUxCopy(currentLocale(), "ยังไม่มีอัตราบาท", "No THB rate", "THBレート未設定")}</Badge>
-                        </div>
-                      )}
-                    </td>
-                    <td className="num">
-                      <strong>{supplierQuotationCurrency(record.amount, record.currency)}</strong>
-                    </td>
-                    {/* Zero here is the failure this column exists to expose: a stored document
-                that put no price into the Price Library. */}
-                    <td className="num">
-                      {record.lineCount > 0 ? (
-                        <strong>{record.lineCount}</strong>
-                      ) : (
-                        <Badge tone="amber">
-                          <LocalizedText text={"No price line"} />
-                        </Badge>
-                      )}
-                    </td>
-                    <td>
-                      <div className="cell-primary">
-                        <strong>{record.uploadedByName}</strong>
-                        <span>{dateTime(record.uploadedAt)}</span>
-                      </div>
-                    </td>
-                    <td>
-                      <Badge>{record.status}</Badge>
-                    </td>
-                    {/* A reference has no file to describe; the page it cites stands in its place. */}
-                    <td>
-                      <div className="cell-primary">
-                        {record.sourceKind === "WebReference" ? (
-                          <>
-                            <strong>
-                              <LocalizedText text={"Web reference"} />
-                            </strong>
-                            <a href={record.sourceUrl} target="_blank" rel="noopener noreferrer" title={record.sourceUrl}>
-                              <Icon name="externalLink" /> {hostOf(record.sourceUrl)}
-                            </a>
-                          </>
-                        ) : (
-                          <>
-                            <strong>{quotationFileKind(record.fileName)}</strong>
-                            <span title={record.fileName}>
-                              {record.fileName} <LocalizedText text={"·"} /> {number(record.sizeBytes / 1024, 1)} KB
-                            </span>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                    <td>
-                      <div style={{ display: "flex", gap: 4 }}>
-                        {record.sourceKind === "Document" ? (
-                          <button
-                            className="btn ghost sm"
-                            type="button"
-                            disabled={downloadingId === record.id}
-                            onClick={() => {
-                              void download(record);
-                            }}
-                          >
-                            <Icon name="download" />
-                            {downloadingId === record.id ? "Downloading…" : <LocalizedText text={"Download"} />}
-                          </button>
-                        ) : null}
-                        {canUpload && (
-                          <button className="btn ghost sm" type="button" onClick={() => setEditingRecord(record)}>
-                            <Icon name="edit" />
-                            {record.lineCount ? <LocalizedText text={"Edit"} /> : <LocalizedText text={"Add price"} />}
-                          </button>
-                        )}
-                        {canUpload && (
-                          <button
-                            className="btn ghost sm"
-                            type="button"
-                            disabled={deletingId === record.id}
-                            onClick={() => {
-                              void deleteQuotation(record);
-                            }}
-                            style={{ color: "#dc2626" }}
-                          >
-                            <Icon name="trash" />
-                            {deletingId === record.id ? "Deleting…" : "Delete"}
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : loading ? (
-          <div className="empty">
-            <span className="spinner" />
-            <LocalizedText text={"Loading supplier quotations…"} />
-          </div>
-        ) : (
-          <EmptyState
-            icon="quote"
-            title="No supplier quotation found"
-            message="อัปโหลด PDF, Excel หรือรูปใบเสนอราคาผู้ขายเพื่อสร้างรายการแรก"
-            action={
-              canUpload ? (
-                <button className="btn primary" type="button" onClick={() => setShowUpload(true)}>
-                  <Icon name="upload" />
-                  <LocalizedText text={"Upload quotation"} />
-                </button>
-              ) : undefined
-            }
-          />
-        )}
-        <Pagination page={page} pageCount={pageCount} from={from} to={to} total={result.total} onPage={setPage} />
-      </Panel>
+      </Suspense>
       {showUpload ? (
         <SupplierQuotationUploadModal
           bootstrap={bootstrap}
@@ -7003,11 +5809,10 @@ export function ProductionSupplierQuotations({ bootstrap, notify }: ProductionPl
   );
 }
 
-export function ProductionWaitingSupplierPrice({ bootstrap }: ProductionPlanningProps) {
+export function ProductionWaitingSupplierPrice({ bootstrap, openEstimate }: ProductionPlanningProps) {
   const uiText = useUiText();
   const allowed = bootstrap.permissions.includes("estimate.read");
   const { records, estimateCount, skippedWorkspaces, loading, error, load } = usePrices(allowed);
-  const [search, setSearch] = useState("");
   if (!allowed)
     return (
       <>
@@ -7015,129 +5820,17 @@ export function ProductionWaitingSupplierPrice({ bootstrap }: ProductionPlanning
         <PermissionNotice permission="estimate.read" message="ผู้ดูแลระบบต้องเพิ่มสิทธิ์ Estimate Read ให้บทบาทนี้" />
       </>
     );
-  const waiting = records.filter((record) => record.sourceKind === "Estimate" && record.supplierId !== null && (record.unitCost <= 0 || record.ageDays === null || record.ageDays > 180));
-  const rows = waiting.filter((record) =>
-    `${record.supplierName ?? ""} ${record.itemCode} ${record.description} ${record.estimateNo} ${record.projectName}`.toLowerCase().includes(search.toLowerCase()),
-  );
-  const missing = waiting.filter((record) => record.unitCost <= 0).length;
-  const undated = waiting.filter((record) => record.unitCost > 0 && record.ageDays === null).length;
-  const stale = waiting.filter((record) => record.unitCost > 0 && record.ageDays !== null && record.ageDays > 180).length;
-  const reason = (record: PriceRecord) => (record.unitCost <= 0 ? "Missing / zero price" : record.ageDays === null ? "Missing price date" : `Stale ${record.ageDays} days`);
   return (
-    <>
-      <PageHeader
-        eyebrow="PRICE FOLLOW-UP"
-        title={uiText("Waiting Supplier Price")}
-        subtitle="Derivation: Cost item ต้องมี Supplier และราคาเป็นศูนย์/ไม่มี Price date/เก่ากว่า 180 วัน โดยคำนวณจากวันที่ปัจจุบัน"
-        actions={
-          <button
-            className="btn ghost"
-            type="button"
-            disabled={loading}
-            onClick={() => {
-              void load();
-            }}
-          >
-            <Icon name="refresh" />
-            <LocalizedText text={"Refresh"} />
-          </button>
-        }
+    <Suspense fallback={null}>
+      <KitWaitingSupplierPrice
+        records={records}
+        estimateCount={estimateCount}
+        skippedWorkspaces={skippedWorkspaces}
+        loading={loading}
+        error={error}
+        onReload={() => void load()}
+        openEstimate={openEstimate}
       />
-      <div className="kpi-grid four">
-        <KpiCard label="Needs follow-up" value={waiting.length} note={`from ${estimateCount} estimates`} tone="amber" icon="clock" />
-        <KpiCard label="Missing / zero" value={missing} note="no usable unit price" tone={missing ? "red" : "green"} icon="alertTriangle" />
-        <KpiCard label="Missing date" value={undated} note="cannot validate price age" tone={undated ? "amber" : "green"} icon="calendar" />
-        <KpiCard label="Older than 180" value={stale} note="request reconfirmation" tone={stale ? "red" : "green"} icon="refresh" />
-      </div>
-      <Toolbar>
-        <SearchInput link="q" value={search} onChange={setSearch} placeholder="Search supplier, item, estimate or project…" />
-      </Toolbar>
-      <PriceLoadWarning estimateCount={estimateCount} skippedWorkspaces={skippedWorkspaces} />
-      {error ? (
-        <LoadError
-          message={error}
-          retry={() => {
-            void load();
-          }}
-        />
-      ) : null}
-      <Panel title={`${rows.length} supplier price follow-ups`} subtitle="รายการนี้เป็นมุมมองคำนวณจากข้อมูลจริง ไม่ได้เปลี่ยนสถานะ Cost item อัตโนมัติ" flush>
-        {rows.length ? (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>
-                    <LocalizedText text={"Reason"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Supplier"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Item"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Current price"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Price date"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Estimate / Project"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Estimate status"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Owner"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Line status"} />
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((record) => (
-                  <tr key={record.key}>
-                    <td>
-                      <Badge tone="red">{reason(record)}</Badge>
-                    </td>
-                    <td>{record.supplierName}</td>
-                    <td>
-                      <div className="cell-primary">
-                        <strong className="mono">{record.itemCode || `LINE-${record.itemId}`}</strong>
-                        <span>{record.description}</span>
-                      </div>
-                    </td>
-                    <td className="num">{record.unitCost > 0 ? money(record.unitCost) : "—"}</td>
-                    <td>{date(record.priceDate)}</td>
-                    <td>
-                      <div className="cell-primary">
-                        <strong className="mono">{record.estimateNo}</strong>
-                        <span>{record.projectName}</span>
-                      </div>
-                    </td>
-                    <td>
-                      <Badge>{record.estimateStatus}</Badge>
-                    </td>
-                    <td>{record.ownerName}</td>
-                    <td>
-                      <Badge>{record.lineStatus}</Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : loading ? (
-          <div className="empty">
-            <span className="spinner" />
-            <LocalizedText text={"Loading cost workspaces…"} />
-          </div>
-        ) : (
-          <EmptyState icon="checkCircle" title="No supplier price needs follow-up" message="ไม่พบ Cost item ที่มี Supplier และเข้าเกณฑ์ราคาไม่พร้อมใช้งาน" />
-        )}
-      </Panel>
-    </>
+    </Suspense>
   );
 }

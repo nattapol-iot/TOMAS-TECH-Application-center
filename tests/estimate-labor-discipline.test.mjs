@@ -61,17 +61,21 @@ test("the labor sheet is one section per discipline, each with its own travel, h
 });
 
 test("the labor and expense dialogs require a discipline and derive the cost type from it", async () => {
-  const screen = await source("app/system/production/EstimateScreens.tsx");
+  // The dialogs are on @tomas-tc/ui since the UX audit of 2026-11-28; the screen keeps the rate list and its rules.
+  const [screen, dialogs] = await Promise.all([source("app/system/production/EstimateScreens.tsx"), source("app/system/tomas-ui/EstimateItemDialogs.tsx")]);
   const manhour = screen.match(/function ManhourEditor\([\s\S]*?\n\}\n/)?.[0] ?? "";
-  const expense = screen.match(/function ExpenseEditor\([\s\S]*?\n\}\n/)?.[0] ?? "";
-  for (const editor of [manhour, expense]) {
-    assert.match(editor, /<Field label="Discipline \*">\s*<DisciplineSelect value=\{form\.discipline\}/);
-    assert.match(editor, /const valid = Boolean\(\s*form\.discipline &&/);
-    assert.match(editor, /costType: costTypeOfDiscipline\(discipline\)/);
-    assert.doesNotMatch(editor, /<Field label="Cost type \*">/);
+  const labor = dialogs.match(/export function EstimateLaborDialog\([\s\S]*?\n\}\n/)?.[0] ?? "";
+  const travel = dialogs.match(/export function EstimateTravelDialog\([\s\S]*?\n\}\n/)?.[0] ?? "";
+  for (const dialog of [labor, travel]) {
+    assert.match(dialog, /if \(!form\.discipline\) problems\.discipline = /);
+    assert.match(dialog, /if \(isEstimateDiscipline\(next\)\) patch\(\{ discipline: next, costType: costTypeOfDiscipline\(next\)/);
+    assert.doesNotMatch(dialog, /Cost type \*/);
   }
   assert.match(manhour, /useEngineeringRateOptions\(!importedExcelRate\)/);
-  assert.match(manhour, /disciplineRates\(rateOptions, form\.discipline\)/);
+  assert.match(manhour, /disciplineRates\(rateOptions, discipline\)/);
+  // Amounts in the rate list stay behind master.read.
+  assert.match(manhour, /const canSeeRates = bootstrap\.permissions\.includes\("master\.read"\);/);
+  assert.match(labor, /\$\{props\.canSeeRates \? ` · \$\{money\(rate\.daily\)\}/);
 });
 
 test("a new estimate can start from any previous estimate the person chooses", async () => {

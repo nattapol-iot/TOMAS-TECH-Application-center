@@ -4,7 +4,7 @@ import { useT as useStaticCopy } from "../i18n";
 
 import { currentLocale, useT as useUiText } from "../i18n";
 import { LocalizedText } from "../LocalizedText";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   apiRequest,
   checkAdminStorage,
@@ -38,6 +38,8 @@ import { IS_TMT_ID_MODE } from "../tmt-id.constants";
 import { checkFields, failureDialog } from "./form-bubbles";
 import { clearDraft, hasDraft, useDraftField } from "./form-draft";
 import { PgSelect } from "./PegasusSelect";
+/* Engineering rates are drawn on @tomas-tc/ui (owner 2026-11-28); the kit loads with the page. */
+const KitEngineeringRates = lazy(() => import("../tomas-ui/EstimatingLibraryPages").then((module) => ({ default: module.EngineeringRatesView })));
 
 export type AdminAnalyticsProps = {
   bootstrap: BootstrapData;
@@ -1581,7 +1583,8 @@ function ProjectCostReportView({ report, loading, projectSelected }: { report: P
 }
 
 export function ProductionEngineeringRates({ bootstrap, notify, refreshBootstrap, embedded = false }: AdminAnalyticsProps) {
-  const uiText = useUiText();
+  // The business day, read once: a rate's "in effect today" is judged against it.
+  const [today] = useState(() => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date()));
   const [result, setResult] = useState<PagedResult<EngineeringRate>>(EMPTY_PAGE);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
@@ -1611,156 +1614,32 @@ export function ProductionEngineeringRates({ bootstrap, notify, refreshBootstrap
     return () => window.clearTimeout(timer);
   }, [load]);
   if (!canRead) return <PermissionNotice permission="Management role" />;
-  const pageCount = Math.max(1, Math.ceil(result.total / result.pageSize));
   return (
     <>
-      {!embedded ? (
-        <PageHeader
-          eyebrow="COST MASTER"
-          title={uiText("Engineering Rate")}
-          subtitle="อัตราที่มีผลตามช่วงวันที่จาก SQL Server"
-          actions={
-            canWrite ? (
-              <button className="btn primary" type="button" onClick={() => setCreateOpen(true)}>
-                <Icon name="plus" />
-                <LocalizedText text={"New Rate"} />
-              </button>
-            ) : undefined
-          }
-        />
-      ) : null}
-      <Toolbar>
-        {embedded && canWrite ? (
-          <button className="btn primary" type="button" onClick={() => setCreateOpen(true)}>
-            <Icon name="plus" />
-            <LocalizedText text={"New Rate"} />
-          </button>
-        ) : null}
-        <SearchInput
-          link="q"
-          value={search}
-          onChange={(value) => {
+      <Suspense fallback={null}>
+        <KitEngineeringRates
+          items={result.items}
+          total={result.total}
+          paging={{ page, perPage: pageSize, total: result.total, onPage: setPage, onPerPage: (value) => (setPageSize(value), setPage(1)) }}
+          search={search}
+          onSearch={(value) => {
             setSearch(value);
             setPage(1);
           }}
-          placeholder="Search level, department or creator…"
-        />
-        <label className="checkbox-row">
-          <input
-            type="checkbox"
-            checked={activeOnly}
-            onChange={(event) => {
-              setActiveOnly(event.target.checked);
-              setPage(1);
-            }}
-          />
-          <LocalizedText text={"Enabled records only"} />
-        </label>
-        <button
-          className="btn ghost"
-          type="button"
-          disabled={loading}
-          onClick={() => {
-            void load();
+          activeOnly={activeOnly}
+          onActiveOnly={(value) => {
+            setActiveOnly(value);
+            setPage(1);
           }}
-        >
-          <Icon name="refresh" />
-          <LocalizedText text={"Refresh"} />
-        </button>
-      </Toolbar>
-      {error ? (
-        <LoadError
-          message={error}
-          retry={() => {
-            void load();
-          }}
+          loading={loading}
+          error={error}
+          onReload={() => void load()}
+          canWrite={canWrite}
+          onCreate={() => setCreateOpen(true)}
+          embedded={embedded}
+          today={today}
         />
-      ) : null}
-      <Panel title={`${result.total} rate records`} subtitle="Effective-dated engineering and installation rates" flush>
-        {result.items.length ? (
-          <div className="table-wrap">
-            <TablePageSize
-              value={pageSize}
-              onChange={(value) => {
-                setPageSize(value);
-                setPage(1);
-              }}
-            />
-            <table>
-              <thead>
-                <tr>
-                  <th>
-                    <LocalizedText text={"Level"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Department"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Engineering / hour"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Engineering / day"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Installation / hour"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Installation / day"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Effective"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Created by"} />
-                  </th>
-                  <th>
-                    <LocalizedText text={"Status"} />
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {result.items.map((rate) => (
-                  <tr key={rate.id}>
-                    <td>
-                      <strong>{rate.level}</strong>
-                    </td>
-                    <td>{rate.department}</td>
-                    <td>{formatMoney(rate.engineeringHourly)}</td>
-                    <td>{formatMoney(rate.engineeringDaily)}</td>
-                    <td>{formatMoney(rate.installationHourly)}</td>
-                    <td>{formatMoney(rate.installationDaily)}</td>
-                    <td>
-                      {formatDate(rate.effectiveFrom)} – {formatDate(rate.effectiveTo)}
-                    </td>
-                    <td>
-                      <strong>{rate.createdByName}</strong>
-                      <div className="muted">{formatDateTime(rate.createdAt)}</div>
-                    </td>
-                    <td>
-                      <Badge tone={rate.isActive ? "green" : "slate"}>{rate.isActive ? "Active" : "Inactive"}</Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <Pagination
-              page={result.page}
-              pageCount={pageCount}
-              from={(result.page - 1) * result.pageSize + 1}
-              to={Math.min(result.page * result.pageSize, result.total)}
-              total={result.total}
-              onPage={setPage}
-            />
-          </div>
-        ) : loading ? (
-          <div className="empty">
-            <span className="spinner" />
-            <LocalizedText text={"Loading…"} />
-          </div>
-        ) : (
-          <EmptyState icon="chart" title="No engineering rates" message="เพิ่มอัตราแรกเมื่อมีสิทธิ์ master.write" />
-        )}
-      </Panel>
+      </Suspense>
       {createOpen ? (
         <CreateRateModal
           team={bootstrap.team}

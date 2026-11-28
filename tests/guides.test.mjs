@@ -19,7 +19,8 @@ const screens = [
 const shell = read("app/system/ProductionApp.tsx");
 const views = new Set([...shell.matchAll(/\{ view: "([a-z-]+)"|\{"view":"([a-z-]+)"/g)].map((match) => match[1] ?? match[2]));
 // data-guide="x" on an element, guide="x" on Panel/Field/Fields, guide:"x" on a CRM form field.
-const marked = new Set(screens.flatMap(({ text }) => [...text.matchAll(/(?:data-guide|guide)\s*[=:]\s*"([^"]+)"/g)].map((match) => match[1])));
+// saveGuide="x" on the kit dialog shell (CrmDialog draws it as the Save button's data-guide) counts too.
+const marked = new Set(screens.flatMap(({ text }) => [...text.matchAll(/(?:data-guide|guide|saveGuide)\s*[=:]\s*"([^"]+)"/g)].map((match) => match[1])));
 const crm = read("app/system/tomas-ui/CrmPages.tsx");
 const crmForms = read("app/system/tomas-ui/CrmForms.tsx");
 // Screens a guide may name that are not menu entries of their own.
@@ -108,6 +109,9 @@ test("the catalog holds the guides the owner chose, in the order the work happen
       "estimate-create",
       "supplier-quotation",
       "price-library",
+      // Waiting Supplier Price as a follow-up queue (owner 2026-11-28).
+      "supplier-price-followup",
+      "module-template-create",
       "project-create",
       "project-delete",
       "project-cost",
@@ -246,10 +250,21 @@ test("a guide is offered only to people who can do the task", () => {
 test("the shell opens the guides from the top bar and loads the layer after first paint", () => {
   assert.match(
     shell,
-    /<button className="btn default sm topbar-guide" type="button" aria-haspopup="dialog"[^>]*onClick=\{\(\) => setGuideOpen\(true\)\}>\s*<Icon name="play" \/>\s*<span className="label">\{t\("Guide\.open"\)\}<\/span>\s*<\/button>/,
+    /<button\s+className="btn default sm topbar-guide topbar-wide"\s+type="button"\s+aria-haspopup="dialog"[^>]*onClick=\{\(\) => setGuideOpen\(true\)\}\s*>\s*<Icon name="play" \/>\s*<span className="label">\{t\("Guide\.open"\)\}<\/span>\s*<\/button>/,
   );
   assert.match(shell, /<GuideLayer\s+view=\{view\}\s+permissions=\{bootstrap\.permissions\}\s+duties=\{guideDuties\}\s+userId=\{bootstrap\.user\.id\}\s+open=\{guideOpen\}/);
   assert.match(shell, /data-guide="topbar\.report" onClick=\{\(\) => setSupportCreate\(true\)\}/);
+  // On a phone (globals.css ≤640 px) Copy link and Report a problem move into the ? menu; the guide step finds the menu entry there.
+  assert.match(shell, /<CopyLinkButton notify=\{setToast\} className="topbar-compact-only" role="menuitem" onDone=\{\(\) => setHelpOpen\(false\)\} \/>/);
+  assert.match(shell, /className="topbar-compact-only"\s+data-guide="topbar\.report"\s+onClick=\{\(\) => \{\s+setHelpOpen\(false\);\s+setSupportCreate\(true\);/);
+  const css = read("app/globals.css");
+  assert.match(css, /@media \(max-width: 640px\) \{[^@]*\.topbar-wide \{\s*display: none !important;[^@]*\.topbar-compact-only \{\s*display: flex !important;/);
+  // The notifications panel hangs from the whole bar on a phone so it stays inside the usable width.
+  assert.match(shell, /<div className="menu-wrap notification-wrap">/);
+  assert.match(
+    css,
+    /@media \(max-width: 640px\) \{[^@]*\.notification-wrap \{\s*position: static;\s*\}\s*\.topbar \.notification-menu \{\s*top: calc\(100% \+ 6px\);\s*right: 10px;\s*left: 10px;\s*width: auto;/,
+  );
   const lazy = read("app/system/production/LazyScreens.tsx");
   // A loading component keeps vinext's error boundary: a missing guide chunk shows nothing instead of blanking the app.
   assert.match(lazy, /export const GuideLayer = dynamic\(\(\) => import\("\.\/GuideLayer"\)\.then\(\(m\) => m\.GuideLayer\), \{ loading: \(\) => null \}\);/);

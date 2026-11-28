@@ -23,6 +23,9 @@ function mountForm(file, exportName, props) {
     useRef: () => ({ current: null }),
     useEffect() {},
     useMemo: (callback) => callback(),
+    // The screen module lazy-loads its @tomas-tc/ui parts (2026-11-28); the form under test never renders them.
+    lazy: () => () => null,
+    Suspense: "suspense",
   };
   const jsx = (type, props) => (type?.name === "DateInput" ? type(props) : { type, props });
   const dependencies = {

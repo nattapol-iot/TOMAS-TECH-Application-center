@@ -1386,18 +1386,25 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
             >
               <Icon name={sidebarCollapsed ? "chevronRight" : "chevronLeft"} />
             </button>
-            <div className="production-indicator">
+            <div className="production-indicator" title={`${t(IS_TEAM_TEST_MODE ? "Team Test" : "Production")} · ${t("SQL Server API")}`}>
               <span className="status-dot online" />
               <strong>{t(IS_TEAM_TEST_MODE ? "Team Test" : "Production")}</strong>
               <small>{t("SQL Server API")}</small>
             </div>
             <div className="topbar-right">
-              <button className="btn default sm topbar-guide" type="button" aria-haspopup="dialog" title={t("Guide.openHint")} aria-label={t("Guide.open")} onClick={() => setGuideOpen(true)}>
+              <button
+                className="btn default sm topbar-guide topbar-wide"
+                type="button"
+                aria-haspopup="dialog"
+                title={t("Guide.openHint")}
+                aria-label={t("Guide.open")}
+                onClick={() => setGuideOpen(true)}
+              >
                 <Icon name="play" />
                 <span className="label">{t("Guide.open")}</span>
               </button>
-              <CopyLinkButton notify={setToast} />
-              <button className="btn default sm" type="button" data-guide="topbar.report" onClick={() => setSupportCreate(true)}>
+              <CopyLinkButton notify={setToast} className="btn default sm topbar-wide" />
+              <button className="btn default sm topbar-wide" type="button" data-guide="topbar.report" onClick={() => setSupportCreate(true)}>
                 <Icon name="inbox" />
                 {supportLabel("Report a problem", language)}
               </button>
@@ -1450,6 +1457,21 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                       <Icon name="play" />
                       {t("Guide.open")}
                     </button>
+                    {/* On a phone the top bar's Copy link and Report a problem buttons live here (they stay in the bar on wider screens). */}
+                    <CopyLinkButton notify={setToast} className="topbar-compact-only" role="menuitem" onDone={() => setHelpOpen(false)} />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="topbar-compact-only"
+                      data-guide="topbar.report"
+                      onClick={() => {
+                        setHelpOpen(false);
+                        setSupportCreate(true);
+                      }}
+                    >
+                      <Icon name="inbox" />
+                      {supportLabel("Report a problem", language)}
+                    </button>
                     <button
                       type="button"
                       role="menuitem"
@@ -1476,7 +1498,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                   </div>
                 ) : null}
               </div>
-              <div className="menu-wrap">
+              <div className="menu-wrap notification-wrap">
                 <button
                   className="icon-btn"
                   type="button"
@@ -1547,6 +1569,9 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                 <button
                   className="topbar-user"
                   type="button"
+                  aria-label={`${bootstrap.user.name} · ${bootstrap.user.role} · ${bootstrap.user.department}`}
+                  aria-haspopup="menu"
+                  aria-expanded={userOpen}
                   onClick={() => {
                     setUserOpen((value) => !value);
                     setNotificationOpen(false);
@@ -1554,7 +1579,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                   }}
                 >
                   <span className="avatar sm">{initials(bootstrap.user.name)}</span>
-                  <span>
+                  <span className="topbar-user-text">
                     {bootstrap.user.name}
                     <small>
                       {bootstrap.user.role} · {bootstrap.user.department}
