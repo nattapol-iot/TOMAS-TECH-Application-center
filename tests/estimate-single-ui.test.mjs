@@ -106,8 +106,9 @@ test("list and workspace in the one look; the API summary feeds the status bar",
   // The guide marks of the workflow buttons stay.
   assert.match(screens, /guide: "estimate\.approve"/);
   assert.match(screens, /guide: "estimate\.submit"/);
-  // The approved hand-off sits on the summary tab only, so the line tabs start right under the tab bar.
-  assert.match(screens, /\{approved && onSummary \? \(\s*<section className="panel est-handoff"/);
+  // Approval keeps the decision in the strip and the single export action in the header.
+  assert.match(screens, /rail=\{approved \? reviewNote : railList\}/);
+  assert.doesNotMatch(screens, /est-handoff/);
   // The summary groups the list's own rows and filters, without the status filter.
   assert.equal(route.split("${ESTIMATE_LIST_FROM}").length - 1, 2);
   assert.match(route, /\$\{ESTIMATE_LIST_FROM\} AND \(@status IS NULL OR e\.status=@status\)\s+ORDER BY e\.updated_at DESC,e\.id DESC OFFSET @offset ROWS/);
@@ -129,4 +130,16 @@ test("issue shortcuts land where the issue is fixed (QA 2026-11-27)", async () =
   assert.match(labor, /data-labor-row=\{`expense-\$\{line\.id\}`\}/);
   // The Validation tab keeps opening the editor of a line this person may change.
   assert.match(screens, /onFix=\{\(issue\) => openIssue\(issue, true\)\}/);
+});
+
+test("the ERP summary keeps pending work visible and folds sent-sheet actions", async () => {
+  const [screens, sheet] = await Promise.all([source("app/system/production/EstimateScreens.tsx"), source("app/system/production/EstimateErpSheet.tsx")]);
+  assert.match(screens, /onClick: \(\) => erpExport\?\.run\(\)/);
+  assert.match(sheet, /onExportChange\?\.\(\s*exportReady\s*\?\s*\(\) => \{\s*void latestExport\.current\(\);\s*\}\s*:\s*null/);
+  assert.doesNotMatch(sheet, /onClick=\{\(\) => \{\s*void exportWorkbook\(\);/);
+  assert.match(sheet, /showReadiness = !hideReadiness && \(!approved \|\| unclassified\.length > 0 \|\| unsaved\.length > 0\)/);
+  const [actions, pending] = sheet.split('<details className="est-erp-actions">')[1].split("</details>");
+  assert.match(actions, /runErp\("refresh"\)/);
+  assert.match(actions, /runErp\("resend"\)/);
+  assert.match(pending, /erpNeedsSend \? \(\s*<button[\s\S]*?\s+void runErp\("send"\)/);
 });

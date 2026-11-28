@@ -635,9 +635,9 @@ const ESTIMATE_APPROVE: Guide = {
       view: "estimates",
       title: { th: "Cost Sheet ใน ERP", en: "The Cost Sheet in the ERP", jp: "ERPのCost Sheet" },
       body: {
-        th: "แถบ Pegasus ERP แสดงเลข Cost Sheet และ revision ที่ส่งไป แต่ละ revision ที่อนุมัติเป็น Cost Sheet ใบใหม่ ใบของ revision ก่อนยังอยู่ใน ERP และแสดงต่อท้ายแถบนี้ ถ้าส่งไม่สำเร็จจะบอกเหตุผล และมีปุ่ม 'ส่งเข้า ERP' 'ส่งใหม่' ใช้หลังลบ Cost Sheet ใน ERP แล้วเท่านั้น",
-        en: "The Pegasus ERP strip shows the Cost Sheet number and the revision sent. Each approved revision becomes a new Cost Sheet; the earlier revisions' sheets stay in the ERP and are listed on this strip. When a send fails it says why and offers Send to the ERP; Send again is only for after the Cost Sheet was deleted in the ERP.",
-        jp: "Pegasus ERPの帯にCost Sheet番号と送信した改訂が表示されます。承認した改訂ごとに新しいCost Sheetになり、以前の改訂のシートはERPに残ってこの帯に並びます。送信に失敗すると理由と「ERPへ送信」が出ます。「再送信」はERPでCost Sheetを削除した後だけ使います。",
+        th: "แถบ Pegasus ERP แสดงเลข Cost Sheet และ revision ที่ส่งไป แต่ละ revision ที่อนุมัติเป็น Cost Sheet ใบใหม่ ใบของ revision ก่อนยังอยู่ใน ERP และแสดงต่อท้ายแถบนี้ ถ้าส่งไม่สำเร็จจะบอกเหตุผลและมีปุ่ม 'ส่งเข้า ERP' เปิด 'จัดการ ERP' เพื่อตรวจสถานะหรือส่งใหม่หลังลบ Cost Sheet ใน ERP แล้ว",
+        en: "The Pegasus ERP strip shows the Cost Sheet number and the revision sent. Each approved revision becomes a new Cost Sheet; the earlier revisions' sheets stay in the ERP and are listed on this strip. When a send fails, the strip shows why and offers Send to the ERP. Open ERP actions to check the status or send again after deleting the Cost Sheet in the ERP.",
+        jp: "Pegasus ERPの帯にCost Sheet番号と送信した改訂が表示されます。承認した改訂ごとに新しいCost Sheetになり、以前の改訂のシートはERPに残ってこの帯に並びます。送信に失敗すると理由と「ERPへ送信」が出ます。「ERP操作」から状態の確認や、ERPでCost Sheetを削除した後の再送信ができます。",
       },
     },
     {
@@ -4344,9 +4344,9 @@ const ESTIMATE_WORKSPACE: Guide = {
       view: "estimates",
       title: { th: "ปุ่มหลักหนึ่งปุ่ม ที่เหลืออยู่ใน 'การทำงานอื่น'", en: "One main button; the rest are under More actions", jp: "メインボタンは1つ、他は「その他の操作」に" },
       body: {
-        th: "ปุ่มสีน้ำเงินด้านขวาคือขั้นตอนที่ต้องทำตอนนี้ เช่น ส่งให้ตรวจสอบ หรืออนุมัติ ส่วน Export Excel รีเฟรช สร้าง Revision และจัดการเอกสาร อยู่ใน 'การทำงานอื่น'",
-        en: "The blue button on the right is the step to take now, such as Submit Review or Approve. Export Excel, Refresh, Create Revision and Manage document are under More actions.",
-        jp: "右の青いボタンが今行う手順（レビュー依頼や承認など）です。Excel出力、更新、改訂作成、文書管理は「その他の操作」にあります。",
+        th: "ปุ่มสีน้ำเงินด้านขวาคือขั้นตอนที่ต้องทำตอนนี้ เช่น ส่งให้ตรวจสอบ หรืออนุมัติ เมื่ออนุมัติแล้ว ปุ่มหลักใช้ดาวน์โหลด Excel สำหรับ ERP ส่วนเลข Inquiry ผู้รับผิดชอบ กำหนดเสร็จ และการสร้าง Revision อยู่ใน 'การทำงานอื่น'",
+        en: "The blue button on the right is the step to take now, such as Submit Review or Approve. After approval, the main button downloads the ERP Excel file. The inquiry, owner, due date and Create Revision are under More actions.",
+        jp: "右の青いボタンが今行う手順（レビュー依頼や承認など）です。承認後のメインボタンはERP用Excelをダウンロードします。引き合い、担当者、期限、改訂作成は「その他の操作」にあります。",
       },
       missing: {
         th: "เปิด Estimate ใบหนึ่งก่อน แล้วกด 'ถัดไป'",

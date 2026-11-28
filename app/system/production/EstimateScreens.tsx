@@ -108,7 +108,6 @@ import {
 } from "../api-client";
 import { Badge, EmptyState, Field, Icon, Modal, PageHeader, Pagination, Panel, Progress, ProgressCell, SearchInput, TablePageSize, Tabs, type Tone } from "../ui";
 import { exportXlsx } from "../../../lib/export-xlsx";
-import { erpEstimateWorkbookFilename } from "../../../lib/erp-estimate-workbook";
 import { readSpreadsheet, type SpreadsheetRow } from "../../../lib/import-spreadsheet";
 import { DateInput } from "../DateInput";
 import { ESTIMATE_OWNER_ROLES, hasRole, type RoleBearer } from "../../../backend-node/src/user-roles";
@@ -1905,7 +1904,7 @@ Remove this module and all ${group.lines.length} cost items?`,
     "export-erp": approved
       ? {
           key: "export-erp",
-          label: copy("Export ไป ERP", "Export to ERP", "ERPへ出力"),
+          label: copy("Export Excel สำหรับ ERP", "Export ERP Excel", "ERP用Excelを出力"),
           icon: "download",
           disabled: busy || !erpExport,
           title: erpExport ? undefined : copy("ดูสิ่งที่ยังขาดได้ในแท็บสรุป", "The summary tab shows what is still missing", "不足点はサマリーで確認できます"),
@@ -1987,7 +1986,7 @@ Remove this module and all ${group.lines.length} cost items?`,
           onClick={() => openValidation("advisory")}
         >
           <Icon name="alertTriangle" />
-          {copy(`${warningCount} คำเตือน · ไม่บังคับ`, `${warningCount} advisory`, `注意 ${warningCount}件 · 任意`)}
+          {copy(`${warningCount} คำเตือน`, `${warningCount} advisory`, `注意 ${warningCount}件`)}
         </button>
       ) : null}
     </>
@@ -2006,11 +2005,10 @@ Remove this module and all ${group.lines.length} cost items?`,
     <DraftHoldProvider value={holds}>
       <div ref={workspaceRoot} className="estimate-live-root est-workspace">
         <div className="breadcrumb">
-          <button type="button" onClick={onBack}>
-            <LocalizedText text={"Estimate Cost"} />
+          <button className="link-btn" type="button" onClick={onBack}>
+            <Icon name="arrowLeft" />
+            <LocalizedText text="Estimate Cost" />
           </button>
-          <Icon name="chevronRight" />
-          <span>{header.number}</span>
         </div>
         <EstimateHeaderV2
           title={header.projectName}
@@ -2029,14 +2027,18 @@ Remove this module and all ${group.lines.length} cost items?`,
               <span>
                 {header.customerCode} — {header.customerName}
               </span>
-              <span className="mono">Inquiry {header.inquiryNumber}</span>
-              <span>
-                <LocalizedText text="Estimate owner" />: <strong>{header.ownerName}</strong>
-              </span>
-              <span>
-                <LocalizedText text="Due" />: <strong className={currentLate ? "red-text" : undefined}>{formatDate(header.dueDate)}</strong>
-                {isClosedEstimateStatus(header.status) ? null : <em className={currentLate ? "red-text" : undefined}> · {dueDistance(header.dueDate, businessDate())}</em>}
-              </span>
+              {approved ? null : (
+                <>
+                  <span className="mono">Inquiry {header.inquiryNumber}</span>
+                  <span>
+                    <LocalizedText text="Estimate owner" />: <strong>{header.ownerName}</strong>
+                  </span>
+                  <span>
+                    <LocalizedText text="Due" />: <strong className={currentLate ? "red-text" : undefined}>{formatDate(header.dueDate)}</strong>
+                    {isClosedEstimateStatus(header.status) ? null : <em className={currentLate ? "red-text" : undefined}> · {dueDistance(header.dueDate, businessDate())}</em>}
+                  </span>
+                </>
+              )}
             </>
           }
           viewers={<RecordViewers viewers={viewers} describe={describeLine} />}
@@ -2044,7 +2046,20 @@ Remove this module and all ${group.lines.length} cost items?`,
           more={moreActions}
           moreMeta={
             <>
-              <LocalizedText text="Created" />: {formatDate(header.createdDate)}
+              {approved ? (
+                <>
+                  <div className="mono">Inquiry {header.inquiryNumber}</div>
+                  <div>
+                    <LocalizedText text="Estimate owner" />: {header.ownerName}
+                  </div>
+                  <div>
+                    <LocalizedText text="Due" />: {formatDate(header.dueDate)}
+                  </div>
+                </>
+              ) : null}
+              <div>
+                <LocalizedText text="Created" />: {formatDate(header.createdDate)}
+              </div>
             </>
           }
           destructive={
@@ -2115,7 +2130,7 @@ Remove this module and all ${group.lines.length} cost items?`,
           total={formatMoney(totals.total)}
           totalNote={
             previousTotal === null
-              ? `${revisionCode(header.revision)} · ${copy("ต้นทุนภายใน", "Internal cost", "社内原価")}`
+              ? null
               : revisionDelta === 0
                 ? copy(`เท่ากับ ${revisionCode(header.revision - 1)}`, `Same as ${revisionCode(header.revision - 1)}`, `${revisionCode(header.revision - 1)} と同額`)
                 : `${revisionDelta > 0 ? "+" : "−"}${formatMoney(Math.abs(revisionDelta))} ${copy("จาก", "vs", "前版比")} ${revisionCode(header.revision - 1)}`
@@ -2130,8 +2145,8 @@ Remove this module and all ${group.lines.length} cost items?`,
             note: segment.note || undefined,
           }))}
           checks={checksChip}
-          rail={railList}
-          review={reviewNote}
+          rail={approved ? reviewNote : railList}
+          review={approved ? null : reviewNote}
         />
         {lineCount === 0 && capabilities.canEditAllSections && !startDismissed ? (
           <EstimateStartPanel workspace={workspace} busy={busy} onCopy={copyFromEstimate} canAssign={capabilities.canManageAssignments} onOpenTab={setTab} onDismiss={() => setStartDismissed(true)} />
@@ -2141,65 +2156,14 @@ Remove this module and all ${group.lines.length} cost items?`,
           onChange={setTab}
           tabs={[
             { id: "summary", label: copy("สรุป", "Cost summary", "原価サマリー"), raw: true },
-            { id: "cost", label: copy("วัสดุและอุปกรณ์", "Cost Items", "原価明細"), count: workspace.costItems.length, raw: true },
-            { id: "manhour", label: copy("ค่าแรง", "Labor", "労務費"), count: workspace.manhourLines.length, raw: true },
-            { id: "other", label: copy("ค่าใช้จ่ายอื่น", "Other costs", "その他費用"), count: workspace.otherCostLines.length, raw: true },
-            { id: "validation", label: copy("ตรวจสอบ", "Validation", "検証"), count: validationCount, raw: true },
-            { id: "assignment", label: copy("ผู้รับผิดชอบ", "Assignment", "担当"), count: workspace.assignments.length, raw: true },
+            { id: "cost", label: copy("วัสดุและอุปกรณ์", "Cost Items", "原価明細"), count: workspace.costItems.length || undefined, raw: true },
+            { id: "manhour", label: copy("ค่าแรง", "Labor", "労務費"), count: workspace.manhourLines.length || undefined, raw: true },
+            { id: "other", label: copy("ค่าใช้จ่ายอื่น", "Other costs", "その他費用"), count: workspace.otherCostLines.length || undefined, raw: true },
+            { id: "validation", label: copy("ตรวจสอบ", "Validation", "検証"), count: validationCount || undefined, raw: true },
+            { id: "assignment", label: copy("ผู้รับผิดชอบ", "Assignment", "担当"), count: workspace.assignments.length || undefined, raw: true },
             { id: "revision", label: copy("Revision", "Revision history", "改訂履歴"), raw: true },
           ]}
         />
-        {approved && onSummary ? (
-          <section className="panel est-handoff" aria-label={copy("ส่งต่อ", "Hand-off", "引き継ぎ")}>
-            <div className="est-handoff-title">
-              <strong>{copy("ส่งต่อ", "Hand-off", "引き継ぎ")}</strong>
-              <span className="muted">
-                {copy(
-                  `ใช้ต้นทุน ${revisionCode(header.revision)} ต่อ · Revision นี้ล็อกแล้ว แก้ไขผ่านการสร้าง Revision ใหม่`,
-                  `Carry the ${revisionCode(header.revision)} cost forward · this revision is locked; changes go through a new revision`,
-                  `${revisionCode(header.revision)} の原価を引き継ぎ · この改訂はロック済み`,
-                )}
-              </span>
-            </div>
-            <div className="est-handoff-card">
-              <div className="est-handoff-head">
-                <Icon name="file" />
-                <strong>{copy("ไฟล์ ERP", "ERP file", "ERPファイル")}</strong>
-                {erpUnclassified === 0 ? (
-                  <Badge tone="green">
-                    <span>{copy("จัดหมวดครบ", "Classified", "分類済み")}</span>
-                  </Badge>
-                ) : erpUnclassified ? (
-                  <Badge tone="amber">
-                    <span>{copy(`ยังไม่จัดหมวด ${erpUnclassified}`, `${erpUnclassified} unclassified`, `未分類 ${erpUnclassified}`)}</span>
-                  </Badge>
-                ) : null}
-                <span className="spacer" />
-                {erpExport ? (
-                  <button className="link-btn" type="button" onClick={() => erpExport.run()}>
-                    Export
-                  </button>
-                ) : null}
-              </div>
-              <span className="mono">{erpEstimateWorkbookFilename(header.number, header.projectName, header.revision)}</span>
-            </div>
-            <div className="est-handoff-card">
-              <div className="est-handoff-head">
-                <Icon name="users" />
-                <strong>{copy("ฝ่ายขาย", "Sales", "営業")}</strong>
-              </div>
-              <span>{copy(`ทำใบเสนอราคาต่อจาก RFQ ${header.inquiryNumber}`, `Prepares the quotation from RFQ ${header.inquiryNumber}`, `RFQ ${header.inquiryNumber} から見積書を作成`)}</span>
-            </div>
-            <div className="est-handoff-card">
-              <div className="est-handoff-head">
-                <Icon name="folder" />
-                <strong>Project</strong>
-              </div>
-              <span>{copy("สร้างจาก RFQ ได้เมื่อลูกค้ายืนยันสั่งซื้อ", "Created from the RFQ once the customer orders", "受注確定後にRFQから作成")}</span>
-            </div>
-          </section>
-        ) : null}
-
         {onSummary && inReview ? (
           <EstimateReviewSummary
             workspace={workspace}

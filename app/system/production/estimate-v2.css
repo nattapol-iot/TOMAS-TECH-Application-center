@@ -1298,15 +1298,6 @@ html[data-est-look] .lookup-menu {
   border-radius: 999px;
   font-weight: 500;
 }
-.pge .est-handoff {
-  border-radius: 8px;
-  box-shadow: none;
-}
-.pge .est-handoff-card {
-  border-color: var(--pg-divider);
-  border-radius: 8px;
-  background: #fff;
-}
 .pge .estimate-start-panel,
 .pge .est-start {
   border-radius: 8px;

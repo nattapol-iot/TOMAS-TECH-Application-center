@@ -1081,6 +1081,20 @@ tr.est-lab-total > td {
   padding: 10px 16px;
   font-size: var(--fs-sm);
 }
+.est-erp-actions > summary {
+  list-style: none;
+}
+.est-erp-actions > summary::-webkit-details-marker {
+  display: none;
+}
+.est-erp-actions > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.est-erp-actions[open] > summary .icon {
+  transform: rotate(180deg);
+}
 .est-ready-item {
   display: inline-flex;
   align-items: center;
@@ -1406,57 +1420,13 @@ select.est-unmapped {
   font-size: var(--fs-xs);
 }
 
-/* ---------- Approved: hand-off, and the change since the previous revision ---------- */
-.est-handoff {
-  display: grid;
-  grid-template-columns: minmax(150px, 0.7fr) repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  align-items: stretch;
-  margin-bottom: 14px;
-  padding: 12px 16px;
-}
-.est-handoff-title {
-  display: grid;
-  align-content: center;
-  gap: 2px;
-  font-size: var(--fs-sm);
-}
-.est-handoff-title .muted {
-  font-size: var(--fs-xs);
-}
-.est-handoff-card {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  color: var(--ink-soft);
-  font-size: var(--fs-xs);
-}
-.est-handoff-card .mono {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.est-handoff-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink);
-  font-size: var(--fs-sm);
-}
 @media (max-width: 1180px) {
   .est-review-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .est-handoff {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 @media (max-width: 720px) {
-  .est-review-grid,
-  .est-handoff {
+  .est-review-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
