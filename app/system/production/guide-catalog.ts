@@ -4264,7 +4264,6 @@ export const NO_GUIDE: Readonly<Record<string, string>> = {
   activity: "Read-only team activity for heads.",
   "summary-reports": "Read-only report analytics.",
   customers: "Master data kept by admins; staff with CRM use the CRM customer screens.",
-  "visit-master": "Reference data for site visits, kept by coordinators.",
   "schedule-templates": "Master schedules kept by planners; used from project-create.",
   "labor-packages": "Labour packages are saved and applied from the estimate's labour tab (estimate-create).",
   rates: "Labour rate master kept by estimating leads.",
@@ -4329,15 +4328,221 @@ const LIST_COLUMN_FILTER: Guide = {
   ],
 };
 
+/* Finding an inquiry and its next step on the RFQ list (sales lean 2026-11-28): search first, whose work, the status bar. */
+const INQUIRY_FIND: Guide = {
+  id: "inquiry-find",
+  area: "sales",
+  title: { th: "หา Inquiry และดูขั้นตอนถัดไป", en: "Find an inquiry and its next step", jp: "引合と次の手順を探す" },
+  summary: {
+    th: "ค้นจากเลข Inquiry ชื่องาน ลูกค้า หรือเลข RFQ สลับงานของฉันกับงานทีม กรองตามสถานะจากแถบสรุป แล้วอ่านลูกค้า ผู้รับผิดชอบ สถานะ และงานถัดไปในแต่ละแถว",
+    en: "Search by inquiry number, project, customer or RFQ number, switch between My work and Team work, filter by status from the summary bar, and read each row's customer, owner, status and next step.",
+    jp: "引合番号・案件名・顧客・RFQ番号で検索し、自分の案件とチーム案件を切り替え、サマリーバーでステータス別に絞り込み、各行の顧客・担当者・状態・次の手順を確認します。",
+  },
+  minutes: 2,
+  permissions: ["inquiry.read"],
+  views: ["inquiries"],
+  browse: true,
+  steps: [
+    menu(
+      "inquiries",
+      { th: "เปิดเมนูงานประเมินราคา / Inquiry", en: "Open RFQ intake & estimating", jp: "「見積作業・Inquiry」を開く" },
+      {
+        th: "RFQ ทุกเรื่องที่รับเข้ามาอยู่ที่นี่ คลิกที่เมนูที่ไฮไลต์อยู่",
+        en: "Every RFQ received is here. Click the highlighted menu entry.",
+        jp: "受け付けたすべての RFQ がここにあります。強調表示のメニューをクリックします。",
+      },
+    ),
+    {
+      target: "inquiry.find",
+      action: "next",
+      view: "inquiries",
+      title: { th: "ค้นหาก่อน", en: "Search first", jp: "まず検索" },
+      body: {
+        th: "พิมพ์เลข Inquiry ชื่องาน ลูกค้า ผู้ใช้งานปลายทาง หรือเลข RFQ ลูกค้าเลือกจากรายการที่พิมพ์ค้นได้ ปุ่ม 'ตัวกรอง' เก็บประเภทงาน ความสำคัญ ความสนใจ โอกาสสำเร็จ และวันที่ไว้ ตัวเลขบนปุ่มบอกว่าใช้อยู่กี่ตัว",
+        en: "Type an inquiry number, project, customer, end user or RFQ number. Customer is a list you can type into. The Filters button holds project type, priority, interest, probability and the dates; its number says how many are in use.",
+        jp: "引合番号・案件名・顧客・エンドユーザー・RFQ番号を入力します。顧客は入力して探せる一覧です。「絞り込み」ボタンに案件種別・優先度・関心度・確度・日付があり、数字は使用中の条件の数です。",
+      },
+    },
+    {
+      target: "inquiry.queue",
+      action: "next",
+      view: "inquiries",
+      title: { th: "งานของฉัน หรือ งานทีม", en: "My work or Team work", jp: "自分の案件かチーム案件か" },
+      body: {
+        th: "ตัวเลขข้างปุ่มคือจำนวนที่แต่ละฝั่งจะแสดงด้วยตัวกรองเดียวกัน 'งานทีม' ที่ไม่มีตัวกรองเท่ากับตัวเลขบนเมนู วิศวกรเริ่มที่งานของฉัน หัวหน้าเริ่มที่งานทีม",
+        en: "The number beside each button is how many that side lists under the same filters; Team work with no filter is the menu entry's number. Engineers start on My work, leads on Team work.",
+        jp: "ボタン横の数字は、同じ条件でそれぞれが表示する件数です。条件なしのチーム案件はメニューの数字と同じです。技術者は自分の案件、リーダーはチーム案件から始まります。",
+      },
+    },
+    {
+      target: "inquiry.summary",
+      action: "next",
+      view: "inquiries",
+      title: { th: "แถบสรุปตามสถานะ", en: "The status summary bar", jp: "ステータスのサマリーバー" },
+      body: {
+        th: "แต่ละช่องนับ Inquiry ตามสถานะภายใต้ตัวกรองอื่น กดช่องเพื่อกรองเฉพาะสถานะนั้น กดซ้ำเพื่อดูทั้งหมด",
+        en: "Each cell counts the inquiries in one status under the other filters. Press a cell to list only that status, and again to see them all.",
+        jp: "各セルは他の条件の下でのステータス別件数です。押すとそのステータスに絞り込み、もう一度押すとすべて表示します。",
+      },
+    },
+    {
+      target: "inquiry.list",
+      action: "next",
+      view: "inquiries",
+      title: { th: "อ่านแต่ละแถว", en: "Read each row", jp: "各行の見方" },
+      body: {
+        th: "แต่ละแถวบอกสถานะ ชื่องาน ลูกค้า ผู้รับผิดชอบกับกำหนด (เกินกำหนดเป็นสีแดง) และงานถัดไป กดชื่องานเพื่อเปิด Inquiry แล้วกด 'กลับ' จะกลับมาที่รายการพร้อมคำค้นและตัวกรองเดิม",
+        en: "Each row gives the status, the project, the customer, the owner with the due date (red when late) and the next step. Click the project to open the inquiry; Back returns to this list with the same search and filters.",
+        jp: "各行に状態・案件名・顧客・担当者と期限(遅れは赤)・次の手順が表示されます。案件名をクリックすると引合が開き、「戻る」で同じ検索と条件の一覧に戻ります。",
+      },
+      missing: {
+        th: "ยังไม่มี Inquiry ตามตัวกรองนี้ กด 'ล้างตัวกรอง' หรือดูงานทีม",
+        en: "No inquiry matches these filters. Press Clear filters or look at Team work.",
+        jp: "この条件に合う引合はありません。「絞り込みを解除」を押すか、チーム案件を表示します。",
+      },
+    },
+  ],
+};
+
+/* The Site Visit list (sales lean 2026-11-28): the status and the next step first, the coordinator's one action per row. */
+const SITE_VISIT_FIND: Guide = {
+  id: "site-visit-find",
+  area: "sales",
+  title: { th: "ดูรายการเข้าหน้างานและนัดหมาย", en: "Follow site visits and book them", jp: "現地訪問を確認して日程を組む" },
+  summary: {
+    th: "หาคำขอเข้าหน้างานจากเลข ลูกค้า หรือวิศวกร ดูสถานะและขั้นต่อไป แล้วกดจัดทีมหรือนัดหมายจากแถวได้ทันที",
+    en: "Find a visit by number, customer or engineer, read its status and next step, and assign the team or book it straight from its row.",
+    jp: "番号・顧客・技術者で訪問を探し、状態と次の手順を確認し、行から直接チーム割当や日程調整を行います。",
+  },
+  minutes: 2,
+  permissions: ["visit.read"],
+  views: ["site-visits"],
+  browse: true,
+  steps: [
+    menu(
+      "site-visits",
+      { th: "เปิดเมนูการเข้าหน้างาน", en: "Open Site Visit", jp: "「現地訪問」を開く" },
+      {
+        th: "คำขอเข้าหน้างานทุกเรื่องอยู่ในแท็บแรกของหน้านี้ คลิกที่เมนูที่ไฮไลต์อยู่",
+        en: "Every visit request is on the first tab of this page. Click the highlighted menu entry.",
+        jp: "すべての訪問依頼はこの画面の最初のタブにあります。強調表示のメニューをクリックします。",
+      },
+    ),
+    {
+      target: "visit.filters",
+      action: "next",
+      view: "site-visits",
+      title: { th: "ค้นหาและกรอง", en: "Search and filter", jp: "検索と絞り込み" },
+      body: {
+        th: "พิมพ์เลขเข้าหน้างาน เลขคำขอ หัวข้อ หรือลูกค้า แล้วเลือกสถานะ ลูกค้า หรือวิศวกร ระบบจำตัวกรองไว้ให้ครั้งหน้า",
+        en: "Type a visit number, request number, subject or customer, then pick a status, customer or engineer. The filters are kept for next time.",
+        jp: "訪問番号・依頼番号・件名・顧客を入力し、状態・顧客・技術者を選びます。条件は次回も保持されます。",
+      },
+    },
+    {
+      target: "visit.flags",
+      action: "next",
+      view: "site-visits",
+      title: { th: "งานที่ยังไม่มีคนไป และรายงานเกินกำหนด", en: "Nobody assigned, and reports overdue", jp: "未割当と報告書の期限切れ" },
+      body: {
+        th: "ตัวเลขบนชิปคือจำนวนเรื่องที่ตรงกับตัวกรองอื่น กดชิปเพื่อดูเฉพาะเรื่องเหล่านั้น กดซ้ำเพื่อยกเลิก",
+        en: "Each chip counts the visits that match the other filters. Press it to list only those, and again to undo.",
+        jp: "チップの数字は他の条件に合う訪問の数です。押すとそれだけを表示し、もう一度押すと解除します。",
+      },
+    },
+    {
+      target: "visit.list",
+      action: "next",
+      view: "site-visits",
+      title: { th: "สถานะ ขั้นต่อไป และปุ่มในแถว", en: "Status, next step and the row's button", jp: "状態・次の手順・行のボタン" },
+      body: {
+        th: "คอลัมน์แรกบอกสถานะและสิ่งที่ต้องทำต่อ ผู้ประสานงานกด 'จัดทีมวิศวกร' หรือ 'นัดหมาย/ยืนยัน' ในแถวเพื่อเปิดหน้าเข้าหน้างานที่ขั้นนั้นทันที กดเลขเข้าหน้างานเพื่อเปิดรายละเอียด แล้วกดกลับจะกลับมาที่รายการเดิม",
+        en: "The first column gives the status and what happens next. A coordinator presses Assign engineer or Schedule & confirm on the row to open the visit at that step. Click the visit number to open it; going back returns to the same list.",
+        jp: "最初の列は状態と次に行うことです。調整担当は行の「技術者を割り当て」または「日程・確認」を押すと、その手順で訪問が開きます。訪問番号をクリックすると詳細が開き、戻ると同じ一覧に戻ります。",
+      },
+      missing: {
+        th: "ยังไม่มีเรื่องตามตัวกรองนี้ กด 'ล้างตัวกรอง'",
+        en: "No visit matches these filters. Press Clear filters.",
+        jp: "この条件に合う訪問はありません。「絞り込みを解除」を押します。",
+      },
+    },
+  ],
+};
+
+/* Site Visit Reference Data in the team's words (sales lean 2026-11-28): one search and one Add per list. */
+const VISIT_REFERENCE: Guide = {
+  id: "visit-reference-data",
+  area: "field",
+  title: { th: "ดูและดูแลข้อมูลอ้างอิงงานเข้าหน้างาน", en: "Read and keep the site visit reference data", jp: "現地訪問の参照データを確認・管理" },
+  summary: {
+    th: "วัตถุประสงค์การเข้าหน้างาน ทักษะ รายการตรวจหน้างาน กำหนดส่งรายงาน ทักษะของวิศวกร และวันไม่ว่าง แต่ละรายการค้นหาได้ ผู้มีสิทธิ์กดเพิ่มหรือแก้ไขได้ คนอื่นอ่านได้อย่างเดียว ส่วนวันลาของตัวเองทุกคนบันทึกได้",
+    en: "Visit purposes, skills, site checklists, report deadlines, engineers' skills and time off. Each list can be searched; those who keep it add or edit, everyone else reads it. Anyone may record their own time off.",
+    jp: "訪問目的・スキル・現地チェックリスト・報告書の期限・技術者のスキル・不在。各一覧は検索でき、管理者は追加・編集、それ以外は閲覧のみです。自分の不在は誰でも登録できます。",
+  },
+  minutes: 2,
+  permissions: ["visit.read"],
+  views: ["visit-master"],
+  browse: true,
+  steps: [
+    menu(
+      "visit-master",
+      { th: "เปิดเมนูข้อมูลอ้างอิงงานเข้าหน้างาน", en: "Open Site Visit Reference Data", jp: "「現地訪問の参照データ」を開く" },
+      {
+        th: "รายการที่งานเข้าหน้างานใช้อยู่ในหน้านี้ คลิกที่เมนูที่ไฮไลต์อยู่",
+        en: "The lists a site visit draws on are here. Click the highlighted menu entry.",
+        jp: "現地訪問が使う一覧がここにあります。強調表示のメニューをクリックします。",
+      },
+    ),
+    {
+      target: "visitref.tabs",
+      action: "next",
+      view: "visit-master",
+      title: { th: "เลือกหมวด", en: "Pick a list", jp: "一覧を選ぶ" },
+      body: {
+        th: "แต่ละแท็บคือหนึ่งรายการ ป้ายมุมขวาบนบอกว่าบัญชีนี้แก้ไขได้หรืออ่านอย่างเดียว",
+        en: "Each tab is one list. The badge at the top right says whether this account may edit or only read.",
+        jp: "タブごとに一覧があります。右上のバッジは、このアカウントが編集できるか閲覧のみかを示します。",
+      },
+    },
+    {
+      target: "visitref.toolbar",
+      action: "next",
+      view: "visit-master",
+      title: { th: "ค้นหาและเพิ่ม", en: "Search and add", jp: "検索と追加" },
+      body: {
+        th: "พิมพ์รหัส ชื่อ หรือชื่อวิศวกรเพื่อค้นในรายการนี้ ปุ่มเพิ่มเปิดฟอร์มที่บันทึกด้วยปุ่มบันทึก ถ้าปิดฟอร์มทั้งที่แก้ไขอยู่ ระบบจะถามก่อนทิ้งการแก้ไข",
+        en: "Type a code, a name or an engineer to search this list. The Add button opens a form saved with Save; closing a changed form asks before discarding.",
+        jp: "コード・名称・技術者名でこの一覧を検索します。追加ボタンはフォームを開き、保存で登録します。変更中に閉じると破棄の確認が出ます。",
+      },
+      missing: {
+        th: "ปุ่มเพิ่มแสดงเฉพาะคนที่มีสิทธิ์ดูแลรายการนี้ กด 'ถัดไป'",
+        en: "The Add button shows only for people who keep this list. Press Next.",
+        jp: "追加ボタンはこの一覧を管理する人にだけ表示されます。「次へ」を押します。",
+      },
+    },
+    {
+      target: "visitref.list",
+      action: "next",
+      view: "visit-master",
+      title: { th: "อ่านและแก้ไขรายการ", en: "Read and edit a row", jp: "行の確認と編集" },
+      body: {
+        th: "ชื่อภาษาไทยอยู่บรรทัดแรก ภาษาอังกฤษและญี่ปุ่นอยู่บรรทัดรอง ผู้มีสิทธิ์กดรูปดินสอท้ายแถวเพื่อแก้ไข",
+        en: "The Thai name is on the first line, English and Japanese under it. Those who may edit press the pencil at the end of the row.",
+        jp: "1行目がタイ語名、その下に英語名と日本語名です。編集できる人は行末の鉛筆を押します。",
+      },
+    },
+  ],
+};
+
 /* V1 / V2 look of the Sales screens (owner 2026-11-21): the same switch as Estimating, kept apart from it; everyone starts on V1. */
 const SALES_LOOK_V2: Guide = {
   id: "sales-look-v2",
   area: "sales",
   title: { th: "ใช้หน้าจอ Sales แบบ V2 (Pegasus)", en: "Use the V2 (Pegasus) look of the Sales screens", jp: "Sales 画面の V2（Pegasus）表示を使う" },
   summary: {
-    th: "สลับหน้าจอ RFQ, Site Visit และงานที่ได้รับมอบหมายเป็นแบบ V2 หน้าตาเดียวกับ Pegasus ERP ข้อมูลและปุ่มทำงานเหมือน V1 ทุกอย่าง กลับไป V1 ได้ทุกเมื่อ หน้า CRM ใช้หน้าตา Pegasus อยู่แล้วสำหรับทุกคน",
-    en: "Switch RFQ intake, Site Visit and My Assignments to V2, the Pegasus ERP look. The data and every action are the same as in V1, and you can go back to V1 at any time. The CRM screens already wear the Pegasus look for everyone.",
-    jp: "RFQ、Site Visit、担当業務の画面を Pegasus ERP と同じ V2 表示に切り替えます。データと操作は V1 と同じで、いつでも V1 に戻せます。CRM 画面はすでに全員 Pegasus 表示です。",
+    th: "รายการ RFQ, Site Visit งานที่ได้รับมอบหมาย และข้อมูลอ้างอิงงานเข้าหน้างาน ใช้หน้าตา Pegasus สำหรับทุกคนแล้ว ปุ่ม V1 / V2 ยังเปลี่ยนหน้าตาของหน้ารายละเอียด เช่น หน้า Inquiry และหน้าเข้าหน้างานแต่ละเรื่อง ข้อมูลและปุ่มทำงานเหมือนกันทุกอย่าง กลับไป V1 ได้ทุกเมื่อ",
+    en: "The RFQ, Site Visit, My Assignments and Site Visit Reference Data lists wear the Pegasus look for everyone now. The V1 / V2 switch still changes the look of the detail pages, such as an inquiry's or a visit's own page. The data and every action are the same, and you can go back to V1 at any time.",
+    jp: "RFQ・Site Visit・担当業務・現地訪問の参照データの一覧は、全員 Pegasus 表示になりました。V1 / V2 の切り替えは、引合や訪問ごとの詳細画面の表示を変えます。データと操作は同じで、いつでも V1 に戻せます。",
   },
   minutes: 2,
   permissions: ["inquiry.read"],
@@ -4375,14 +4580,14 @@ const SALES_LOOK_V2: Guide = {
       view: "inquiries",
       title: { th: "แถบสรุปตามสถานะ", en: "The status summary bar", jp: "ステータスのサマリーバー" },
       body: {
-        th: "แต่ละช่องนับ RFQ ตามสถานะ กดช่องไหนรายการด้านล่างจะแสดงเฉพาะสถานะนั้น กดซ้ำเพื่อดูทั้งหมด หน้าโอกาสขายใน CRM มีแถบแบบเดียวกันตามขั้นของดีล",
-        en: "Each cell counts the RFQs in one status. Press a cell to list only those, and press it again to see them all. CRM's deal list has the same bar by stage.",
-        jp: "各セルはステータスごとの RFQ 数です。セルを押すとそのステータスだけを一覧表示し、もう一度押すとすべて表示します。CRM の商談一覧にも段階別の同じバーがあります。",
+        th: "แต่ละช่องนับ RFQ ตามสถานะ กดช่องไหนรายการด้านล่างจะแสดงเฉพาะสถานะนั้น กดซ้ำเพื่อดูทั้งหมด แถบนี้แสดงทั้ง V1 และ V2 หน้าโอกาสขายใน CRM มีแถบแบบเดียวกันตามขั้นของดีล",
+        en: "Each cell counts the RFQs in one status. Press a cell to list only those, and press it again to see them all. The bar shows in both V1 and V2; CRM's deal list has the same bar by stage.",
+        jp: "各セルはステータスごとの RFQ 数です。セルを押すとそのステータスだけを一覧表示し、もう一度押すとすべて表示します。このバーは V1・V2 どちらにも表示され、CRM の商談一覧にも段階別の同じバーがあります。",
       },
       missing: {
-        th: "กด V2 ก่อน แถบนี้มีเฉพาะหน้าตาแบบ V2",
-        en: "Press V2 first; this bar is part of the V2 look.",
-        jp: "先に「V2」を押します。このバーは V2 表示にだけあります。",
+        th: "ถ้ายังเปิด Inquiry เรื่องหนึ่งอยู่ ให้กลับไปหน้ารายการก่อน",
+        en: "If an inquiry is open, go back to the list first.",
+        jp: "引合を開いている場合は、先に一覧に戻ります。",
       },
     },
     {
@@ -4633,83 +4838,94 @@ const PROJECT_OVERVIEW: Guide = {
   ],
 };
 
-/* What needs doing now (CRM UX audit 2026-11-26, CRM-08): urgent work apart from deals that only lack data. */
+/* What needs doing now (CRM UX audit 2026-11-26, CRM-08; the overview reworked in the sales lean 2026-11-28): the follow-ups
+   due soonest first, then the counts, each a shortcut to the Opportunities list filtered the same way. */
 const CRM_FIND_WORK: Guide = {
   id: "crm-find-work",
   area: "sales",
   title: { th: "ดูว่าวันนี้ต้องตามดีลไหน", en: "See which deals need you today", jp: "今日フォローすべき商談を確認" },
   summary: {
-    th: "แยกงานที่ต้องทำตอนนี้ (เกินกำหนด ครบกำหนดวันนี้ ควรติดตาม) ออกจากดีลที่แค่ข้อมูลไม่ครบ แล้วกรองเฉพาะดีลของคุณ",
-    en: "Tell what must be done now (overdue, due today, needs follow-up) from deals that only lack data, then narrow to your own deals.",
-    jp: "今すぐ対応すべきもの(期限切れ・本日期限・フォロー要)と情報不足なだけの商談を分け、自分の商談に絞ります。",
+    th: "ภาพรวม CRM เรียงสิ่งที่ต้องทำตามกำหนด เกินกำหนดขึ้นก่อน กดตัวเลขเพื่อเปิดรายการโอกาสขายที่กรองตามนั้น แล้วกดกลับมาที่ภาพรวมได้",
+    en: "The CRM overview lists next actions by due date, overdue first. Press a count to open the Opportunities list filtered the same way, and come back to the overview from there.",
+    jp: "CRM概要は次のアクションを期限順に、期限切れを先頭に表示します。数字を押すと同じ条件の商談一覧が開き、そこから概要に戻れます。",
   },
   minutes: 2,
   permissions: ["crm.read"],
-  views: ["crm-dashboard"],
+  views: ["crm-dashboard", "crm-opportunities"],
   browse: true,
   steps: [
     menu(
       "crm-dashboard",
-      { th: "เปิดภาพรวมงานขาย", en: "Open the sales overview", jp: "営業概要を開く" },
+      { th: "เปิดภาพรวม CRM", en: "Open the CRM overview", jp: "CRM概要を開く" },
       {
-        th: "ภาพรวมดีลทั้งหมดที่คุณเห็นได้อยู่ที่นี่ คลิกที่เมนูที่ไฮไลต์อยู่",
-        en: "Every deal you may see is summed up here. Click the highlighted menu entry.",
-        jp: "閲覧できるすべての商談の概要です。強調表示のメニューをクリックします。",
+        th: "สิ่งที่ต้องทำและตัวเลขที่ใช้ตัดสินใจอยู่หน้านี้ คลิกที่เมนูที่ไฮไลต์อยู่",
+        en: "What to do and the figures for decisions are on this page. Click the highlighted menu entry.",
+        jp: "対応すべきことと判断に使う数字がこの画面にあります。強調表示のメニューをクリックします。",
       },
     ),
     {
-      target: "crm.closeRange",
+      target: "crm.todo",
       action: "next",
       view: "crm-dashboard",
-      title: { th: "เลือกช่วงวันที่คาดว่าจะปิดงาน", en: "Choose the expected-close period", jp: "受注予定日の期間を選ぶ" },
+      title: { th: "ต้องทำก่อน", en: "Do first", jp: "先に対応" },
       body: {
-        th: "กดปุ่ม 'ปิดงาน' มุมขวาบน แล้วเลือก 'เดือนนี้' 'ไตรมาสนี้' 'ปีนี้' หรือกรอกวันที่เอง ตัวเลขทุกตัวด้านล่างและรายการดีลจะนับเฉพาะดีลที่คาดว่าจะปิดงานในช่วงนั้น ดีลที่ยังไม่ระบุวันปิดจะไม่ถูกนับ ระบบบอกจำนวนไว้ในหน้าต่างนั้นและเหนือรายการดีล เลือก 'ทุกช่วง' เพื่อนับทั้งหมด",
-        en: "Press the Closing button at the top right, then pick This month, This quarter, This year or type the dates. Every count below and the deal list then read only deals expected to close in that period; deals with no expected close are left out, and their number shows in that window and over the deal list. Pick All dates to count everything.",
-        jp: "右上の「受注予定」ボタンを押し、「今月」「今四半期」「今年」を選ぶか日付を入力します。下の数字と商談一覧は、その期間に受注予定の商談だけを数えます。受注予定日が未入力の商談は含まれず、その件数がその画面と商談一覧の上に表示されます。「全期間」ですべてを数えます。",
+        th: "สิ่งที่ต้องทำถัดไปของแต่ละดีลเรียงตามกำหนด ป้ายสีแดงคือเกินกำหนด สีเหลืองคือครบกำหนดวันนี้ กดข้อความเพื่อเปิดดีลนั้น แล้วกด 'กลับ' จะกลับมาที่ภาพรวมนี้",
+        en: "Each deal's next action, by due date: red is overdue, amber is due today. Click the text to open the deal; Back returns to this overview.",
+        jp: "各商談の次のアクションを期限順に表示します。赤は期限切れ、黄は本日期限です。文字をクリックすると商談が開き、「戻る」でこの概要に戻ります。",
       },
-    },
-    {
-      target: "crm.summary",
-      action: "next",
-      view: "crm-dashboard",
-      title: { th: "แถบสรุปตามขั้นของดีล", en: "The stage summary bar", jp: "段階のサマリーバー" },
-      body: {
-        th: "ช่องแรกคือดีลที่ยังเปิดอยู่ ถัดไปคือแต่ละขั้นของการขาย แล้วปิดท้ายด้วยได้งานและไม่ได้งาน กดช่องไหนรายการด้านล่างจะแสดงเฉพาะดีลกลุ่มนั้น กดซ้ำเพื่อดูทั้งหมด",
-        en: "The first cell is every open deal, then each sales stage, then Won and Lost. Press a cell to list only those deals, and press it again to see them all.",
-        jp: "最初のセルは進行中の商談、続いて各営業段階、最後に受注と失注です。セルを押すとその商談だけを一覧表示し、もう一度押すとすべて表示します。",
+      missing: {
+        th: "รอให้รายการโหลดสักครู่ ถ้ากำลังเปิดดีลอยู่ ให้กด 'กลับ' ด้านบนก่อน",
+        en: "Wait a moment for the list to load. If a deal is open, press Back at the top first.",
+        jp: "一覧の読み込みを少し待ちます。商談を開いている場合は、先に上部の「戻る」を押します。",
       },
     },
     {
       target: "crm.attention",
       action: "next",
       view: "crm-dashboard",
-      title: { th: "ต้องทำตอนนี้ กับ ไม่เร่งด่วน", en: "Act now, and not urgent", jp: "今すぐ対応と、急ぎではないもの" },
+      title: { th: "ตัวเลขที่กดแล้วไปที่รายการ", en: "Counts that open the list", jp: "一覧を開く数字" },
       body: {
-        th: "แถวชิปนี้เริ่มด้วย 'ดีลของฉัน' (ดีลที่คุณดูแล) ถัดมาสีแดงและเหลืองคืองานที่ต้องทำตอนนี้: เกินกำหนด ครบกำหนดวันนี้ ควรติดตาม และ Estimate ใกล้ครบกำหนด ชิปสีเทาคือ 'รอผู้อื่น' และ 'ข้อมูลไม่ครบ' (ยังไม่มีสิ่งที่ต้องทำหรือยังไม่มีกิจกรรม) กดชิปเพื่อกรองรายการด้านล่าง ระบบเรียงตามกำหนดให้ กดซ้ำเพื่อยกเลิก ท้ายแถวบอกจำนวนดีลที่ไปต่อเป็น Inquiry Estimate และ Project",
-        en: "This row of chips starts with My deals (the deals you own). Red and amber chips are what needs doing now: overdue, due today, needs follow-up and estimate due soon. Grey chips are Waiting on others and Missing data (no next action or no activity yet). Press a chip to filter the list below, sorted by due date, and press it again to undo. The end of the row counts the deals that went on to an inquiry, an estimate and a project.",
-        jp: "このチップの行は「自分の商談」(自分が担当する商談)から始まります。赤と黄のチップは今すぐ対応すべきもの(期限切れ・本日期限・フォロー要・見積期限間近)です。灰色は「他者待ち」と「情報不足」(次のアクションや活動がない)です。チップを押すと下の一覧が期限順に絞り込まれ、もう一度押すと元に戻ります。行の最後は引合・見積・プロジェクトに進んだ商談の数です。",
+        th: "'ต้องทำตอนนี้' คือตัวเลขเดียวกับป้ายแดงที่เมนูโอกาสขาย ถัดไปคือเกินกำหนด ครบกำหนดวันนี้ ควรติดตาม และ Estimate ใกล้ครบกำหนด กดชิปเพื่อเปิดรายการโอกาสขายที่กรองตามนั้น จำนวนแถวในรายการจะเท่ากับตัวเลขบนชิป",
+        en: "Needs action now is the same number as the red badge on the Opportunities menu entry; then overdue, due today, needs follow-up and estimate due soon. Press a chip to open the Opportunities list filtered that way; the list shows as many deals as the chip counted.",
+        jp: "「今すぐ対応」は商談メニューの赤いバッジと同じ数です。続いて期限切れ、本日期限、フォロー要、見積期限間近です。チップを押すと同じ条件の商談一覧が開き、件数はチップの数と同じです。",
       },
     },
     {
-      target: "crm.filters",
+      target: "crm.summary",
       action: "next",
       view: "crm-dashboard",
-      title: { th: "ค้นหาและกรอง", en: "Search and filter", jp: "検索と絞り込み" },
+      title: { th: "ภาพรวมการขายตามขั้น", en: "The pipeline by stage", jp: "段階別のパイプライン" },
       body: {
-        th: "พิมพ์ชื่อดีล ลูกค้า (ไทย อังกฤษ ญี่ปุ่น ชื่อย่อ หรือรหัส) หรือผู้รับผิดชอบ ช่องผู้รับผิดชอบพิมพ์ค้นหาในรายการได้ ปุ่ม 'ตัวกรอง' เก็บขั้นตอน การติดตาม การเรียง และ 'โอกาสขายที่ยังเปิด' ไว้ ตัวเลขบนปุ่มบอกว่าใช้อยู่กี่ตัว ปุ่ม 'ล้างตัวกรอง' คืนรายการทั้งหมด",
-        en: "Type a deal, a customer (Thai, English, Japanese, short name or code) or an owner. The Owner list has its own search box. The Filters button holds the stage, the follow-up, the sort order and Open opportunities; its number says how many are in use. Clear filters brings everything back.",
-        jp: "商談名、顧客(タイ語・英語・日本語・略称・コード)、担当者で検索します。担当者の一覧には専用の検索欄があります。「絞り込み」ボタンにはステージ・フォロー・並び順・「進行中の商談」があり、ボタンの数字は使用中の条件の数です。「絞り込みを解除」で元に戻します。",
+        th: "ช่องแรกคือดีลที่ยังเปิดอยู่ ถัดไปคือแต่ละขั้นของการขาย แล้วได้งานและไม่ได้งาน กดช่องไหนจะเปิดรายการโอกาสขายเฉพาะขั้นนั้น ท้ายแถวด้านล่างบอกจำนวนดีลที่ไปต่อเป็น Inquiry Estimate และ Project",
+        en: "The first cell is every open deal, then each sales stage, then Won and Lost. Press a cell to open the Opportunities list for that stage. The line below counts the deals that went on to an inquiry, an estimate and a project.",
+        jp: "最初のセルは進行中の商談、続いて各段階、受注と失注です。セルを押すとその段階の商談一覧が開きます。下の行は引合・見積・プロジェクトに進んだ商談の数です。",
       },
     },
     {
-      target: "crm.deals",
+      target: "crm.closeRange",
       action: "next",
       view: "crm-dashboard",
-      title: { th: "อ่านแต่ละแถว", en: "Read each row", jp: "各行の見方" },
+      title: { th: "เลือกช่วงวันที่คาดว่าจะปิดงาน", en: "Choose the expected-close period", jp: "受注予定日の期間を選ぶ" },
       body: {
-        th: "คอลัมน์มูลค่าบอกมูลค่าและวันคาดว่าปิดแยกบรรทัด ถ้ายังไม่กรอกจะเขียนว่า 'ยังไม่ระบุ' คอลัมน์สุดท้ายบอกผู้รับผิดชอบและสิ่งที่ต้องทำถัดไปพร้อมกำหนด กดชื่อดีลเพื่อเปิด",
-        en: "The value column gives the value and the expected close on separate lines, and says Not specified when one is missing. The last column gives the owner and the next action with its due date. Click a deal's name to open it.",
-        jp: "金額列は金額と受注予定日を別の行で示し、未入力なら「未入力」と表示します。最後の列は担当者と次のアクションと期限です。商談名をクリックすると開きます。",
+        th: "กดปุ่ม 'ปิดงาน' มุมขวาบน แล้วเลือก 'เดือนนี้' 'ไตรมาสนี้' 'ปีนี้' หรือกรอกวันที่เอง ตัวเลขทุกตัวในหน้านี้จะนับเฉพาะดีลที่คาดว่าจะปิดในช่วงนั้น และรายการที่เปิดจากทางลัดใช้ช่วงเดียวกัน เลือก 'ทุกช่วง' เพื่อนับทั้งหมด",
+        en: "Press the Closing button at the top right, then pick This month, This quarter, This year or type the dates. Every count on this page then reads only deals expected to close in that period, and a list opened from a shortcut keeps the same period. Pick All dates to count everything.",
+        jp: "右上の「受注予定」ボタンを押し、「今月」「今四半期」「今年」を選ぶか日付を入力します。この画面の数字はその期間に受注予定の商談だけを数え、ショートカットから開いた一覧も同じ期間になります。「全期間」ですべてを数えます。",
+      },
+    },
+    {
+      target: "crm.backToOverview",
+      action: "next",
+      view: "crm-opportunities",
+      title: { th: "กลับไปภาพรวม CRM", en: "Back to the CRM overview", jp: "CRM概要に戻る" },
+      body: {
+        th: "รายการที่เปิดจากภาพรวมมีปุ่ม 'ภาพรวม CRM' มุมขวาบน กดเพื่อกลับไปหน้าภาพรวมด้วยช่วงวันที่เดิม",
+        en: "A list opened from the overview has a CRM overview button at the top right; press it to go back with the same period.",
+        jp: "概要から開いた一覧の右上に「CRM概要」ボタンがあり、押すと同じ期間で概要に戻ります。",
+      },
+      missing: {
+        th: "ปุ่มนี้ขึ้นเมื่อเปิดรายการจากตัวเลขในภาพรวม CRM จบบทสอนได้เลย",
+        en: "This button appears when the list was opened from a count on the CRM overview. You can finish here.",
+        jp: "このボタンはCRM概要の数字から一覧を開いたときに表示されます。ここで終了できます。",
       },
     },
   ],
@@ -4719,11 +4935,11 @@ const CRM_FIND_WORK: Guide = {
 const CRM_FIND_ACTIVITY: Guide = {
   id: "crm-find-activity",
   area: "sales",
-  title: { th: "ค้นหากิจกรรมกับลูกค้า", en: "Find a customer activity", jp: "顧客との活動を探す" },
+  title: { th: "ทำงานติดตามและค้นหากิจกรรมกับลูกค้า", en: "Work your follow-ups and find a customer activity", jp: "フォローを進め、顧客との活動を探す" },
   summary: {
-    th: "ค้นประชุม โทร หรืออีเมลที่บันทึกไว้ ด้วยคำในสรุป ลูกค้า ผู้บันทึก ประเภท และช่วงวันที่",
-    en: "Find a logged meeting, call or email by words in its summary, the customer, the owner, the type and a date range.",
-    jp: "記録した打合せ・電話・メールを、要約の語句・顧客・担当者・種類・期間で探します。",
+    th: "งานติดตามของคุณขึ้นก่อนเรียงตามกำหนด กดเสร็จแล้วหรือแก้ไขได้ทันที ด้านล่างค้นประชุม โทร หรืออีเมลที่บันทึกไว้ ด้วยคำในสรุป ลูกค้า ผู้บันทึก ประเภท และช่วงวันที่",
+    en: "Your follow-ups come first, by due date, to mark done or edit at once. Below, find a logged meeting, call or email by words in its summary, the customer, the owner, the type and a date range.",
+    jp: "自分のフォローが期限順に先頭に表示され、その場で完了・編集できます。下では、記録した打合せ・電話・メールを要約の語句・顧客・担当者・種類・期間で探します。",
   },
   minutes: 2,
   permissions: ["crm.read"],
@@ -4739,6 +4955,22 @@ const CRM_FIND_ACTIVITY: Guide = {
         jp: "すべての活動が一つのタイムラインにあります。強調表示のメニューをクリックします。",
       },
     ),
+    {
+      target: "crm.activity.todo",
+      action: "next",
+      view: "crm-activities",
+      title: { th: "งานติดตามของฉัน", en: "My follow-ups", jp: "自分のフォロー" },
+      body: {
+        th: "สิ่งที่คุณต้องทำต่อที่ยังเปิดอยู่ เกินกำหนดขึ้นก่อน กด 'เสร็จแล้ว' เมื่อทำเสร็จ รายการจะหายจากที่นี่และขึ้นเป็นเสร็จแล้วในหน้าดีล กด 'แก้ไข' เพื่อเลื่อนกำหนดหรือเปลี่ยนสถานะ กดชื่อดีลเพื่อเปิดดีลนั้น",
+        en: "Your open next actions, overdue first. Press Done when finished: it leaves this list and shows as Done on the deal. Press Edit to move the due date or change the status. Click the deal's name to open it.",
+        jp: "未完了の次のアクションで、期限切れが先頭です。終わったら「完了」を押すと一覧から消え、商談に完了と表示されます。「編集」で期限や状態を変更します。商談名をクリックすると開きます。",
+      },
+      missing: {
+        th: "รอให้รายการโหลดสักครู่ ถ้าไม่มีงานติดตามค้าง กด 'ถัดไป'",
+        en: "Wait a moment for the list to load. If nothing is waiting, press Next.",
+        jp: "一覧の読み込みを少し待ちます。待っているフォローがなければ「次へ」を押します。",
+      },
+    },
     {
       target: "crm.activity.filters",
       action: "next",
@@ -4833,14 +5065,14 @@ const CRM_FIND_CONTACT: Guide = {
       view: "crm-customers",
       title: { th: "เพิ่มลูกค้าหรือผู้ติดต่อ", en: "Add a customer or a contact", jp: "顧客・連絡先を追加" },
       body: {
-        th: "'เพิ่มผู้ติดต่อ' ให้เลือกบริษัทและสถานที่ก่อน ถ้าเพิ่มจากแท็บผู้ติดต่อในหน้าลูกค้า ระบบเลือกบริษัทให้แล้ว ผู้ติดต่อหลักของแต่ละสถานที่ตั้งได้ตอนแก้ไขผู้ติดต่อ 'เพิ่มลูกค้า' สร้างบริษัทใหม่ในทะเบียนลูกค้า แสดงเฉพาะคนที่มีสิทธิ์แก้ข้อมูลหลัก",
-        en: "Add contact asks for the company and site first; from the Contacts tab of a customer's page the company is already chosen. A site's main contact is set when editing a contact. Add customer creates a company in the customer register and appears only for people who may change master data.",
-        jp: "「連絡先を追加」はまず会社と拠点を選びます。顧客ページの連絡先タブから追加すると会社は選択済みです。拠点の主担当者は連絡先の編集で設定します。「顧客を追加」は顧客台帳に会社を作成し、マスタデータを変更できる人にだけ表示されます。",
+        th: "ปุ่มเพิ่มตรงกับแท็บที่เปิดอยู่: แท็บผู้ติดต่อมี 'เพิ่มผู้ติดต่อ' ให้เลือกบริษัทและสถานที่ก่อน (ถ้าเพิ่มจากแท็บผู้ติดต่อในหน้าลูกค้า ระบบเลือกบริษัทให้แล้ว) แท็บบริษัทมี 'เพิ่มลูกค้า' สร้างบริษัทใหม่ในทะเบียนลูกค้า แสดงเฉพาะคนที่มีสิทธิ์แก้ข้อมูลหลัก ผู้ติดต่อหลักของแต่ละสถานที่ตั้งได้ตอนแก้ไขผู้ติดต่อ",
+        en: "The Add button follows the tab on show. Contacts has Add contact, which asks for the company and site first (from the Contacts tab of a customer's page the company is already chosen). Companies has Add customer, which creates a company in the customer register and appears only for people who may change master data. A site's main contact is set when editing a contact.",
+        jp: "追加ボタンは表示中のタブに合わせて変わります。連絡先タブは「連絡先を追加」で、まず会社と拠点を選びます(顧客ページの連絡先タブからなら会社は選択済み)。会社タブは「顧客を追加」で顧客台帳に会社を作成し、マスタデータを変更できる人にだけ表示されます。拠点の主担当者は連絡先の編集で設定します。",
       },
       missing: {
-        th: "ปุ่มเพิ่มแสดงเฉพาะคนที่มีสิทธิ์ดูแลข้อมูลลูกค้า บัญชีนี้ดูและค้นหาได้อย่างเดียว จบบทสอนได้เลย",
-        en: "The Add buttons appear only for people who keep customer records; this account can view and search only. You can finish here.",
-        jp: "追加ボタンは顧客情報を管理する権限がある人にだけ表示されます。このアカウントは閲覧・検索のみです。ここで終了できます。",
+        th: "ไม่มีปุ่มเพิ่มในแท็บนี้ ลองเปิดแท็บผู้ติดต่อ ถ้ายังไม่มี แปลว่าบัญชีนี้ดูและค้นหาได้อย่างเดียว จบบทสอนได้เลย",
+        en: "This tab has no Add button for this account. Try the Contacts tab; if there is none there either, this account can view and search only. You can finish here.",
+        jp: "このタブにはこのアカウントの追加ボタンがありません。連絡先タブを試し、そこにもなければ閲覧・検索のみです。ここで終了できます。",
       },
     },
   ],
@@ -4853,6 +5085,7 @@ export const GUIDES: readonly Guide[] = [
   CRM_FIND_ACTIVITY,
   CRM_FIND_CONTACT,
   CRM_SEND_ESTIMATE,
+  INQUIRY_FIND,
   {
     id: "inquiry-create",
     area: "sales",
@@ -5260,6 +5493,7 @@ export const GUIDES: readonly Guide[] = [
       },
     ],
   },
+  SITE_VISIT_FIND,
   CRM_PROPOSAL_WON,
   SALES_LOOK_V2,
   {
@@ -5800,6 +6034,7 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   SITE_VISIT_WORK,
+  VISIT_REFERENCE,
   REPORT_CREATE,
   SIGN_DOCUMENT,
   KNOWLEDGE_FIND,

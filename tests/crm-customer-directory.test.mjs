@@ -104,7 +104,11 @@ test("empty, no match (pointing at the other list) and a failed read are three a
   // (CustomerModal saves through POST /api/v1/master/customers). Edit and delete of rows stay on crm.contact.write.
   const directory = people.slice(people.indexOf("export function CustomerDirectory"));
   assert.match(directory, /const writable = bootstrap\.permissions\.includes\("crm\.contact\.write"\),\s*addsCustomers = bootstrap\.permissions\.includes\("master\.write"\);/);
-  assert.match(directory, /\{writable \|\| addsCustomers \? \(\s*<div className="flex flex-wrap items-center gap-2 self-end" data-guide="crm\.directory\.add">\s*\{addsCustomers \? \(/);
+  // One Add button, for the list on show (sales lean 2026-11-28): Add customer on Companies, Add contact on Contacts.
+  assert.match(
+    directory,
+    /\{\(state\.show === "companies" && addsCustomers\) \|\| \(state\.show === "contacts" && writable\) \? \(\s*<div className="flex flex-wrap items-center gap-2 self-end" data-guide="crm\.directory\.add">\s*\{state\.show === "companies" \? \(/,
+  );
   assert.match(read("app/system/production/AdminAnalyticsScreens.tsx"), /customer \? `\/api\/v1\/master\/customers\/\$\{customer\.id\}` : "\/api\/v1\/master\/customers"/);
   assert.match(read("backend-node/src/routes/master.ts"), /app\.post\("\/api\/v1\/master\/customers", async \(request, reply\) => \{\s*await users\.demandPermission\(request, "master\.write"\);/);
   // A new contact from the directory picks its customer; from a customer's page it is chosen already (site and main

@@ -305,8 +305,10 @@ test("screens decide on every held role, as the API does", async () => {
   assert.match(estimates, /const canAssignEstimateOwner = \(person: RoleBearer\) => hasRole\(person, "Engineering Manager", "Admin"\);/);
   assert.doesNotMatch(estimates, /canAssignEstimateOwner\(bootstrap\.user\.role\)/);
   assert.doesNotMatch(inquiries, /OWNER_ROLES\.includes|\.includes\(bootstrap\.user\.role\)/);
-  assert.match(inquiries, /const canManageQueue = hasRole\(bootstrap\.user, "Admin", "Engineering Manager", "Project Manager", "Leader", "Sales Manager"\);/);
-  assert.match(inquiries, /defaultInquiryQueueScope\(rolesOf\(bootstrap\.user\)\)/);
+  // The RFQ list's queue (My work / Team work) starts from every held role (lib/inquiry-queue.ts); the disabled
+  // "Unassigned" placeholder that canManageQueue showed left with the old list (sales lean 2026-11-28).
+  assert.doesNotMatch(inquiries, /canManageQueue/);
+  assert.match(inquiries, /const defaultScope = defaultInquiryQueueScope\(rolesOf\(bootstrap\.user\)\);/);
   // An inquiry created from a site visit picks its owner like any inquiry owner, a Leader included.
   assert.match(visits, /const engineers = bootstrap\.team\.filter\(\(member\) => hasRole\(member, \.\.\.ESTIMATE_OWNER_ROLES\)\);/);
   assert.match(overhead, /hasRole\(bootstrap\.user, "Admin", "Engineering Manager"\)/);
@@ -527,7 +529,8 @@ test("a Leader has a Project Manager's rights (migration 138), but not every pro
   assert.match(core, /eligible\(\["Project Manager", "Leader", "Engineering Manager", "Admin"\], project\.managerId\)/);
   assert.match(core, /\["Admin", "Engineering Manager", "Project Manager", "Leader"\]\.includes\(role\)/);
   assert.match(await source("app/system/production/ResourcePlanningScreen.tsx"), /const MANAGER_ROLES = \["Admin", "Engineering Manager", "Project Manager", "Leader"\];/);
-  assert.match(await source("app/system/production/InquiryScreens.tsx"), /hasRole\(bootstrap\.user, "Admin", "Engineering Manager", "Project Manager", "Leader", "Sales Manager"\)/);
+  // The team queue for a Leader comes from defaultInquiryQueueScope (asserted above with ["Engineer", "Leader"]).
+  assert.match(await source("app/system/production/InquiryScreens.tsx"), /defaultInquiryQueueScope\(rolesOf\(bootstrap\.user\)\)/);
   const dashboard = await source("backend-node/src/routes/executive-dashboard.ts");
   assert.match(dashboard, /pm\.code IN\(N'Project Manager',N'Leader'\)/);
   assert.match(dashboard, /hasRole\(actor, "Project Manager", "Leader"\) \? "Managed projects"/);

@@ -112,10 +112,11 @@ test("the RFQ summary bar counts what pressing a cell lists", () => {
   assert.equal(inquiryStatusCell(counts, "Cancelled"), 0);
 });
 
-test("the deal list leads with its summary bar and the RFQ V2 list lays out the Pegasus way", async () => {
-  const [crm, inquiry, route, client] = await Promise.all([
+test("the deal list leads with its summary bar and the RFQ list (on @tomas-tc/ui for everyone since 2026-11-28) with its status bar", async () => {
+  const [crm, screen, inquiry, route, client] = await Promise.all([
     read("app/system/tomas-ui/CrmPages.tsx"),
     read("app/system/production/InquiryScreens.tsx"),
+    read("app/system/tomas-ui/SalesInquiryList.tsx"),
     read("backend-node/src/routes/inquiries.ts"),
     read("app/system/api-client.ts"),
   ]);
@@ -128,12 +129,15 @@ test("the deal list leads with its summary bar and the RFQ V2 list lays out the 
     [...columns.matchAll(/\bkey: "([a-z]+)"/g)].map((m) => m[1]),
     ["edit", "stage", "deal", "customer", "value", "owner"],
   );
-  // RFQ: the counts come with the page only when V2 asks, over every filter but the status.
-  assert.match(inquiry, /summary: v2 \|\| undefined,/);
-  assert.match(inquiry, /data-guide="inquiry\.summary"/);
-  assert.match(inquiry, /\{v2 \? null : \(?\s*<StatusLegend\s/);
+  // RFQ: the list is the kit page, loaded lazily by the screen; its status bar shows in both looks, and its counts come
+  // with the page (summary: true) over every filter but the status.
+  assert.match(screen, /const InquiryListPage = lazy\(\(\) => import\("\.\.\/tomas-ui\/SalesInquiryList"\)/);
+  assert.doesNotMatch(inquiry, /useSalesLook/);
+  assert.match(inquiry, /page, pageSize: perPage, summary: true \}\)/);
+  assert.match(inquiry, /<SummaryBar\s+label=\{t\("Status"\)\}\s+guide="inquiry\.summary"/);
+  assert.match(inquiry, /value: inquiryStatusCell\(counts, cell \|\| "All status"\)/);
   // The customer code comes with the row; the app-wide list has active customers only (closed or merged ones showed "—").
-  assert.match(inquiry, /<strong>\{item\.customerCode \|\| customerItem\?\.code \|\| "—"\}<\/strong>/);
+  assert.match(inquiry, /<strong className="text-sm font-medium">\{item\.customerCode \|\| "—"\}<\/strong>/);
   assert.match(client, /apiRequest<PagedResult<InquirySummary> & \{ statusSummary\?: InquiryStatusCount\[\] \}>/);
   assert.match(route, /const summary = booleanQuery\(query\.summary\);/);
   assert.match(route, /\$\{listFrom\}\r?\n\s+AND \(@status IS NULL OR i\.status = @status\)/);

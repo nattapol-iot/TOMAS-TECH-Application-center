@@ -98,11 +98,15 @@ test("the catalog holds the guides the owner chose, in the order the work happen
       // Customers & Contacts: one search box for companies and people (2026-11-27).
       "crm-find-contact",
       "crm-send-estimate",
+      // Finding an inquiry and its next step on the RFQ list on @tomas-tc/ui (sales lean 2026-11-28).
+      "inquiry-find",
       "inquiry-create",
       "inquiry-attach",
       // Assigning an inquiry's owner moves its estimate too (2026-11-26).
       "inquiry-assign-owner",
       "site-visit-request",
+      // The Site Visit list: status and next step first, the coordinator's one action per row (2026-11-28).
+      "site-visit-find",
       "crm-proposal-won",
       // The V1 / V2 switch of the Sales screens; V2 is the Pegasus ERP look (2026-11-21).
       "sales-look-v2",
@@ -152,6 +156,8 @@ test("the catalog holds the guides the owner chose, in the order the work happen
       "pr-fix",
       "my-work-progress",
       "site-visit-work",
+      // Site Visit Reference Data in the team's words, one search and one Add per list (2026-11-28).
+      "visit-reference-data",
       "report-create",
       "sign-document",
       "knowledge-find",
@@ -209,8 +215,9 @@ test("a guide is offered only to people who can do the task", () => {
   );
   assert.deepEqual(
     guidesFor(["inquiry.read", "estimate.write"]).map((guide) => guide.id),
-    // The Sales V1 / V2 switch lives on the RFQ list since CRM moved to @tomas-tc/ui (2026-11-26).
-    ["sales-look-v2", "estimate-create", "downloads-skill", "menu-favorites", "support-ticket", "support-follow"],
+    // The Sales V1 / V2 switch lives on the RFQ screen since CRM moved to @tomas-tc/ui (2026-11-26); finding an inquiry
+    // on the RFQ list needs only inquiry.read (2026-11-28).
+    ["inquiry-find", "sales-look-v2", "estimate-create", "downloads-skill", "menu-favorites", "support-ticket", "support-follow"],
   );
   assert.ok(guidesFor(["inquiry.write", "inquiry.read", "intake.read", "intake.write"]).some((guide) => guide.id === "site-visit-request"));
   // Engineers hold inquiry.write since 094_engineer_inquiry_write.sql: they receive RFQs and attach files.

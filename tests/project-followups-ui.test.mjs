@@ -129,8 +129,10 @@ test("CRM's stage summary and attention chips are the kit pages' shared SummaryB
   // Every cell and chip is the filter it names; the stage cells count the whole book (dealSummaryCells).
   assert.match(crm, /<SummaryBar\s+label=\{t\("CRM\.salesStage"\)\}\s+guide="crm\.summary"/);
   assert.match(crm, /const cells = dealSummaryCells\(OPEN_STAGES, stageCounts, Number\(dash\?\.open \?\? 0\)\);/);
-  // The urgent counts and the quiet ones (waiting, missing data) sit apart (CRM UX audit CRM-08).
-  assert.match(crm, /<Chips\s+label=\{t\("CRM\.urgentGroup"\)\}\s+items=\{ATTENTION_KEYS\.map/);
+  // The urgent counts and the quiet ones (waiting, missing data) sit apart (CRM UX audit CRM-08); the urgent row leads
+  // with "Needs action now", the CRM Opportunities menu badge's own number (sales lean 2026-11-28).
+  assert.match(crm, /const URGENT_CHIPS = \["Actionable", \.\.\.ATTENTION_KEYS\];/);
+  assert.match(crm, /<Chips\s+label=\{t\("CRM\.urgentGroup"\)\}\s+items=\{URGENT_CHIPS\.map/);
   assert.match(crm, /<Chips\s+label=\{t\("CRM\.notUrgentGroup"\)\}\s+quiet\s+items=\{QUIET_KEYS\.map/);
   assert.match(crm, /const ATTENTION_KEYS = \["Overdue", "DueToday", "NeedsFollowup", "EstimateDueSoon"\];/);
   assert.match(crm, /const QUIET_KEYS = \["Waiting", "Incomplete"\];/);
