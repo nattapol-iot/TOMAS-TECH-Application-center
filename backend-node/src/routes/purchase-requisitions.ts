@@ -385,7 +385,8 @@ async function buildApprovalRoute(transaction: TransactionType, prId: number, pr
 }
 
 // The step waiting for a decision (cs) and the PR's final step while it is still ahead (fs), beside dbo.mat_prs pr.
-const stepsOf = (lock = "") => `OUTER APPLY(SELECT TOP(1) s.id,s.sequence,s.name,s.approver_role,s.approver_id,s.final_may_decide FROM dbo.mat_pr_approval_steps s${lock}
+// Exported with the three rules below for the unified Approvals inbox (approval-inbox.ts), which lists the same PRs.
+export const stepsOf = (lock = "") => `OUTER APPLY(SELECT TOP(1) s.id,s.sequence,s.name,s.approver_role,s.approver_id,s.final_may_decide FROM dbo.mat_pr_approval_steps s${lock}
     WHERE s.pr_id=pr.id AND s.status=N'Current' ORDER BY s.sequence) cs
   OUTER APPLY(SELECT TOP(1) f.id,f.sequence,f.approver_id FROM dbo.mat_pr_approval_steps f${lock} WHERE f.pr_id=pr.id AND f.name=N'${FINAL_STEP}' AND f.status IN(N'Current',N'Pending') ORDER BY f.sequence) fs`;
 /**
@@ -393,12 +394,12 @@ const stepsOf = (lock = "") => `OUTER APPLY(SELECT TOP(1) s.id,s.sequence,s.name
  * of a department step marked for it (their own PR too), and anyone holding the role it names with procurement.approve, never on their
  * own PR. A named person needs no procurement.approve: the route chose them. Needs @actor and @approve.
  */
-const WAITING_FOR_ACTOR = `(pr.status=N'In Approval' AND cs.id IS NOT NULL AND ((cs.final_may_decide=1 AND fs.approver_id=@actor)
+export const WAITING_FOR_ACTOR = `(pr.status=N'In Approval' AND cs.id IS NOT NULL AND ((cs.final_may_decide=1 AND fs.approver_id=@actor)
     OR (cs.approver_id=@actor AND (pr.requested_by<>@actor OR cs.name=N'${FINAL_STEP}'))
     OR (@approve=1 AND pr.requested_by<>@actor AND cs.approver_id IS NULL AND cs.approver_role IN(SELECT code FROM dbo.user_effective_roles WHERE user_id=@actor))))`;
-const APPROVE_HELD = `DECLARE @approve bit=CASE WHEN EXISTS(SELECT 1 FROM dbo.user_effective_permissions WHERE user_id=@actor AND code=N'procurement.approve') THEN 1 ELSE 0 END;`;
+export const APPROVE_HELD = `DECLARE @approve bit=CASE WHEN EXISTS(SELECT 1 FROM dbo.user_effective_permissions WHERE user_id=@actor AND code=N'procurement.approve') THEN 1 ELSE 0 END;`;
 /** The project's people see its PRs, and so does anyone a step of the PR names: a department head need not be on the project. Needs @actor and @elevated. */
-const PR_SCOPE = `(@elevated=1 OR p.manager_id=@actor OR p.lead_engineer_id=@actor OR EXISTS(SELECT 1 FROM dbo.project_members m WHERE m.project_id=p.id AND m.user_id=@actor)
+export const PR_SCOPE = `(@elevated=1 OR p.manager_id=@actor OR p.lead_engineer_id=@actor OR EXISTS(SELECT 1 FROM dbo.project_members m WHERE m.project_id=p.id AND m.user_id=@actor)
     OR EXISTS(SELECT 1 FROM dbo.mat_pr_approval_steps ns WHERE ns.pr_id=pr.id AND ns.approver_id=@actor))`;
 
 async function demandPrScope(database: Database, transaction: TransactionType, actor: CurrentUser, h: PrHeader): Promise<void> {

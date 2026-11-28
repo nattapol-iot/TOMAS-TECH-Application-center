@@ -61,6 +61,8 @@ test("production workspace exposes API-backed menus with Inquiry as the intake e
   const navSource = productionApp.slice(productionApp.indexOf("const NAV"), productionApp.indexOf("const IS_AUTH_CONFIGURED"));
   const menuLabels = [
     "Dashboard",
+    // The unified Approvals inbox beside the Dashboard (owner design 2026-11-28).
+    "Nav.approvals",
     "My Work",
     "RFQ intake & estimating",
     "Estimate Cost",
@@ -89,7 +91,8 @@ test("production workspace exposes API-backed menus with Inquiry as the intake e
     "Team overview",
     // Lean procurement (2026-11-19): BOM is a tab of Purchase Requisition; orders, receiving and stock are done in Pegasus ERP.
     "Purchase Requisition",
-    "Approvals",
+    // Named Purchase approvals since the unified inbox took the name Approvals (2026-11-28).
+    "Purchase approvals",
     // Document signing (DSN-TC-005). "My signature" is deliberately not here:
     // a specimen is a preference, reached from the user menu, because putting it
     // in the sidebar would imply the image is what authorises.

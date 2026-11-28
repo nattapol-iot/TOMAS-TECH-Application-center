@@ -2,27 +2,27 @@
 
 [Module](../modules/procurement.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `b41aeb1f`; generated, do not edit. [backend-node/src/routes/purchase-requisitions.ts](<../../../backend-node/src/routes/purchase-requisitions.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `448b9e4c`; generated, do not edit. [backend-node/src/routes/purchase-requisitions.ts](<../../../backend-node/src/routes/purchase-requisitions.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 
 | Method | Path | Source lines |
 |---|---|---|
-| GET | `/api/v1/purchase-requisitions` | 804–878 |
-| GET | `/api/v1/purchase-requisitions/approval-route` | 882–900 |
-| GET | `/api/v1/purchase-requisitions/:id` | 902–1032 |
-| POST | `/api/v1/purchase-requisitions` | 1034–1094 |
-| PUT | `/api/v1/purchase-requisitions/:id` | 1098–1164 |
-| POST | `/api/v1/purchase-requisitions/:id/submit` | 1166–1215 |
-| POST | `/api/v1/purchase-requisitions/:id/decide` | 1217–1357 |
-| POST | `/api/v1/purchase-requisitions/:id/erp-send` | 1360–1377 |
-| POST | `/api/v1/purchase-requisitions/erp-sync` | 1382–1440 |
-| POST | `/api/v1/purchase-requisitions/:id/erp-sync` | 1443–1479 |
-| GET | `/api/v1/erp/purchasing/options` | 1482–1490 |
-| POST | `/api/v1/purchase-requisitions/:id/withdraw` | 1534–1579 |
-| POST | `/api/v1/purchase-requisitions/:id/cancel` | 1583–1620 |
-| POST | `/api/v1/purchase-requisitions/:id/request-list-uploaded` | 1624–1637 |
-| GET | `/api/v1/procurement/approvals/attention` | 1640–1656 |
+| GET | `/api/v1/purchase-requisitions` | 805–879 |
+| GET | `/api/v1/purchase-requisitions/approval-route` | 883–901 |
+| GET | `/api/v1/purchase-requisitions/:id` | 903–1033 |
+| POST | `/api/v1/purchase-requisitions` | 1035–1095 |
+| PUT | `/api/v1/purchase-requisitions/:id` | 1099–1165 |
+| POST | `/api/v1/purchase-requisitions/:id/submit` | 1167–1216 |
+| POST | `/api/v1/purchase-requisitions/:id/decide` | 1218–1358 |
+| POST | `/api/v1/purchase-requisitions/:id/erp-send` | 1361–1378 |
+| POST | `/api/v1/purchase-requisitions/erp-sync` | 1383–1441 |
+| POST | `/api/v1/purchase-requisitions/:id/erp-sync` | 1444–1480 |
+| GET | `/api/v1/erp/purchasing/options` | 1483–1491 |
+| POST | `/api/v1/purchase-requisitions/:id/withdraw` | 1535–1580 |
+| POST | `/api/v1/purchase-requisitions/:id/cancel` | 1584–1621 |
+| POST | `/api/v1/purchase-requisitions/:id/request-list-uploaded` | 1625–1638 |
+| GET | `/api/v1/procurement/approvals/attention` | 1641–1657 |
 
 ## Named functions
 
@@ -43,11 +43,11 @@ Evidence: source snapshot `b41aeb1f`; generated, do not edit. [backend-node/src/
 | `insertLines` | [backend-node/src/routes/purchase-requisitions.ts](<../../../backend-node/src/routes/purchase-requisitions.ts>) | 304–331 |
 | `approvalRoute` | [backend-node/src/routes/purchase-requisitions.ts](<../../../backend-node/src/routes/purchase-requisitions.ts>) | 339–358 |
 | `buildApprovalRoute` | [backend-node/src/routes/purchase-requisitions.ts](<../../../backend-node/src/routes/purchase-requisitions.ts>) | 360–385 |
-| `stepsOf` | [backend-node/src/routes/purchase-requisitions.ts](<../../../backend-node/src/routes/purchase-requisitions.ts>) | 388–390 |
-| `demandPrScope` | [backend-node/src/routes/purchase-requisitions.ts](<../../../backend-node/src/routes/purchase-requisitions.ts>) | 404–410 |
-| `noticeWaiting` | [backend-node/src/routes/purchase-requisitions.ts](<../../../backend-node/src/routes/purchase-requisitions.ts>) | 417–455 |
-| `noticeRequester` | [backend-node/src/routes/purchase-requisitions.ts](<../../../backend-node/src/routes/purchase-requisitions.ts>) | 461–503 |
-| `registerPurchaseRequisitionRoutes` | [backend-node/src/routes/purchase-requisitions.ts](<../../../backend-node/src/routes/purchase-requisitions.ts>) | 505–1657 |
+| `stepsOf` | [backend-node/src/routes/purchase-requisitions.ts](<../../../backend-node/src/routes/purchase-requisitions.ts>) | 389–391 |
+| `demandPrScope` | [backend-node/src/routes/purchase-requisitions.ts](<../../../backend-node/src/routes/purchase-requisitions.ts>) | 405–411 |
+| `noticeWaiting` | [backend-node/src/routes/purchase-requisitions.ts](<../../../backend-node/src/routes/purchase-requisitions.ts>) | 418–456 |
+| `noticeRequester` | [backend-node/src/routes/purchase-requisitions.ts](<../../../backend-node/src/routes/purchase-requisitions.ts>) | 462–504 |
+| `registerPurchaseRequisitionRoutes` | [backend-node/src/routes/purchase-requisitions.ts](<../../../backend-node/src/routes/purchase-requisitions.ts>) | 506–1658 |
 
 ## Direct local dependencies
 

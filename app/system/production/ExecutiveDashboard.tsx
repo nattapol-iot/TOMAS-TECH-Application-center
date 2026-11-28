@@ -7,9 +7,11 @@ import { Badge, EmptyState, Icon, Modal, Panel, type Tone } from "../ui";
 import { projectHealth, overdueTask, shiftDay, type DashboardLink, type ExecutiveData, type ExecutiveAction } from "../../../backend-node/src/executive-dashboard-model";
 import { periodRange, within, teamWorkload, projectManagerOptions } from "./executive-metrics";
 import "./executive-dashboard.css";
+import "./approval-entry.css";
 
 type DetailRow = { key: string; title: string; description: string; status?: string; value?: string; destination?: DashboardLink; entityId?: number };
-type Props = { bootstrap: BootstrapData; personal: ReactNode; onOpen: (destination: DashboardLink, id?: number) => void };
+/** approvals: the unified Approvals inbox's entry (name and count of the menu entry), for whoever sees that menu entry. */
+type Props = { bootstrap: BootstrapData; personal: ReactNode; approvals?: { count: number | null; overdue: number } | null; onOpen: (destination: DashboardLink, id?: number) => void };
 const PERMISSIONS: Record<DashboardLink, string> = {
   projects: "project.read",
   inquiries: "inquiry.read",
@@ -22,7 +24,7 @@ const PERMISSIONS: Record<DashboardLink, string> = {
   reports: "report.read",
 };
 const healthTone: Record<string, Tone> = { healthy: "green", watch: "amber", critical: "red", unknown: "slate", closed: "blue" };
-export function ExecutiveDashboard({ bootstrap, personal, onOpen }: Props) {
+export function ExecutiveDashboard({ bootstrap, personal, approvals = null, onOpen }: Props) {
   const { lang } = useLanguage();
   const tr = (en: string, th: string, jp: string) => (lang === "TH" ? th : lang === "JP" ? jp : en);
   const [view, setView] = useState("management");
@@ -96,16 +98,27 @@ export function ExecutiveDashboard({ bootstrap, personal, onOpen }: Props) {
   const canOpen = (destination: DashboardLink) =>
     bootstrap.permissions.includes(PERMISSIONS[destination]) &&
     (!(data?.mode === "executive" && !bootstrap.user.roles.includes("Admin")) || !["projects", "resources", "purchase", "pos", "reports"].includes(destination));
+  // Beside the view switch, both views: the Approvals inbox with the menu entry's name and count (owner design 2026-11-28).
   const tabs = (
-    <div className="exec-view-tabs" role="group" aria-label={tr("Dashboard view", "มุมมอง Dashboard", "表示切替")}>
-      <button type="button" className={view === "management" ? "active" : ""} aria-pressed={view === "management"} onClick={() => setView("management")}>
-        <Icon name="chart" />
-        {tr("Management overview", "ภาพรวมผู้บริหาร", "経営概要")}
-      </button>
-      <button type="button" className={view === "personal" ? "active" : ""} aria-pressed={view === "personal"} onClick={() => setView("personal")}>
-        <Icon name="user" />
-        {tr("My dashboard", "Dashboard ของฉัน", "個人ダッシュボード")}
-      </button>
+    <div className="exec-view-head">
+      <div className="exec-view-tabs" role="group" aria-label={tr("Dashboard view", "มุมมอง Dashboard", "表示切替")}>
+        <button type="button" className={view === "management" ? "active" : ""} aria-pressed={view === "management"} onClick={() => setView("management")}>
+          <Icon name="chart" />
+          {tr("Management overview", "ภาพรวมผู้บริหาร", "経営概要")}
+        </button>
+        <button type="button" className={view === "personal" ? "active" : ""} aria-pressed={view === "personal"} onClick={() => setView("personal")}>
+          <Icon name="user" />
+          {tr("My dashboard", "Dashboard ของฉัน", "個人ダッシュボード")}
+        </button>
+      </div>
+      {approvals ? (
+        <a className={approvals.count ? "exec-approvals-entry waiting" : "exec-approvals-entry"} href="#/approval-inbox" data-guide="exec.approvals">
+          <Icon name="checkCircle" />
+          <span>{tr("Approvals", "รออนุมัติ", "承認待ち")}</span>
+          <b>{approvals.count ?? "…"}</b>
+          {approvals.overdue ? <small>{tr(`${approvals.overdue} overdue`, `เลยกำหนด ${approvals.overdue}`, `期限超過 ${approvals.overdue}`)}</small> : null}
+        </a>
+      ) : null}
     </div>
   );
   if (view === "personal")

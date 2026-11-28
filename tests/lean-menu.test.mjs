@@ -7,7 +7,8 @@ const source = (path) => readFile(new URL(path, root), "utf8");
 
 /* Lean menu phase 1 (owner request 2026-11-12): the sidebar in the order the work flows. Only grouping moved. */
 const GROUPS = [
-  [null, ["dashboard", "my-work", "resources"]],
+  // The unified Approvals inbox sits beside the Dashboard (owner design 2026-11-28).
+  [null, ["dashboard", "approval-inbox", "my-work", "resources"]],
   // Customers and contacts are one entry since 2026-11-27 ("#/crm-contacts" still opens it).
   ["NavGroup.sales", ["crm-dashboard", "crm-customers", "crm-opportunities", "crm-activities", "inquiries", "site-visits", "my-assignments", "visit-master", "customers"]],
   ["NavGroup.estimating", ["estimates", "price", "quotations", "missing", "module-templates", "labor-packages", "rates"]],
@@ -20,7 +21,7 @@ const GROUPS = [
 const HELP = ["manual", "support"];
 const viewsIn = (text) => [...text.matchAll(/\{ view: "([a-z-]+)"|\{"view":"([a-z-]+)"/g)].map((match) => match[1] ?? match[2]);
 
-test("the sidebar holds the 40 entries in seven work-order groups; nothing is twice", async () => {
+test("the sidebar holds the 41 entries in seven work-order groups; nothing is twice", async () => {
   const shell = await source("app/system/ProductionApp.tsx");
   const nav = shell.slice(shell.indexOf("const NAV:"), shell.indexOf("/** The one rule for which menu entries"));
   const sections = nav.split(/\n {2}\{\s+(?=items: \[|group: ")/).slice(1);
@@ -30,13 +31,13 @@ test("the sidebar holds the 40 entries in seven work-order groups; nothing is tw
     assert.deepEqual(viewsIn(sections[index]), views, group ?? "top");
   }
   const all = viewsIn(nav);
-  assert.equal(all.length, 40);
-  assert.equal(new Set(all).size, 40);
+  assert.equal(all.length, 41);
+  assert.equal(new Set(all).size, 41);
   // The two help screens are entries of the "?" menu, and stay open to everyone.
   const help = shell.slice(shell.indexOf("const HELP_NAV"), shell.indexOf("function allowedViews"));
   assert.deepEqual(viewsIn(help), HELP);
   assert.match(shell, /allowed\.push\("profile", "signature", \.\.\.HELP_NAV\.map\(\(?item\)? => item\.view\)\);/);
-  // Every one of the 42 is still a view the shell knows.
+  // Every one of the 43 is still a view the shell knows.
   const viewType = shell.slice(shell.indexOf("type View ="), shell.indexOf("/** unlessPermission hides"));
   for (const view of [...all, ...HELP]) assert.ok(view.startsWith("crm-") || viewType.includes(`"${view}"`), `unknown view ${view}`);
 });
@@ -58,7 +59,8 @@ test("moving an entry kept its permission rule", async () => {
     '{ view: "schedule-templates", label: "Master Schedule", icon: "calendar" }',
     '{ view: "installed-base", label: "Installed Base", icon: "layers", permission: "asset.read" }',
     '{ view: "monitor", label: "Site Monitor", icon: "cpu", permission: "monitor.read" }',
-    '{ view: "approvals", label: "Approvals", icon: "checkCircle", permission: "procurement.approve", orPurchaseApprover: true }',
+    '{ view: "approval-inbox", label: "Nav.approvals", icon: "checkCircle", approvalInbox: true }',
+    '{ view: "approvals", label: "Purchase approvals", icon: "checkCircle", permission: "procurement.approve", orPurchaseApprover: true }',
     '{ view: "knowledge", label: "Knowledge Hub", icon: "book", permission: "knowledge.view" }',
     '{ view: "downloads", label: "Download Center", icon: "download" }',
     '{ view: "employees", label: "Employees", icon: "user", permission: "master.read" }',

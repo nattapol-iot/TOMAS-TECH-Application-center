@@ -3924,7 +3924,7 @@ export function ProductionApprovals({ bootstrap, notify }: MaterialScreenProps) 
     <div className="pg-skin">
       <PageHeader
         eyebrow="CONTROL & GOVERNANCE"
-        title={uiText("Approvals")}
+        title={uiText("Purchase approvals")}
         subtitle="แสดงเฉพาะรายการจริงที่ role / user ปัจจุบันมีสิทธิ์ตัดสินใจ และห้าม self-approval"
         actions={<RefreshButton loading={prs.loading || mirs.loading || adjustments.loading} reload={reload} />}
       />

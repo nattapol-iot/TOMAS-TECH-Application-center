@@ -43,7 +43,7 @@ export type GuideStep = {
  * decide without the approve permission, and the Application team creates a project without an estimate without
  * project.write.
  */
-export type GuideDuty = "purchase-approver" | "estimate-approver" | "project-without-estimate";
+export type GuideDuty = "purchase-approver" | "estimate-approver" | "project-without-estimate" | "approval-inbox";
 
 export type Guide = {
   id: string;
@@ -555,6 +555,91 @@ const CRM_PROPOSAL_WON: Guide = {
 
 /* Approving an estimate sends it to Pegasus ERP as a Cost Sheet, written from the rows of the ERP summary sheet
    (2026-11-02). The approver learns where to check the sheet first and where the Cost Sheet number appears afterwards. */
+/* The unified Approvals inbox beside the Dashboard (owner design 2026-11-28, "เมนูรออนุมัติ"): every decision waiting on the
+   person, overdue first; each row opens its own document, where the decision is made. Nothing is decided on this screen,
+   so the guide only shows where things are. Offered to whoever sees the entry: a signer, or the approver and planner duty. */
+const APPROVAL_INBOX: Guide = {
+  id: "approval-inbox",
+  area: "tools",
+  title: { th: "ดูรายการรออนุมัติของฉัน", en: "See what waits for your approval", jp: "自分の承認待ちを見る" },
+  summary: {
+    th: "รวม Estimate คำขอซื้อ คำขอปรับแผน และเอกสารรอลงนามที่ถึงขั้นของคุณไว้ที่เดียว เลยกำหนดขึ้นก่อน กดแถวเพื่อไปตัดสินใจที่เอกสารต้นทาง",
+    en: "Estimates, purchase requisitions, plan change requests and documents to sign that have reached your step, in one list with the overdue ones first; a row opens its own document to decide it.",
+    jp: "自分の段階に来た見積・購買申請・計画変更・署名待ち書類を1つの一覧で、期限超過を先頭に表示します。行から元の書類を開いて判断します。",
+  },
+  minutes: 2,
+  permissions: ["signing.read", "signing.sign"],
+  orDuty: "approval-inbox",
+  views: ["approval-inbox"],
+  invite: "approval-inbox",
+  browse: true,
+  steps: [
+    menu(
+      "approval-inbox",
+      { th: "เปิดเมนูรออนุมัติ", en: "Open Approvals", jp: "「承認待ち」を開く" },
+      {
+        th: "เมนูอยู่ใต้ Dashboard ตัวเลขสีแดงคือจำนวนที่ถึงขั้นของคุณจริง ตัวเลขเดียวกันแสดงที่การ์ดรออนุมัติบน Dashboard คลิกที่เมนูที่ไฮไลต์อยู่",
+        en: "The entry is under Dashboard; the red number is how many have reached your step, the same number as the Approvals card on the Dashboard. Click the highlighted menu entry.",
+        jp: "ダッシュボードの下にあります。赤い数字は自分の段階に来た件数で、ダッシュボードの「承認待ち」カードと同じ数です。強調表示のメニューをクリックします。",
+      },
+    ),
+    {
+      target: "approvals.summary",
+      action: "next",
+      view: "approval-inbox",
+      title: { th: "จำนวนและรายการเลยกำหนด", en: "How many, and how many are overdue", jp: "件数と期限超過" },
+      body: {
+        th: "บรรทัดนี้บอกจำนวนที่รอคุณ กดปุ่มเลยกำหนดเพื่อดูเฉพาะรายการที่เลยวันครบกำหนดแล้ว กดอีกครั้งเพื่อดูทั้งหมด",
+        en: "This line says how many wait for you. Press the overdue button to see only those past their due date; press it again to see all.",
+        jp: "この行に承認待ちの件数が出ます。期限超過ボタンで期限を過ぎたものだけを表示し、もう一度押すとすべて表示します。",
+      },
+    },
+    {
+      target: "approvals.kinds",
+      action: "next",
+      view: "approval-inbox",
+      title: { th: "กรองตามประเภท", en: "Filter by type", jp: "種類で絞り込む" },
+      body: {
+        th: "ประมาณราคา คำขอซื้อ ปรับแผนงาน และรอลงนาม แต่ละปุ่มนับจำนวนของประเภทนั้น และแสดงเฉพาะประเภทที่คุณตัดสินใจได้",
+        en: "Estimate Cost, Purchase requisition, Plan change and Signature: each button counts its type, and only the types you decide are shown.",
+        jp: "見積原価・購買申請・計画変更・署名待ち。各ボタンにその種類の件数が出ます。自分が判断できる種類だけが表示されます。",
+      },
+      missing: {
+        th: "ปุ่มกรองจะแสดงเมื่อคุณตัดสินใจได้มากกว่าหนึ่งประเภท กด 'ถัดไป' ได้",
+        en: "The type buttons show when you decide more than one type. Press Next.",
+        jp: "判断できる種類が2つ以上あると種類ボタンが出ます。「次へ」を押します。",
+      },
+    },
+    {
+      target: "approvals.list",
+      action: "next",
+      view: "approval-inbox",
+      title: { th: "หนึ่งแถวต่อหนึ่งเอกสาร", en: "One row per document", jp: "1書類1行" },
+      body: {
+        th: "แต่ละแถวบอกประเภท ขั้นปัจจุบัน ชื่อ เลขเอกสาร ผู้ขอ โครงการ วันที่ส่ง และกำหนด เรียงเลยกำหนดก่อน รายการที่ไม่มีวันครบกำหนดอยู่ท้ายตามเวลาที่รอ กดแถวเพื่อเปิดเอกสารต้นทาง",
+        en: "Each row gives the type, the current step, the title, the document number, who asked, the project, when it was sent and when it is due, overdue first; items with no due date come last, longest waiting first. Press a row to open its document.",
+        jp: "各行に種類・現在の段階・件名・書類番号・依頼者・プロジェクト・提出日・期限が出ます。期限超過が先頭で、期限のないものは待ち時間の長い順に最後です。行を押すと元の書類が開きます。",
+      },
+      missing: {
+        th: "ตอนนี้ไม่มีรายการรอคุณ กด 'ถัดไป' ได้",
+        en: "Nothing is waiting for you right now. Press Next.",
+        jp: "今は承認待ちがありません。「次へ」を押します。",
+      },
+    },
+    {
+      target: "approvals.note",
+      action: "next",
+      view: "approval-inbox",
+      title: { th: "ตัดสินใจที่เอกสารต้นทาง", en: "Decide on the document itself", jp: "元の書類で判断する" },
+      body: {
+        th: "การอนุมัติ ไม่อนุมัติ ส่งกลับ หรือลงนามทำที่หน้าของเอกสารนั้น ใช้เหตุผลและการยืนยันเดิม ไม่มีการอนุมัติหลายรายการพร้อมกัน กดย้อนกลับของเบราว์เซอร์แล้วจะกลับมาที่คิวนี้พร้อมตัวกรองเดิมและจำนวนล่าสุด กด 'จบบทสอน' ได้เลย",
+        en: "Approving, rejecting, sending back and signing happen on that document's own screen, with its usual reason and confirmation; nothing is approved in bulk. The browser's Back returns here with the same filter and an updated count. Press Finish.",
+        jp: "承認・却下・差し戻し・署名はその書類の画面で、いつもの理由入力と確認を使って行います。一括承認はありません。ブラウザの「戻る」で同じ絞り込みと最新の件数のままここへ戻ります。「完了」を押します。",
+      },
+    },
+  ],
+};
+
 const ESTIMATE_APPROVE: Guide = {
   id: "estimate-approve",
   area: "estimate",
@@ -2916,13 +3001,14 @@ const PR_APPROVE: Guide = {
   views: ["approvals", "purchase"],
   invite: "approvals",
   steps: [
+    // The PR screen of its own is Purchase approvals since the unified Approvals inbox joined the menu (2026-11-28).
     menu(
       "approvals",
-      { th: "เปิดเมนูรออนุมัติ", en: "Open Approvals", jp: "「承認」を開く" },
+      { th: "เปิดเมนูอนุมัติจัดซื้อ", en: "Open Purchase approvals", jp: "「購買承認」を開く" },
       {
-        th: "ตัวเลขบนเมนูคือจำนวนที่รอคุณ คลิกที่เมนูที่ไฮไลต์อยู่",
-        en: "The number on the menu is how many wait for you. Click the highlighted menu entry.",
-        jp: "メニューの数字が自分の承認待ち件数です。強調表示のメニューをクリックします。",
+        th: "อยู่ในกลุ่มจัดซื้อและคลัง ตัวเลขบนเมนูคือจำนวนที่รอคุณ ใบขอซื้อเหล่านี้ยังอยู่ในเมนูรออนุมัติข้าง Dashboard ด้วย คลิกที่เมนูที่ไฮไลต์อยู่",
+        en: "It is in the Procurement & Stock group; the number on it is how many wait for you. The same requisitions are also in Approvals beside the Dashboard. Click the highlighted menu entry.",
+        jp: "「購買・在庫」グループにあり、数字が自分の承認待ち件数です。同じ購買申請はダッシュボード横の「承認待ち」にも出ます。強調表示のメニューをクリックします。",
       },
     ),
     {
@@ -5679,6 +5765,7 @@ export const GUIDES: readonly Guide[] = [
   TEAM_WEEK,
   ALLOCATION_ASSIGN,
   BOM_RELEASE,
+  APPROVAL_INBOX,
   ESTIMATE_APPROVE,
   ESTIMATE_REVISION_BACK,
   ESTIMATE_HISTORICAL_IMPORT,

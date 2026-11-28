@@ -140,6 +140,8 @@ test("the catalog holds the guides the owner chose, in the order the work happen
       // One head names the people of every project, from the queue on Team overview > Allocation (2026-11-22).
       "allocation-assign",
       "bom-release",
+      // Every decision waiting on the person, in the Approvals inbox beside the Dashboard (2026-11-28).
+      "approval-inbox",
       // Approving an estimate sends it to Pegasus ERP as a Cost Sheet (2026-11-02).
       "estimate-approve",
       // Opening an earlier estimate revision and continuing from it (2026-11-18).

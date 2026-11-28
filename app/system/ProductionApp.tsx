@@ -30,7 +30,8 @@ import { noticeRows, supportRowText, type NoticeRow, type SupportNotice } from "
 import { BrandLockup, BrandMark } from "./Brand";
 import { IS_ENTRA_CONFIGURED, restoreAccount, signInWithMicrosoft, signOutMicrosoft } from "./auth-client";
 import { ApiClientError, apiRequest, IS_API_CONFIGURED, loadBootstrap, saveMenuFavorites, type BootstrapData } from "./api-client";
-import { approvesPurchases } from "./approvers";
+import { approvesPurchases, seesApprovalInbox } from "./approvers";
+import { loadApprovalInbox, summarizeApprovals, type ApprovalSummary } from "./approval-inbox-client";
 import { clearTeamTestSession, getTeamTestSession, IS_TEAM_TEST_MODE, saveTeamTestSession } from "./team-test-client";
 import { IS_TMT_ID_MODE } from "./tmt-id.constants";
 import { currentAppPath, loadTmtIdSession, redirectToTmtIdLogin, redirectToTmtIdLogout } from "./tmt-id-client";
@@ -65,6 +66,7 @@ import { ProjectScope } from "./production/ProjectScope";
 import type { GuideDuty } from "./production/guide-catalog";
 // Screens off the landing path load on first visit; LazyScreens.tsx says which stay eager and why.
 import {
+  ApprovalInbox,
   LaborPackageMaster,
   Performance,
   ProductionApprovals,
@@ -103,6 +105,7 @@ import { CrmScreen, type CrmView } from "./production/CrmScreens";
 type View =
   | CrmView
   | "dashboard"
+  | "approval-inbox"
   | "my-work"
   | "inquiries"
   | "estimates"
@@ -159,6 +162,7 @@ type View =
 /**
  * unlessPermission hides an item from people who hold that permission, because they have a fuller screen for the same records.
  * orPurchaseApprover also shows it to someone named on the PR approval route, who decides without procurement.approve.
+ * approvalInbox shows it to someone who decides something the unified Approvals inbox lists (approvers.ts seesApprovalInbox).
  */
 type NavItem = {
   view: View;
@@ -170,6 +174,7 @@ type NavItem = {
   unlessPermission?: string;
   rateAccess?: boolean;
   orPurchaseApprover?: boolean;
+  approvalInbox?: boolean;
 };
 /** What the menu rule reads from the session: permissions, every held role, and the approver duties. */
 type NavAccess = Pick<BootstrapData, "permissions" | "approverOf"> & { user: Pick<BootstrapData["user"], "role" | "roles"> };
@@ -203,6 +208,8 @@ const NAV: { group?: string; items: NavItem[] }[] = [
   {
     items: [
       { view: "dashboard", label: "Dashboard", icon: "grid" },
+      // Every decision waiting on the person in one queue, beside the Dashboard (owner design 2026-11-28, "เมนูรออนุมัติ").
+      { view: "approval-inbox", label: "Nav.approvals", icon: "checkCircle", approvalInbox: true },
       { view: "my-work", label: "My Work", icon: "user", anyPermissions: ["schedule.progress", "crm.read"] },
       // Everyone's work on one page, with the weekly workload inside it (owner decision 2026-10-21).
       { view: "resources", label: "Team overview", icon: "users", anyPermissions: ["team.board", "schedule.read"] },
@@ -255,7 +262,9 @@ const NAV: { group?: string; items: NavItem[] }[] = [
     group: "NavGroup.procurement",
     items: [
       { view: "purchase", label: "Purchase Requisition", icon: "package", permission: "procurement.read" },
-      { view: "approvals", label: "Approvals", icon: "checkCircle", permission: "procurement.approve", orPurchaseApprover: true },
+      // Named "Purchase approvals" since the unified Approvals inbox joined the menu (2026-11-28); "#/approvals" still opens it,
+      // and its material issue and stock adjustment panels still show while one waits.
+      { view: "approvals", label: "Purchase approvals", icon: "checkCircle", permission: "procurement.approve", orPurchaseApprover: true },
     ],
   },
   {
@@ -292,7 +301,8 @@ function navItemAllowed(item: NavItem, access: NavAccess): boolean {
     (!item.permissions || item.permissions.every((permission) => permissions.includes(permission))) &&
     (!item.anyPermissions || item.anyPermissions.some((permission) => permissions.includes(permission))) &&
     (!item.unlessPermission || !permissions.includes(item.unlessPermission)) &&
-    (!item.rateAccess || roles.some(canViewEngineeringRates))
+    (!item.rateAccess || roles.some(canViewEngineeringRates)) &&
+    (!item.approvalInbox || seesApprovalInbox(access))
   );
 }
 
@@ -459,6 +469,23 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
       cancelled = true;
     };
   }, [bootstrap, view]);
+  // Approvals badge and the Dashboard's Approvals entry: what the unified inbox lists for this person (GET /api/v1/approvals/inbox),
+  // read again on each screen change. On the inbox itself the list reports its own answer, so the count and the rows agree.
+  const [approvalSummary, setApprovalSummary] = useState<ApprovalSummary | null>(null);
+  useEffect(() => {
+    if (!bootstrap || !seesApprovalInbox(bootstrap) || view === "approval-inbox") return;
+    let cancelled = false;
+    void loadApprovalInbox()
+      .then((inbox) => {
+        if (!cancelled) setApprovalSummary(summarizeApprovals(inbox));
+      })
+      .catch(() => {
+        if (!cancelled) setApprovalSummary(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bootstrap, view]);
   useEffect(() => {
     if (!bootstrap?.permissions.includes("crm.read")) return;
     let cancelled = false;
@@ -601,16 +628,18 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
     placeScreen(projectPagePath(next));
   };
   // Returns false when the person keeps unsaved changes. A #support/<id> fragment is left for the address
-  // effect to replace with the next screen's, so Back reopens that ticket.
+  // effect to replace with the next screen's, so Back reopens that ticket. `record` is the Estimate or Inquiry an address
+  // names ("#/estimates/42"): set with the screen, so the first render already has it and the address effect neither adds
+  // a second history entry nor reads the id as the screen's own place (found with the Approvals inbox's links, 2026-11-28).
   const setView = useCallback(
-    async (next: View) => {
+    async (next: View, record: number | null = null) => {
       if (next !== view && !(await confirmReportNavigation())) return false;
       if (next !== "activity" && window.location.hash === "#activity") window.history.replaceState(null, "", window.location.pathname + window.location.search);
       if (window.matchMedia?.("(max-width: 980px)").matches) setSidebarCollapsed(true);
       setCrmOpportunityId(null);
       const target = landingView(next, bootstrap?.permissions ?? []);
-      if (target === "estimates") setPreferredEstimateId(null);
-      if (target === "inquiries") setPreferredInquiryId(null);
+      if (target === "estimates") setPreferredEstimateId(record);
+      if (target === "inquiries") setPreferredInquiryId(record);
       // The menu groups stay as the person left them: opening a screen never opens or closes one (DEFAULT_COLLAPSED_GROUPS).
       setViewState(target);
       return true;
@@ -809,12 +838,10 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
         }
         return;
       }
-      if (!allowedViews(bootstrap).includes(target) || !(await setView(target))) {
+      if (!allowedViews(bootstrap).includes(target) || !(await setView(target, document?.id ?? null))) {
         window.history.replaceState(null, "", window.location.pathname + window.location.search + address);
         return;
       }
-      if (target === "estimates") setPreferredEstimateId(document?.id ?? null);
-      if (target === "inquiries") setPreferredInquiryId(document?.id ?? null);
       if (target === "projects") followProjectHash(window.location.hash);
     };
     window.addEventListener("hashchange", follow);
@@ -1217,10 +1244,13 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
     );
   }
 
+  // The Dashboard's Approvals entry: the menu entry's name and count, for whoever sees that entry.
+  const approvalEntry = seesApprovalInbox(bootstrap) ? { count: approvalSummary?.total ?? null, overdue: approvalSummary?.overdue ?? 0 } : null;
   const personalDashboard = (
     <ProductionDashboard
       bootstrap={bootstrap}
       refreshBootstrap={refreshBootstrap}
+      approvals={approvalEntry}
       teamTestMode={IS_TEAM_TEST_MODE}
       onNavigate={async (destination) => {
         await setView(destination);
@@ -1239,6 +1269,8 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
     ...(bootstrap.approverOf?.purchases ? (["purchase-approver"] as const) : []),
     ...(bootstrap.approverOf?.estimates ? (["estimate-approver"] as const) : []),
     ...(mayCreateWithoutEstimate(heldRoles, bootstrap.user.department) ? (["project-without-estimate"] as const) : []),
+    // Whoever sees the Approvals inbox entry is offered its guide.
+    ...(seesApprovalInbox(bootstrap) ? (["approval-inbox"] as const) : []),
   ];
   const moduleProps = {
     bootstrap,
@@ -1261,7 +1293,11 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
     const label = item.view === "manual" ? employeeManualLabel(language) : t(item.label);
     const isCurrent = navView(view) === item.view;
     const menuBadge =
-      item.view === "crm-opportunities" ? crmActionableCount : badgeFor(item.view, bootstrap, myWorkUrgentCount + taskAcknowledgmentCount, projectAttentionCount, procurementApprovalCount);
+      item.view === "crm-opportunities"
+        ? crmActionableCount
+        : item.view === "approval-inbox"
+          ? (approvalSummary?.total ?? 0)
+          : badgeFor(item.view, bootstrap, myWorkUrgentCount + taskAcknowledgmentCount, projectAttentionCount, procurementApprovalCount);
     const starred = favoriteViews.includes(item.view);
     const starLabel = starred ? t("Nav.favRemove").replace("{menu}", label) : favoritesFull ? t("Nav.favFull") : t("Nav.favAdd").replace("{menu}", label);
     return (
@@ -1661,6 +1697,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                   <ExecutiveDashboard
                     bootstrap={bootstrap}
                     personal={personalDashboard}
+                    approvals={approvalEntry}
                     onOpen={async (destination, id) => {
                       if (id && destination === "inquiries") openInquiry(id);
                       else if (id && destination === "estimates") openEstimate(id);
@@ -1901,6 +1938,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
               {view === "receiving" ? <ProductionGoodsReceiving {...moduleProps} /> : null}
               {view === "issues" ? <ProductionMaterialIssues {...moduleProps} /> : null}
               {view === "approvals" ? <ProductionApprovals {...moduleProps} /> : null}
+              {view === "approval-inbox" ? <ApprovalInbox bootstrap={bootstrap} onSummary={setApprovalSummary} /> : null}
               {view === "signing" ? <ProductionSignInbox bootstrap={bootstrap} notify={setToast} /> : null}
               {view === "documents" ? <ProductionSignedDocuments bootstrap={bootstrap} notify={setToast} initialVerifyCode={initialVerifyCode} /> : null}
               {view === "stamps" ? <ProductionCompanyStamps bootstrap={bootstrap} notify={setToast} /> : null}
@@ -2170,11 +2208,11 @@ function myWorkNeedsAttention(item: MyWorkUrgencyItem) {
 }
 
 /**
- * The number on a menu entry. My Work, Projects (the Delayed and At Risk ones), Approvals and CRM Opportunities count what
- * waits on the person and show as red pills (Pegasus count pill, 2026-11-22); Inquiry and Estimate Cost count every open
- * record and stay grey.
+ * The number on a menu entry. Approvals (the unified inbox), My Work, Projects (the Delayed and At Risk ones), Purchase
+ * approvals and CRM Opportunities count what waits on the person and show as red pills (Pegasus count pill, 2026-11-22);
+ * Inquiry and Estimate Cost count every open record and stay grey.
  */
-const ACTION_COUNT_VIEWS: ReadonlySet<View> = new Set<View>(["my-work", "projects", "approvals", "crm-opportunities"]);
+const ACTION_COUNT_VIEWS: ReadonlySet<View> = new Set<View>(["approval-inbox", "my-work", "projects", "approvals", "crm-opportunities"]);
 function badgeFor(view: View, bootstrap: BootstrapData, myWorkUrgentCount = 0, projectAttentionCount = 0, procurementApprovalCount = 0) {
   if (view === "my-work") return myWorkUrgentCount;
   if (view === "inquiries") return bootstrap.counts.inquiries;

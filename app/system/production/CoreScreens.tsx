@@ -121,7 +121,6 @@ import { ErpProjectNumberField, isPlaceholderProjectNumber } from "./ErpProjectN
 import { SearchSelect } from "./SearchSelect";
 import { canViewEngineeringRates } from "../../../backend-node/src/engineering-rate-access";
 import { mayCreateProject } from "../../../backend-node/src/project-create-access";
-import { approvesEstimates, approvesPurchases } from "../approvers";
 import { BusinessCardScanner } from "./BusinessCardScanner";
 import type { BusinessCardExtraction } from "../../../lib/business-card";
 import { supplierCodeFromName } from "../../../lib/supplier-code";
@@ -191,7 +190,9 @@ function LoadError({ message, retry }: { message: string; retry: () => void }) {
   );
 }
 
-export type DashboardDestination = "my-work" | "inquiries" | "estimates" | "projects" | "signing" | "approvals" | "purchase" | "pos" | "receiving";
+export type DashboardDestination = "my-work" | "approval-inbox" | "inquiries" | "estimates" | "projects" | "signing" | "approvals" | "purchase" | "pos" | "receiving";
+/** The Dashboard's Approvals entry (the unified inbox's count, null until it answers); null for someone who does not see the inbox. */
+export type DashboardApprovals = { count: number | null; overdue: number } | null;
 
 type DashboardWorkItem = {
   projectId: number;
@@ -268,26 +269,23 @@ const dashboardTaskTone = (item: DashboardWorkItem): Tone => {
 export function ProductionDashboard({
   bootstrap,
   refreshBootstrap,
+  approvals,
   teamTestMode,
   onNavigate,
-}: Pick<CommonProps, "bootstrap" | "refreshBootstrap"> & { teamTestMode: boolean; onNavigate: (view: DashboardDestination) => void }) {
+}: Pick<CommonProps, "bootstrap" | "refreshBootstrap"> & { approvals: DashboardApprovals; teamTestMode: boolean; onNavigate: (view: DashboardDestination) => void }) {
   const t = useUiText();
   const { lang } = useLanguage();
   const canReadInquiries = bootstrap.permissions.includes("inquiry.read");
   const canReadEstimates = bootstrap.permissions.includes("estimate.read");
   const canReadProjects = bootstrap.permissions.includes("project.read");
-  // The approve permission, or named as an approver (migrations 097, 101, 116): they decide without that permission.
-  const canApproveEstimates = approvesEstimates(bootstrap);
   const canReadSchedule = bootstrap.permissions.includes("schedule.read") && bootstrap.permissions.includes("schedule.progress");
   const canReadSigning = bootstrap.permissions.includes("signing.read");
   const canReadProcurement = bootstrap.permissions.includes("procurement.read");
-  const canApproveProcurement = approvesPurchases(bootstrap);
   const canReadInventory = bootstrap.permissions.includes("inventory.read");
   const [taskTab, setTaskTab] = useState<"today" | "week" | "done">("today");
   const [workItems, setWorkItems] = useState<DashboardWorkItem[]>([]);
   const [signInbox, setSignInbox] = useState<SignInbox | null>(null);
   const [purchaseRequisitions, setPurchaseRequisitions] = useState<DashboardPurchaseRequisition[]>([]);
-  const [approvalRequisitions, setApprovalRequisitions] = useState<DashboardPurchaseRequisition[]>([]);
   const [purchaseOrders, setPurchaseOrders] = useState<DashboardPurchaseOrder[]>([]);
   const [goodsReceipts, setGoodsReceipts] = useState<DashboardGoodsReceipt[]>([]);
   const [loading, setLoading] = useState(true);
@@ -310,13 +308,10 @@ export function ProductionDashboard({
       capture(apiRequest<DashboardPurchaseRequisition[]>("/api/v1/purchase-requisitions/"), setPurchaseRequisitions);
       capture(apiRequest<DashboardPurchaseOrder[]>("/api/v1/purchase-orders/"), setPurchaseOrders);
     }
-    if (canApproveProcurement) {
-      capture(apiRequest<DashboardPurchaseRequisition[]>("/api/v1/purchase-requisitions/?waitingForMe=true"), setApprovalRequisitions);
-    }
     if (canReadInventory) capture(apiRequest<DashboardGoodsReceipt[]>("/api/v1/goods-receipts/"), setGoodsReceipts);
     await Promise.all(requests);
     setLoading(false);
-  }, [canApproveProcurement, canReadInventory, canReadProcurement, canReadSchedule, canReadSigning]);
+  }, [canReadInventory, canReadProcurement, canReadSchedule, canReadSigning]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -372,8 +367,11 @@ export function ProductionDashboard({
   });
   const draftReceipts = goodsReceipts.filter((item) => item.status === "Draft");
   const signCount = signInbox?.waitingMe.length ?? 0;
-  const approvalCount = bootstrap.counts.approvals + approvalRequisitions.length;
-  const attentionCount = lateWork.length + signCount + approvalCount + draftReceipts.length;
+  /* Approvals (owner design 2026-11-28): one entry with the menu's name and count, the unified inbox, which already holds the
+     signature steps; the estimate and PR rows it replaced counted every estimate in review, own ones included. Someone without
+     the inbox keeps the Sign row. */
+  const approvalCount = approvals?.count ?? 0;
+  const attentionCount = lateWork.length + (approvals ? approvalCount : signCount) + draftReceipts.length;
   const locale = lang === "TH" ? "th-TH" : lang === "JP" ? "ja-JP" : "en-GB";
   const fullDate = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(now);
 
@@ -391,13 +389,13 @@ export function ProductionDashboard({
     { label: "Project", detail: "โครงการที่ดำเนินการ", count: bootstrap.counts.activeProjects, icon: "folder", tone: "green", view: "projects", visible: canReadProjects },
     { label: "Sign", detail: "รอลายเซ็นของฉัน", count: signCount, icon: "edit", tone: signCount ? "amber" : "slate", view: "signing", visible: canReadSigning },
     {
-      label: "Approval",
-      detail: canApproveEstimates && canApproveProcurement ? "Estimate และ PR" : canApproveEstimates ? "อนุมัติ Estimate" : "อนุมัติ PR",
+      label: "Nav.approvals",
+      detail: "Approvals.cardDetail",
       count: approvalCount,
       icon: "checkCircle",
       tone: approvalCount ? "amber" : "slate",
-      view: approvalRequisitions.length || !canApproveEstimates ? "approvals" : "estimates",
-      visible: canApproveEstimates || canApproveProcurement,
+      view: "approval-inbox",
+      visible: approvals !== null,
     },
     { label: "PR", detail: "ใบขอซื้อที่เปิดอยู่", count: openPr.length, icon: "package", tone: "blue", view: "purchase", visible: canReadProcurement },
     { label: "PO", detail: "คำสั่งซื้อที่ยังเปิด", count: openPo.length, icon: "truck", tone: duePo.length ? "amber" : "violet", view: "pos", visible: canReadProcurement },
@@ -614,7 +612,20 @@ export function ProductionDashboard({
                 <Icon name="chevronRight" />
               </button>
             ) : null}
-            {signCount ? (
+            {approvals && approvalCount ? (
+              <button type="button" onClick={() => onNavigate("approval-inbox")}>
+                <span className="attention-icon amber">
+                  <Icon name="checkCircle" />
+                </span>
+                <span>
+                  <strong>{t("Nav.approvals")}</strong>
+                  <small>{approvals.overdue ? t("Approvals.overdueCount").replace("{n}", String(approvals.overdue)) : t("Approvals.cardDetail")}</small>
+                </span>
+                <b>{approvalCount}</b>
+                <Icon name="chevronRight" />
+              </button>
+            ) : null}
+            {!approvals && signCount ? (
               <button type="button" onClick={() => onNavigate("signing")}>
                 <span className="attention-icon amber">
                   <Icon name="edit" />
@@ -624,32 +635,6 @@ export function ProductionDashboard({
                   <small>{t("ตรวจและลงนาม")}</small>
                 </span>
                 <b>{signCount}</b>
-                <Icon name="chevronRight" />
-              </button>
-            ) : null}
-            {bootstrap.counts.approvals ? (
-              <button type="button" onClick={() => onNavigate("estimates")}>
-                <span className="attention-icon amber">
-                  <Icon name="checkCircle" />
-                </span>
-                <span>
-                  <strong>{t("Estimate รออนุมัติ")}</strong>
-                  <small>{t("ตรวจต้นทุนและตัดสินใจ")}</small>
-                </span>
-                <b>{bootstrap.counts.approvals}</b>
-                <Icon name="chevronRight" />
-              </button>
-            ) : null}
-            {approvalRequisitions.length ? (
-              <button type="button" onClick={() => onNavigate("approvals")}>
-                <span className="attention-icon amber">
-                  <Icon name="checkCircle" />
-                </span>
-                <span>
-                  <strong>{t("PR รออนุมัติ")}</strong>
-                  <small>{t("ตรวจวงเงินและความจำเป็น")}</small>
-                </span>
-                <b>{approvalRequisitions.length}</b>
                 <Icon name="chevronRight" />
               </button>
             ) : null}
@@ -701,7 +686,13 @@ export function ProductionDashboard({
       <Panel title="ภาพรวมกระบวนการทำงาน" subtitle="กดที่แต่ละขั้นตอนเพื่อเปิดรายการที่เกี่ยวข้อง" className="dashboard-workflow-panel">
         <div className="dashboard-workflow">
           {visibleWorkflow.map((item, index) => (
-            <button type="button" key={item.label} className={`dashboard-flow-card ${item.tone}`} onClick={() => onNavigate(item.view)}>
+            <button
+              type="button"
+              key={item.label}
+              className={`dashboard-flow-card ${item.tone}`}
+              data-guide={item.view === "approval-inbox" ? "dashboard.approvals" : undefined}
+              onClick={() => onNavigate(item.view)}
+            >
               <span className="flow-index">{String(index + 1).padStart(2, "0")}</span>
               <span className="flow-icon">
                 <Icon name={item.icon} />
@@ -710,7 +701,7 @@ export function ProductionDashboard({
                 <strong>{t(item.label)}</strong>
                 <small>{t(item.detail)}</small>
               </span>
-              <span className="flow-count">{loading && ["Sign", "PR", "PO", "รับของ"].includes(item.label) ? "…" : item.count}</span>
+              <span className="flow-count">{(loading && ["Sign", "PR", "PO", "รับของ"].includes(item.label)) || (item.view === "approval-inbox" && approvals?.count == null) ? "…" : item.count}</span>
               <Icon name="chevronRight" className="flow-arrow" />
             </button>
           ))}

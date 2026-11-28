@@ -171,8 +171,10 @@ test("named approvers see the Approvals menu, its count, the dashboard queue and
   assert.match(shell, /\(!item\.permission \|\| permissions\.includes\(item\.permission\) \|\| \(item\.orPurchaseApprover === true && approvesPurchases\(access\)\)\)/);
   assert.match(shell, /if \(!bootstrap \|\| !\(approvesPurchases\(bootstrap\) \|\| bootstrap\.permissions\.includes\("inventory\.adjust"\)\)\) return;/);
   assert.match(shell, /duties=\{guideDuties\}/);
-  assert.match(core, /const canApproveEstimates = approvesEstimates\(bootstrap\);/);
-  assert.match(core, /const canApproveProcurement = approvesPurchases\(bootstrap\);/);
+  // The dashboard's approval entry is the unified Approvals inbox since 2026-11-28: the shell shows it to whoever sees the
+  // menu entry (approvers.ts seesApprovalInbox, which reads approvesPurchases and approvesEstimates) with the inbox's count.
+  assert.match(shell, /const approvalEntry = seesApprovalInbox\(bootstrap\) \? \{ count: approvalSummary\?\.total \?\? null, overdue: approvalSummary\?\.overdue \?\? 0 \} : null;/);
+  assert.match(core, /visible: approvals !== null,/);
   assert.match(material, /useEndpoint<PurchaseRequisition\[\]>\(approvesPurchases\(bootstrap\) \? "\/api\/v1\/purchase-requisitions\/\?waitingForMe=true" : null, EMPTY\)/);
   assert.match(executive, /\.\.\.\(approvesEstimates\(bootstrap\)\s*\?\s*estimates\s*\.filter\(\(e\) => e\.status === "Engineering Review"\)/);
   // A listed estimate approver may also send an approved estimate to the ERP again.
