@@ -218,7 +218,14 @@ test("the status vocabulary is identical in the API and the schema", async () =>
 });
 
 test("the site visit screens are API-backed and permission-filtered", async () => {
-  const [screen, client, shell] = await Promise.all([read("app/system/production/SiteVisitScreens.tsx"), read("app/system/api-client.ts"), read("app/system/ProductionApp.tsx")]);
+  const [detail, kit, client, shell] = await Promise.all([
+    read("app/system/production/SiteVisitScreens.tsx"),
+    // The request list, My Assignments' list and the reference data are on @tomas-tc/ui since 2026-11-28.
+    read("app/system/tomas-ui/SiteVisitPages.tsx"),
+    read("app/system/api-client.ts"),
+    read("app/system/ProductionApp.tsx"),
+  ]);
+  const screen = `${detail}\n${kit}`;
 
   // The production screens must never reach for the demo dataset.
   assert.doesNotMatch(screen, /from ["'][^"']*(?:\/data|\/calc|\/store|\/matstore|\/session)["']/);
@@ -234,9 +241,9 @@ test("the site visit screens are API-backed and permission-filtered", async () =
     "Engineering Dashboard",
     "Pre-visit brief",
     "My Assignments",
-    "Visit Master Data",
-    "Checklist Templates",
-    "Engineer Skills",
+    "Site Visit Reference Data",
+    "Sales.ref.checklists",
+    "Sales.ref.profiles",
     "Site visit report",
   ]) {
     assert.ok(screen.includes(label), `the production module is missing the '${label}' screen`);
@@ -268,7 +275,8 @@ test("the site visit screens are API-backed and permission-filtered", async () =
   }
 
   // The shell filters the new menus by permission rather than by role name.
-  assert.match(screen, /tab === "preparation".*ProductionSalesIntake/);
+  assert.match(detail, /tab === "preparation".*ProductionSalesIntake/);
+  assert.match(detail, /const SiteVisitListPage = lazy\(\(\) => import\("\.\.\/tomas-ui\/SiteVisitPages"\)/);
   assert.match(screen, /relatedInquiryId: inquiry\?\.id/);
   assert.match(shell, /view: "site-visits", label: "Site Visit", icon: "truck", permission: "visit\.read"/);
   assert.match(shell, /view: "my-assignments", label: "My Assignments", icon: "play", permission: "visit\.read"/);

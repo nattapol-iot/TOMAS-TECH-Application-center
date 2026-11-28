@@ -65,6 +65,21 @@ export function useScreenPlace(): [string[], (path: readonly (string | number | 
   return [opened, place];
 }
 
+/**
+ * Call it just before a list opens one of its records (sales lean 2026-11-28: "กดกลับแล้วยังคงตัวกรองเดิม"). The search,
+ * filters and page on show become the place the screen reopens on, as if from a link, so the list that remounts after
+ * Back from the record reads them again instead of the person's remembered defaults.
+ */
+export function useKeepListPlace(): () => void {
+  const link = useContext(ScreenLinkContext);
+  return useCallback(() => {
+    if (!link) return;
+    const state = current(link);
+    state.opened = { ...state.params };
+    state.fromLink = true;
+  }, [link]);
+}
+
 /** An id in the place, e.g. 42 from ["plan", "42"]; null when it is missing or not a positive whole number. */
 export const placeId = (path: readonly string[], index: number) => (/^[1-9]\d{0,15}$/.test(path[index] ?? "") ? Number(path[index]) : null);
 

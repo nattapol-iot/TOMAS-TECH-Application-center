@@ -14,7 +14,7 @@ import { useT as useStaticCopy } from "../i18n";
 
 import { LocalizedText } from "../LocalizedText";
 import { currentLocale, useT as useUiText } from "../i18n";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   acknowledgeVisitReport,
   assignVisitEngineer,
@@ -27,18 +27,14 @@ import {
   createInquiryFromVisit,
   createSalesIntake,
   createSiteVisit,
-  deleteEngineerAvailability,
-  deleteEngineerSkill,
   deleteIntakeAttachment,
   downloadIntakeAttachment,
   downloadVisitAttachment,
   listSalesIntakes,
   listInquiries,
-  listSiteVisits,
   loadEngineerCandidates,
   loadEngineeringVisitDashboard,
   loadManagementVisitDashboard,
-  loadMyAssignments,
   loadPreVisitBrief,
   loadSalesIntake,
   loadSalesVisitDashboard,
@@ -50,17 +46,11 @@ import {
   respondToAssignment,
   reviewVisitReport,
   recordVisitConfirmation,
-  saveChecklistTemplate,
-  saveEngineerAvailability,
-  saveEngineerSkill,
   saveSalesIntake,
-  saveSlaPolicy,
   saveVisitActionItem,
   saveVisitChecklist,
   saveVisitFinding,
   saveVisitReport,
-  saveVisitSkill,
-  saveVisitType,
   submitTechnicalReview,
   submitVisitReport,
   uploadIntakeAttachment,
@@ -73,7 +63,6 @@ import {
   type EngineerCandidateRecord,
   type EngineeringVisitDashboard,
   type ManagementVisitDashboard,
-  type MyAssignmentRecord,
   type PagedResult,
   type PreVisitBriefRecord,
   type SalesIntakeDetail,
@@ -82,7 +71,6 @@ import {
   type SaveChecklistResponseInput,
   type SaveSalesIntakeInput,
   type SiteVisitDetail,
-  type SiteVisitSummary,
   type VisitMasterData,
 } from "../api-client";
 import {
@@ -114,6 +102,11 @@ import { canRecordSurvey, surveyAnswerComplete, reportEvidence, fillReportEviden
 import "./site-visit-workspace.css";
 import { DateInput } from "../DateInput";
 import { ESTIMATE_OWNER_ROLES, hasRole } from "../../../backend-node/src/user-roles";
+
+/* The list pages on @tomas-tc/ui (sales lean 2026-11-28), loaded on first use so the kit stays out of this module's chunk. */
+const SiteVisitListPage = lazy(() => import("../tomas-ui/SiteVisitPages").then((m) => ({ default: m.SiteVisitListPage })));
+const MyAssignmentsPage = lazy(() => import("../tomas-ui/SiteVisitPages").then((m) => ({ default: m.MyAssignmentsPage })));
+const VisitReferencePage = lazy(() => import("../tomas-ui/SiteVisitPages").then((m) => ({ default: m.VisitReferencePage })));
 
 type Props = {
   bootstrap: BootstrapData;
@@ -222,21 +215,6 @@ function WorkflowTimeline({ steps, current }: { steps: string[]; current: string
 const INTAKE_FLOW = ["Draft", "Pending Technical Review", "Ready to Schedule", "Scheduled", "Completed", "Closed"];
 
 const INTAKE_STATUSES = ["Draft", "Pending Technical Review", "More Information Required", "Ready to Schedule", "Scheduled", "Completed", "On Hold", "Cancelled", "Closed"];
-const VISIT_STATUSES = [
-  "Tentative",
-  "Pending Engineer Confirmation",
-  "Pending Customer Confirmation",
-  "Confirmed",
-  "In Progress",
-  "Report Pending",
-  "Report Under Review",
-  "Completed",
-  "On Hold",
-  "Reschedule Requested",
-  "Cancelled",
-  "Customer No-show",
-  "Closed",
-];
 
 const INTAKE_SOURCES = ["Email", "Phone", "Meeting", "Existing Customer", "Referral", "Website", "Other"];
 const CHANNELS = ["Email", "Phone", "LINE", "Meeting", "Customer Portal", "Other"];
@@ -2589,16 +2567,27 @@ function RequestVisitDrawer({
    2 — Site Visit workspace
    ========================================================================== */
 
-const EMPTY_VISIT_PAGE: PagedResult<SiteVisitSummary> = { items: [], page: 1, pageSize: 10, total: 0 };
-
 export function ProductionSiteVisits(props: Props & { initialVisitId?: number | null }) {
   const t = useT();
   const [tab, setTab] = useState<"requests" | "calendar" | "dashboard" | "preparation">("requests");
   const [openId, setOpenId] = useLinkedState("open", props.initialVisitId ?? null, idLink, { remember: false });
+  // The list's Assign engineer / Schedule & confirm opens the visit on that step.
+  const [openTab, setOpenTab] = useState<"assignment" | "schedule" | undefined>(undefined);
   const canRead = props.bootstrap.permissions.includes("visit.read");
 
   if (!canRead) return <NoPermission what="'visit.read'" />;
-  if (openId) return <SiteVisitDetailScreen {...props} id={openId} onBack={() => setOpenId(null)} />;
+  if (openId)
+    return (
+      <SiteVisitDetailScreen
+        {...props}
+        id={openId}
+        initialTab={openTab}
+        onBack={() => {
+          setOpenTab(undefined);
+          setOpenId(null);
+        }}
+      />
+    );
 
   return (
     <>
@@ -2613,266 +2602,21 @@ export function ProductionSiteVisits(props: Props & { initialVisitId?: number | 
         onChange={setTab}
       />
       <div style={{ marginTop: 14 }}>
-        {tab === "requests" ? <VisitList {...props} onOpen={setOpenId} /> : null}
+        {tab === "requests" ? (
+          <Suspense fallback={<Loading />}>
+            <SiteVisitListPage
+              bootstrap={props.bootstrap}
+              onOpen={(id, step) => {
+                setOpenTab(step);
+                setOpenId(id);
+              }}
+            />
+          </Suspense>
+        ) : null}
         {tab === "preparation" ? <ProductionSalesIntake {...props} openVisit={setOpenId} /> : null}
         {tab === "calendar" ? <VisitCalendar {...props} onOpen={setOpenId} /> : null}
         {tab === "dashboard" ? <EngineeringDashboard {...props} onOpen={setOpenId} /> : null}
       </div>
-    </>
-  );
-}
-
-function VisitList({ bootstrap, onOpen }: Props & { onOpen: (id: number) => void }) {
-  const uiText = useUiText();
-  const t = useT();
-  const master = useMasterData(true);
-  const [result, setResult] = useState(EMPTY_VISIT_PAGE);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("All status");
-  const [customer, setCustomer] = useState("All customers");
-  const [engineer, setEngineer] = useState("All engineers");
-  const [unassigned, setUnassigned] = useState(false);
-  const [reportOverdue, setReportOverdue] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const customerId = bootstrap.customers.find((item) => item.code === customer)?.id;
-  const engineerId = bootstrap.team.find((item) => item.name === engineer)?.id;
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      setResult(
-        await listSiteVisits({
-          page,
-          pageSize,
-          search,
-          status: status === "All status" ? undefined : status,
-          customerId,
-          engineerId,
-          unassigned: unassigned || undefined,
-          reportOverdue: reportOverdue || undefined,
-        }),
-      );
-    } catch (requestError) {
-      setError(toError(requestError));
-    } finally {
-      setLoading(false);
-    }
-  }, [page, pageSize, search, status, customerId, engineerId, unassigned, reportOverdue]);
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void load();
-    }, 220);
-    return () => window.clearTimeout(timer);
-  }, [load]);
-  const pageCount = Math.max(1, Math.ceil(result.total / Math.max(1, result.pageSize)));
-  const resetPage = () => setPage(1);
-
-  return (
-    <>
-      <PageHeader eyebrow="ENGINEERING" title={t("Site Visit Requests")} subtitle={t("Every requested, scheduled and completed visit, with who is going and whether the report has landed.")} />
-      <Toolbar>
-        <div style={{ minWidth: 300, flex: 1 }}>
-          <label className="search-field">
-            <Icon name="search" />
-            <input
-              maxLength={200}
-              value={search}
-              placeholder={t("Search visit no., intake no., subject or customer…")}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                resetPage();
-              }}
-            />
-            {search ? (
-              <button type="button" onClick={() => setSearch("")} aria-label={t("Clear search")}>
-                <Icon name="x" />
-              </button>
-            ) : null}
-          </label>
-        </div>
-        <Select
-          link="status"
-          label={t("Status")}
-          value={status}
-          onChange={(value) => {
-            setStatus(value);
-            resetPage();
-          }}
-          options={["All status", ...VISIT_STATUSES]}
-        />
-        <Select
-          link="customer"
-          label={t("Customer")}
-          value={customer}
-          onChange={(value) => {
-            setCustomer(value);
-            resetPage();
-          }}
-          options={["All customers", ...bootstrap.customers.map((item) => item.code)]}
-        />
-        <Select
-          link="engineer"
-          label={t("Engineer")}
-          value={engineer}
-          onChange={(value) => {
-            setEngineer(value);
-            resetPage();
-          }}
-          options={["All engineers", ...bootstrap.team.map((item) => item.name)]}
-        />
-        <button
-          className={unassigned ? "btn primary" : "btn ghost"}
-          type="button"
-          onClick={() => {
-            setUnassigned((value) => !value);
-            resetPage();
-          }}
-        >
-          <Icon name="users" />
-          {t("Unassigned")}
-        </button>
-        <button
-          className={reportOverdue ? "btn primary" : "btn ghost"}
-          type="button"
-          onClick={() => {
-            setReportOverdue((value) => !value);
-            resetPage();
-          }}
-        >
-          <Icon name="alertTriangle" />
-          {t("Report overdue")}
-        </button>
-      </Toolbar>
-      <StatusLegend items={VISIT_STATUSES.map((label) => ({ label }))} />
-      {error ? (
-        <LoadError
-          message={error}
-          retry={() => {
-            void load();
-          }}
-        />
-      ) : null}
-      {master.error ? (
-        <LoadError
-          message={master.error}
-          retry={() => {
-            void master.reload();
-          }}
-        />
-      ) : null}
-      <Panel title={`${result.total} ${t("site visits")}`} flush>
-        <GridControls
-          hideSearch
-          pageSize={pageSize}
-          onPageSize={(size) => {
-            setPageSize(size);
-            setPage(1);
-          }}
-          search={search}
-          onSearch={(value) => {
-            setSearch(value);
-            setPage(1);
-          }}
-        />
-        {result.items.length ? (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>{t("Visit No.")}</th>
-                  <th>{t("Intake")}</th>
-                  <th>{t("Customer / Site")}</th>
-                  <th>{t("Purpose")}</th>
-                  <th>{t("Scheduled")}</th>
-                  <th>{t("Team")}</th>
-                  <th>{t("Skill match")}</th>
-                  <th>{t("Confirmed")}</th>
-                  <th>{t("Report SLA")}</th>
-                  <th>{t("Status")}</th>
-                  <th aria-label={uiText("Action")} />
-                </tr>
-              </thead>
-              <tbody>
-                {result.items.map((visit) => (
-                  <tr key={visit.id} className="clickable" onClick={() => onOpen(visit.id)}>
-                    <td>
-                      <strong className="mono">{visit.number}</strong>
-                    </td>
-                    <td className="mono muted">{visit.intakeNumber}</td>
-                    <td>
-                      <div className="cell-primary">
-                        <strong>{visit.customerName}</strong>
-                        <span>{visit.siteName || visit.subject}</span>
-                      </div>
-                    </td>
-                    <td>{visit.visitTypeName}</td>
-                    <td>
-                      {visit.scheduledStart ? (
-                        <>
-                          {formatDate(visit.scheduledStart)}
-                          <br />
-                          <small className="muted">
-                            {formatTime(visit.scheduledStart)} – {formatTime(visit.scheduledEnd)}
-                          </small>
-                        </>
-                      ) : (
-                        <span className="muted">{t("Not scheduled")}</span>
-                      )}
-                    </td>
-                    <td>
-                      {visit.engineerNames || <Badge tone="red">{t("Unassigned")}</Badge>}
-                      <small className="muted">
-                        {" "}
-                        {visit.acceptedCount}
-                        <LocalizedText text={"of"} />
-                        {visit.assignedCount} {t("accepted")}
-                      </small>
-                    </td>
-                    <td>
-                      <Badge tone={matchTone(visit.skillMatchPercent)}>{`${visit.skillMatchPercent}%`}</Badge>
-                    </td>
-                    <td>
-                      <Badge tone={visit.engineerConfirmed ? "green" : "slate"}>
-                        <LocalizedText text={"E"} />
-                      </Badge>
-                      <Badge tone={visit.customerConfirmed ? "green" : "slate"}>
-                        <LocalizedText text={"C"} />
-                      </Badge>
-                    </td>
-                    <td>
-                      <Badge tone={slaTone(visit.reportSlaState)}>{t(slaLabel(visit.reportSlaState))}</Badge>
-                    </td>
-                    <td>
-                      <Badge tone={toneOf(visit.status)}>{visit.status}</Badge>
-                    </td>
-                    <td>
-                      <span className="row-action">
-                        <Icon name="chevronRight" />
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <Pagination
-              page={result.page}
-              pageCount={pageCount}
-              from={(result.page - 1) * result.pageSize + 1}
-              to={Math.min(result.page * result.pageSize, result.total)}
-              total={result.total}
-              onPage={setPage}
-            />
-          </div>
-        ) : loading ? (
-          <Loading />
-        ) : (
-          <EmptyState icon="calendar" title={t("No site visit matches the filter")} message={t("A visit is created from an intake once technical review is complete.")} />
-        )}
-      </Panel>
     </>
   );
 }
@@ -3293,11 +3037,11 @@ function EngineeringDashboard({ onOpen }: Props & { onOpen: (id: number) => void
 
 type VisitTab = "overview" | "assignment" | "schedule" | "brief" | "execution" | "report" | "links" | "activity";
 
-function SiteVisitDetailScreen({ bootstrap, notify, id, onBack, openInquiry }: Props & { id: number; onBack: () => void }) {
+function SiteVisitDetailScreen({ bootstrap, notify, id, onBack, openInquiry, initialTab }: Props & { id: number; onBack: () => void; initialTab?: VisitTab }) {
   const [parentIntake, setParentIntake] = useState<SalesIntakeDetail | null>(null);
   const t = useT();
   const [visit, setVisit] = useState<SiteVisitDetail | null>(null);
-  const [tab, setTab] = useState<VisitTab>("overview");
+  const [tab, setTab] = useState<VisitTab>(initialTab ?? "overview");
   const initialStageSet = useRef(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -3318,7 +3062,8 @@ function SiteVisitDetailScreen({ bootstrap, notify, id, onBack, openInquiry }: P
       const loaded = await loadSiteVisit(id);
       setVisit(loaded);
       if (!initialStageSet.current) {
-        setTab(loaded.report ? "report" : loaded.status === "In Progress" ? "execution" : "overview");
+        // Opened on a step from the list (Assign engineer, Schedule & confirm): stay there; otherwise the visit's own stage.
+        if (!initialTab) setTab(loaded.report ? "report" : loaded.status === "In Progress" ? "execution" : "overview");
         initialStageSet.current = true;
       }
       if (bootstrap.permissions.includes("intake.read")) setParentIntake(await loadSalesIntake(loaded.intakeId));
@@ -3327,7 +3072,7 @@ function SiteVisitDetailScreen({ bootstrap, notify, id, onBack, openInquiry }: P
     } finally {
       setLoading(false);
     }
-  }, [id, bootstrap.permissions]);
+  }, [id, bootstrap.permissions, initialTab]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void load();
@@ -6352,31 +6097,9 @@ function ActionItemDrawer({ visit, bootstrap, onClose, onDone }: { visit: SiteVi
 
 export function ProductionMyAssignments(props: Props) {
   const t = useT();
-  const [rows, setRows] = useState<MyAssignmentRecord[]>([]);
   const [openId, setOpenId] = useLinkedState("open", null, idLink, { remember: false });
   const [visit, setVisit] = useState<SiteVisitDetail | null>(null);
-  const [includeClosed, setIncludeClosed] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [respondTo, setRespondTo] = useState<MyAssignmentRecord | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      setRows(await loadMyAssignments({ includeClosed }));
-    } catch (requestError) {
-      setError(toError(requestError));
-    } finally {
-      setLoading(false);
-    }
-  }, [includeClosed]);
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void load();
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [load]);
 
   const openVisit = useCallback(
     async (visitId: number) => {
@@ -6411,11 +6134,20 @@ export function ProductionMyAssignments(props: Props) {
           onClick={() => {
             setOpenId(null);
             setVisit(null);
+            setError("");
           }}
         >
           <Icon name="arrowLeft" />
           {t("My Assignments")}
         </button>
+        {error ? (
+          <LoadError
+            message={error}
+            retry={() => {
+              void openVisit(openId);
+            }}
+          />
+        ) : null}
         {visit ? (
           <>
             <PageHeader
@@ -6438,15 +6170,8 @@ export function ProductionMyAssignments(props: Props) {
                 ) : undefined
               }
             />
-            <Tabs
-              tabs={[
-                { id: "work", label: t("On site") },
-                { id: "brief", label: t("Brief") },
-                { id: "report", label: t("Report") },
-              ]}
-              active="work"
-              onChange={() => undefined}
-            />
+            {/* On site, the brief and the report follow each other on one page (a phone scrolls); the tab row that
+                looked clickable but did nothing was removed (sales lean 2026-11-28). */}
             <div style={{ marginTop: 14 }}>
               <ExecutionTab
                 visit={visit}
@@ -6454,7 +6179,6 @@ export function ProductionMyAssignments(props: Props) {
                 handheld
                 reload={async () => {
                   await openVisit(visit.id);
-                  await load();
                 }}
               />
               <div style={{ height: 14 }} />
@@ -6466,7 +6190,6 @@ export function ProductionMyAssignments(props: Props) {
                 notify={props.notify}
                 reload={async () => {
                   await openVisit(visit.id);
-                  await load();
                 }}
               />
             </div>
@@ -6477,200 +6200,15 @@ export function ProductionMyAssignments(props: Props) {
       </>
     );
 
-  const groups: [string, MyAssignmentRecord[]][] = [
-    [t("Waiting for your answer"), rows.filter((row) => row.assignmentStatus === "Proposed")],
-    [t("Today"), rows.filter((row) => row.assignmentStatus === "Accepted" && row.scheduledStart && businessDate(new Date(row.scheduledStart)) === today())],
-    [t("Upcoming"), rows.filter((row) => row.assignmentStatus === "Accepted" && row.scheduledStart && businessDate(new Date(row.scheduledStart)) > today())],
-    [t("Report outstanding"), rows.filter((row) => row.reportSlaState === "overdue" || row.reportSlaState === "due_soon" || row.reportSlaState === "on_track")],
-    [
-      t("Everything else"),
-      rows.filter(
-        (row) =>
-          row.assignmentStatus !== "Proposed" &&
-          !(row.assignmentStatus === "Accepted" && row.scheduledStart && businessDate(new Date(row.scheduledStart)) >= today()) &&
-          row.reportSlaState === "not_applicable",
-      ),
-    ],
-  ];
-
   return (
-    <>
-      <PageHeader
-        eyebrow="ENGINEER"
-        title={t("My Assignments")}
-        subtitle={t("Accept the job, check in when you arrive, and write the report before the clock runs out.")}
-        actions={
-          <button className={includeClosed ? "btn primary" : "btn ghost"} type="button" onClick={() => setIncludeClosed((value) => !value)}>
-            <Icon name="eye" />
-            {t("Include closed")}
-          </button>
-        }
+    <Suspense fallback={<Loading />}>
+      <MyAssignmentsPage
+        notify={props.notify}
+        onOpen={(visitId) => {
+          void openVisit(visitId);
+        }}
       />
-      {error ? (
-        <LoadError
-          message={error}
-          retry={() => {
-            void load();
-          }}
-        />
-      ) : null}
-      {loading ? (
-        <Loading />
-      ) : rows.length === 0 ? (
-        <EmptyState icon="calendar" title={t("Nothing assigned to you")} message={t("Assignments appear here as soon as a coordinator places you on a visit.")} />
-      ) : (
-        groups
-          .filter(([, list]) => list.length > 0)
-          .map(([label, list]) => (
-            <div key={label}>
-              <Panel title={`${label} (${list.length})`} flush>
-                <div className="assignment-list">
-                  {list.map((row) => (
-                    <div className="assignment-card" key={row.assignmentId}>
-                      <div className="assignment-card-head">
-                        <div>
-                          <strong className="mono">{row.visitNumber}</strong>
-                          <Badge tone={toneOf(row.visitStatus)}>{row.visitStatus}</Badge>
-                          <Badge tone={row.assignmentStatus === "Accepted" ? "green" : row.assignmentStatus === "Declined" ? "red" : "amber"}>{row.assignmentStatus}</Badge>
-                          <Pill>{t(row.assignmentRole)}</Pill>
-                        </div>
-                        <Badge tone={matchTone(row.skillMatchPercent)}>{`${row.skillMatchPercent}%`}</Badge>
-                      </div>
-                      <div className="assignment-card-body">
-                        <strong>{row.customerName}</strong>
-                        <span>{row.subject}</span>
-                        <span className="muted">
-                          {row.siteName} <LocalizedText text={"·"} /> {row.siteAddress}
-                        </span>
-                        <span className="muted">
-                          <Icon name="calendar" />
-                          {row.scheduledStart ? `${formatDateTime(row.scheduledStart)} → ${formatTime(row.scheduledEnd)}` : t("Not scheduled")}
-                        </span>
-                        <span className="muted">
-                          <Icon name="user" />
-                          {row.contactName} <LocalizedText text={"·"} /> {row.contactPhone}
-                        </span>
-                        {row.reportDueAt ? (
-                          <span className={row.reportSlaState === "overdue" ? "red-text" : "muted"}>
-                            <Icon name="file" />
-                            {t("Report due")} {formatDateTime(row.reportDueAt)} <LocalizedText text={"·"} /> {t(slaLabel(row.reportSlaState))}
-                          </span>
-                        ) : null}
-                      </div>
-                      <div className="assignment-card-foot">
-                        {row.assignmentStatus === "Proposed" ? (
-                          <button className="btn primary big" type="button" data-guide="visit.respond" onClick={() => setRespondTo(row)}>
-                            <Icon name="check" />
-                            {t("Accept or decline")}
-                          </button>
-                        ) : null}
-                        {row.contactPhone ? (
-                          <a className="btn default big" href={`tel:${row.contactPhone}`}>
-                            <Icon name="user" />
-                            {t("Call site")}
-                          </a>
-                        ) : null}
-                        <button
-                          className="btn primary big"
-                          type="button"
-                          data-guide="visit.open"
-                          onClick={() => {
-                            void openVisit(row.visitId);
-                          }}
-                        >
-                          <Icon name="arrowRight" />
-                          {row.checkedInAt && !row.checkedOutAt ? t("Continue on site") : t("Open visit")}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </Panel>
-              <div style={{ height: 14 }} />
-            </div>
-          ))
-      )}
-      {respondTo ? (
-        <MyResponseModal
-          row={respondTo}
-          onClose={() => setRespondTo(null)}
-          onDone={async (message) => {
-            props.notify(message);
-            setRespondTo(null);
-            await load();
-          }}
-        />
-      ) : null}
-    </>
-  );
-}
-
-function MyResponseModal({ row, onClose, onDone }: { row: MyAssignmentRecord; onClose: () => void; onDone: (message: string) => Promise<void> }) {
-  const t = useT();
-  const [response, setResponse] = useState("Accepted");
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  const submit = async () => {
-    setBusy(true);
-    setError("");
-    try {
-      await respondToAssignment(row.visitId, row.assignmentId, {
-        response,
-        note: note || undefined,
-        rowVersion: row.assignmentRowVersion,
-      });
-      await onDone(`${row.visitNumber}: ${t(response)}`);
-    } catch (requestError) {
-      setError(toError(requestError));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Modal
-      title={t("Respond to assignment")}
-      subtitle={`${row.visitNumber} · ${row.customerName}`}
-      onClose={onClose}
-      footer={
-        <>
-          <button className="btn default" type="button" onClick={onClose}>
-            {t("Cancel")}
-          </button>
-          <button
-            className="btn primary big"
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              void submit();
-            }}
-          >
-            <Icon name="check" />
-            {busy ? t("Saving…") : t("Send")}
-          </button>
-        </>
-      }
-    >
-      {error ? (
-        <div className="callout error" role="alert">
-          <Icon name="alertTriangle" />
-          <span>{error}</span>
-        </div>
-      ) : null}
-      <p>{row.scheduledStart ? `${formatDateTime(row.scheduledStart)} → ${formatTime(row.scheduledEnd)}` : t("This visit has no time yet.")}</p>
-      <div className="seg-control" role="group" aria-label={t("Response")}>
-        {["Accepted", "Declined", "Information Requested", "New Time Proposed"].map((value) => (
-          <button key={value} type="button" className={response === value ? "active" : ""} aria-pressed={response === value} onClick={() => setResponse(value)}>
-            {t(value)}
-          </button>
-        ))}
-      </div>
-      <Field label={t("Note")} hint={t("Required when declining or asking for information")}>
-        <textarea rows={3} maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} />
-      </Field>
-    </Modal>
+    </Suspense>
   );
 }
 
@@ -6679,1013 +6217,11 @@ function MyResponseModal({ row, onClose, onDone }: { row: MyAssignmentRecord; on
    ========================================================================== */
 
 export function ProductionVisitMasterData(props: Props) {
-  const t = useT();
   const master = useMasterData(true);
-  const [tab, setTab] = useState<"types" | "skills" | "checklists" | "sla" | "profiles" | "availability">("types");
-  const canAdmin = props.bootstrap.permissions.includes("visit.admin");
-
   if (!props.bootstrap.permissions.includes("visit.read")) return <NoPermission what="'visit.read'" />;
-
   return (
-    <>
-      <PageHeader
-        eyebrow="ADMINISTRATION"
-        title={t("Visit Master Data")}
-        subtitle={t("Visit purposes, skills, checklists, service levels, engineer profiles and unavailability.")}
-        meta={canAdmin ? <Badge tone="green">{t("You may edit")}</Badge> : <Badge tone="slate">{t("Read only")}</Badge>}
-      />
-      {master.error ? (
-        <LoadError
-          message={master.error}
-          retry={() => {
-            void master.reload();
-          }}
-        />
-      ) : null}
-      <Tabs
-        tabs={[
-          { id: "types", label: t("Visit Types") },
-          { id: "skills", label: t("Skills") },
-          { id: "checklists", label: t("Checklist Templates") },
-          { id: "sla", label: t("SLA") },
-          { id: "profiles", label: t("Engineer Skills") },
-          { id: "availability", label: t("Availability") },
-        ]}
-        active={tab}
-        onChange={setTab}
-      />
-      <div style={{ marginTop: 14 }}>
-        {!master.data ? (
-          <Loading />
-        ) : (
-          <>
-            {tab === "types" ? <VisitTypeAdmin data={master.data} canAdmin={canAdmin} notify={props.notify} reload={master.reload} /> : null}
-            {tab === "skills" ? <SkillAdmin data={master.data} canAdmin={canAdmin} notify={props.notify} reload={master.reload} /> : null}
-            {tab === "checklists" ? <ChecklistAdmin data={master.data} canAdmin={canAdmin} notify={props.notify} reload={master.reload} /> : null}
-            {tab === "sla" ? <SlaAdmin data={master.data} canAdmin={canAdmin} notify={props.notify} reload={master.reload} /> : null}
-            {tab === "profiles" ? <EngineerSkillAdmin data={master.data} bootstrap={props.bootstrap} canAdmin={canAdmin} notify={props.notify} reload={master.reload} /> : null}
-            {tab === "availability" ? <AvailabilityAdmin data={master.data} bootstrap={props.bootstrap} canAdmin={canAdmin} notify={props.notify} reload={master.reload} /> : null}
-          </>
-        )}
-      </div>
-    </>
-  );
-}
-
-type AdminProps = {
-  data: VisitMasterData;
-  canAdmin: boolean;
-  notify: (message: string) => void;
-  reload: () => Promise<void>;
-};
-
-function VisitTypeAdmin({ data, canAdmin, notify, reload }: AdminProps) {
-  const uiText = useUiText();
-  const t = useT();
-  const [editing, setEditing] = useState<VisitMasterData["visitTypes"][number] | null>(null);
-  const [creating, setCreating] = useState(false);
-  const row =
-    editing ??
-    (creating
-      ? {
-          id: 0,
-          code: "",
-          nameEn: "",
-          nameTh: "",
-          nameJa: "",
-          description: "",
-          defaultDurationMinutes: 240,
-          defaultEngineerCount: 1,
-          requiresManagerApproval: false,
-          sortOrder: (data.visitTypes.at(-1)?.sortOrder ?? 0) + 10,
-          isActive: true,
-          checklistTemplateId: null,
-          rowVersion: "",
-        }
-      : null);
-
-  return (
-    <>
-      <Panel
-        title={`${data.visitTypes.length} ${t("visit purposes")}`}
-        subtitle={t("A purpose carries the default duration, crew size and checklist a coordinator starts from")}
-        actions={
-          canAdmin ? (
-            <button
-              className="btn primary"
-              type="button"
-              onClick={() => {
-                setCreating(true);
-                setEditing(null);
-              }}
-            >
-              <Icon name="plus" />
-              {t("New visit type")}
-            </button>
-          ) : undefined
-        }
-        flush
-      >
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>{t("Code")}</th>
-                <th>{t("English")}</th>
-                <th>{t("Thai")}</th>
-                <th>{t("Japanese")}</th>
-                <th>{t("Duration")}</th>
-                <th>{t("Engineers")}</th>
-                <th>{t("Manager approval")}</th>
-                <th>{t("Checklist")}</th>
-                <th>{t("Active")}</th>
-                <th aria-label={uiText("Action")} />
-              </tr>
-            </thead>
-            <tbody>
-              {data.visitTypes.map((type) => (
-                <tr key={type.id}>
-                  <td>
-                    <strong className="mono">{type.code}</strong>
-                  </td>
-                  <td>{type.nameEn}</td>
-                  <td>{type.nameTh || "—"}</td>
-                  <td>{type.nameJa || "—"}</td>
-                  <td>
-                    {Math.round((type.defaultDurationMinutes / 60) * 10) / 10} {t("h")}
-                  </td>
-                  <td>{type.defaultEngineerCount}</td>
-                  <td>{type.requiresManagerApproval ? <Badge tone="amber">{t("Required")}</Badge> : "—"}</td>
-                  <td>{data.checklistTemplates.find((template) => template.id === type.checklistTemplateId)?.code ?? <span className="muted">CL_GENERAL</span>}</td>
-                  <td>
-                    <Badge tone={type.isActive ? "green" : "slate"}>{type.isActive ? t("Active") : t("Inactive")}</Badge>
-                  </td>
-                  <td>
-                    {canAdmin ? (
-                      <button
-                        className="row-action"
-                        type="button"
-                        aria-label={t("Edit")}
-                        onClick={() => {
-                          setEditing(type);
-                          setCreating(false);
-                        }}
-                      >
-                        <Icon name="edit" />
-                      </button>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Panel>
-      {row ? (
-        <VisitTypeDrawer
-          row={row}
-          onClose={() => {
-            setEditing(null);
-            setCreating(false);
-          }}
-          onDone={async (message) => {
-            notify(message);
-            setEditing(null);
-            setCreating(false);
-            await reload();
-          }}
-        />
-      ) : null}
-    </>
-  );
-}
-
-function VisitTypeDrawer({ row, onClose, onDone }: { row: VisitMasterData["visitTypes"][number]; onClose: () => void; onDone: (message: string) => Promise<void> }) {
-  const t = useT();
-  const [form, setForm] = useState(row);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const submit = async () => {
-    setBusy(true);
-    setError("");
-    try {
-      await saveVisitType({
-        code: form.code,
-        nameEn: form.nameEn,
-        nameTh: form.nameTh,
-        nameJa: form.nameJa,
-        description: form.description,
-        defaultDurationMinutes: form.defaultDurationMinutes,
-        defaultEngineerCount: form.defaultEngineerCount,
-        requiresManagerApproval: form.requiresManagerApproval,
-        sortOrder: form.sortOrder,
-        isActive: form.isActive,
-      });
-      await onDone(`${form.code} ${t("saved")}`);
-    } catch (requestError) {
-      setError(toError(requestError));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Drawer
-      title={row.id ? t("Edit visit type") : t("New visit type")}
-      subtitle={row.code || undefined}
-      width={520}
-      onClose={onClose}
-      footer={
-        <>
-          <button className="btn default" type="button" onClick={onClose}>
-            {t("Cancel")}
-          </button>
-          <button
-            className="btn primary"
-            type="button"
-            disabled={busy || !form.code.trim() || !form.nameEn.trim()}
-            onClick={() => {
-              void submit();
-            }}
-          >
-            <Icon name="check" />
-            {busy ? t("Saving…") : t("Save")}
-          </button>
-        </>
-      }
-    >
-      {error ? (
-        <div className="callout error" role="alert">
-          <Icon name="alertTriangle" />
-          <span>{error}</span>
-        </div>
-      ) : null}
-      <div className="form-grid">
-        <Field label={t("Code")} hint={t("Letters, digits, underscore. Cannot be changed once used.")}>
-          <input maxLength={40} value={form.code} readOnly={Boolean(row.id)} onChange={(event) => setForm({ ...form, code: event.target.value })} />
-        </Field>
-        <Field label={t("Sort order")}>
-          <input type="number" value={form.sortOrder} onChange={(event) => setForm({ ...form, sortOrder: Number(event.target.value) })} />
-        </Field>
-        <Field label={t("English name")} span={2}>
-          <input maxLength={200} value={form.nameEn} onChange={(event) => setForm({ ...form, nameEn: event.target.value })} />
-        </Field>
-        <Field label={t("Thai name")}>
-          <input maxLength={200} value={form.nameTh} onChange={(event) => setForm({ ...form, nameTh: event.target.value })} />
-        </Field>
-        <Field label={t("Japanese name")}>
-          <input maxLength={200} value={form.nameJa} onChange={(event) => setForm({ ...form, nameJa: event.target.value })} />
-        </Field>
-        <Field label={t("Default duration (minutes)")}>
-          <input type="number" min={15} max={10080} value={form.defaultDurationMinutes} onChange={(event) => setForm({ ...form, defaultDurationMinutes: Number(event.target.value) })} />
-        </Field>
-        <Field label={t("Default engineers")}>
-          <input type="number" min={1} max={20} value={form.defaultEngineerCount} onChange={(event) => setForm({ ...form, defaultEngineerCount: Number(event.target.value) })} />
-        </Field>
-        <Field label={t("Description")} span={2}>
-          <textarea rows={2} maxLength={1000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
-        </Field>
-      </div>
-      <label className="checkbox-row">
-        <input type="checkbox" checked={form.requiresManagerApproval} onChange={(event) => setForm({ ...form, requiresManagerApproval: event.target.checked })} />
-        <span>{t("Requires manager approval before scheduling")}</span>
-      </label>
-      <label className="checkbox-row">
-        <input type="checkbox" checked={form.isActive} onChange={(event) => setForm({ ...form, isActive: event.target.checked })} />
-        <span>{t("Active")}</span>
-      </label>
-    </Drawer>
-  );
-}
-
-function SkillAdmin({ data, canAdmin, notify, reload }: AdminProps) {
-  const uiText = useUiText();
-  const t = useT();
-  const [editing, setEditing] = useState<VisitMasterData["skills"][number] | null>(null);
-  const [creating, setCreating] = useState(false);
-  const row =
-    editing ??
-    (creating
-      ? {
-          id: 0,
-          code: "",
-          nameEn: "",
-          nameTh: "",
-          nameJa: "",
-          discipline: "General",
-          sortOrder: (data.skills.at(-1)?.sortOrder ?? 0) + 10,
-          isActive: true,
-          engineerCount: 0,
-          rowVersion: "",
-        }
-      : null);
-  const [form, setForm] = useState(row);
-  const rowKey = `${row?.id ?? 0}:${row?.code ?? ""}`;
-  useEffect(() => {
-    const timer = window.setTimeout(() => setForm(row), 0);
-    return () => window.clearTimeout(timer);
-  }, [rowKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [busy, setBusy] = useState(false);
-
-  return (
-    <>
-      <Panel
-        title={`${data.skills.length} ${t("skills")}`}
-        subtitle={t("The vocabulary used for skill matching and for engineer profiles")}
-        actions={
-          canAdmin ? (
-            <button
-              className="btn primary"
-              type="button"
-              onClick={() => {
-                setCreating(true);
-                setEditing(null);
-              }}
-            >
-              <Icon name="plus" />
-              {t("New skill")}
-            </button>
-          ) : undefined
-        }
-        flush
-      >
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>{t("Code")}</th>
-                <th>{t("English")}</th>
-                <th>{t("Thai")}</th>
-                <th>{t("Japanese")}</th>
-                <th>{t("Discipline")}</th>
-                <th>{t("Engineers holding it")}</th>
-                <th>{t("Active")}</th>
-                <th aria-label={uiText("Action")} />
-              </tr>
-            </thead>
-            <tbody>
-              {data.skills.map((skill) => (
-                <tr key={skill.id}>
-                  <td>
-                    <strong className="mono">{skill.code}</strong>
-                  </td>
-                  <td>{skill.nameEn}</td>
-                  <td>{skill.nameTh || "—"}</td>
-                  <td>{skill.nameJa || "—"}</td>
-                  <td>{skill.discipline}</td>
-                  <td>{skill.engineerCount === 0 ? <Badge tone="red">0</Badge> : skill.engineerCount}</td>
-                  <td>
-                    <Badge tone={skill.isActive ? "green" : "slate"}>{skill.isActive ? t("Active") : t("Inactive")}</Badge>
-                  </td>
-                  <td>
-                    {canAdmin ? (
-                      <button
-                        className="row-action"
-                        type="button"
-                        aria-label={t("Edit")}
-                        onClick={() => {
-                          setEditing(skill);
-                          setCreating(false);
-                        }}
-                      >
-                        <Icon name="edit" />
-                      </button>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Panel>
-      {form ? (
-        <Drawer
-          title={form.id ? t("Edit skill") : t("New skill")}
-          width={480}
-          onClose={() => {
-            setEditing(null);
-            setCreating(false);
-          }}
-          footer={
-            <>
-              <button
-                className="btn default"
-                type="button"
-                onClick={() => {
-                  setEditing(null);
-                  setCreating(false);
-                }}
-              >
-                {t("Cancel")}
-              </button>
-              <button
-                className="btn primary"
-                type="button"
-                disabled={busy || !form.code.trim() || !form.nameEn.trim()}
-                onClick={() => {
-                  setBusy(true);
-                  void saveVisitSkill({
-                    code: form.code,
-                    nameEn: form.nameEn,
-                    nameTh: form.nameTh,
-                    nameJa: form.nameJa,
-                    discipline: form.discipline,
-                    sortOrder: form.sortOrder,
-                    isActive: form.isActive,
-                  })
-                    .then(async () => {
-                      notify(`${form.code} ${t("saved")}`);
-                      setEditing(null);
-                      setCreating(false);
-                      await reload();
-                    })
-                    .catch((requestError) => notify(toError(requestError)))
-                    .finally(() => setBusy(false));
-                }}
-              >
-                <Icon name="check" />
-                {busy ? t("Saving…") : t("Save")}
-              </button>
-            </>
-          }
-        >
-          <div className="form-grid">
-            <Field label={t("Code")}>
-              <input maxLength={40} value={form.code} readOnly={Boolean(form.id)} onChange={(event) => setForm({ ...form, code: event.target.value })} />
-            </Field>
-            <Field label={t("Sort order")}>
-              <input type="number" value={form.sortOrder} onChange={(event) => setForm({ ...form, sortOrder: Number(event.target.value) })} />
-            </Field>
-            <Field label={t("English name")} span={2}>
-              <input maxLength={200} value={form.nameEn} onChange={(event) => setForm({ ...form, nameEn: event.target.value })} />
-            </Field>
-            <Field label={t("Thai name")}>
-              <input maxLength={200} value={form.nameTh} onChange={(event) => setForm({ ...form, nameTh: event.target.value })} />
-            </Field>
-            <Field label={t("Japanese name")}>
-              <input maxLength={200} value={form.nameJa} onChange={(event) => setForm({ ...form, nameJa: event.target.value })} />
-            </Field>
-            <Field label={t("Discipline")}>
-              <input maxLength={100} value={form.discipline} onChange={(event) => setForm({ ...form, discipline: event.target.value })} />
-            </Field>
-          </div>
-          <label className="checkbox-row">
-            <input type="checkbox" checked={form.isActive} onChange={(event) => setForm({ ...form, isActive: event.target.checked })} />
-            <span>{t("Active")}</span>
-          </label>
-        </Drawer>
-      ) : null}
-    </>
-  );
-}
-
-function ChecklistAdmin({ data, canAdmin, notify, reload }: AdminProps) {
-  const uiText = useUiText();
-  const t = useT();
-  const [selected, setSelected] = useState(data.checklistTemplates[0]?.id ?? 0);
-  const template = data.checklistTemplates.find((item) => item.id === selected);
-  const [items, setItems] = useState(template?.items ?? []);
-  const [busy, setBusy] = useState(false);
-  const templateItems = template?.items;
-  useEffect(() => {
-    const timer = window.setTimeout(() => setItems(templateItems ?? []), 0);
-    return () => window.clearTimeout(timer);
-  }, [templateItems]);
-
-  const save = async () => {
-    if (!template) return;
-    setBusy(true);
-    try {
-      await saveChecklistTemplate({
-        code: template.code,
-        name: template.name,
-        visitTypeId: template.visitTypeId,
-        description: template.description,
-        isActive: template.isActive,
-        items: items.map((item, index) => ({
-          sortOrder: (index + 1) * 10,
-          section: item.section,
-          prompt: item.prompt,
-          responseType: item.responseType,
-          unit: item.unit,
-          isRequired: item.isRequired,
-          guidance: item.guidance,
-        })),
-      });
-      notify(`${template.code} ${t("saved")}`);
-      await reload();
-    } catch (requestError) {
-      notify(toError(requestError));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Panel
-      title={t("Checklist templates")}
-      subtitle={t("Answered items are deactivated rather than deleted, so a finished visit keeps the question it answered")}
-      actions={
-        <>
-          <Select label={t("Template")} value={String(selected)} onChange={(value) => setSelected(Number(value))} options={data.checklistTemplates.map((item) => String(item.id))} />
-          {canAdmin && template ? (
-            <button
-              className="btn primary"
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                void save();
-              }}
-            >
-              <Icon name="check" />
-              {busy ? t("Saving…") : t("Save template")}
-            </button>
-          ) : null}
-        </>
-      }
-    >
-      {template ? (
-        <>
-          <DefinitionList
-            rows={[
-              ["Code", template.code],
-              ["Name", template.name],
-              ["Visit type", template.visitTypeName ?? t("Any (fallback)")],
-              ["Version", String(template.version)],
-              ["Active", template.isActive ? t("Yes") : t("No")],
-            ]}
-          />
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>{t("Section")}</th>
-                  <th>{t("Prompt")}</th>
-                  <th>{t("Type")}</th>
-                  <th>{t("Unit")}</th>
-                  <th>{t("Required")}</th>
-                  <th>{t("Guidance")}</th>
-                  <th aria-label={uiText("Action")} />
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item, index) => (
-                  <tr key={`${item.id}-${index}`}>
-                    <td>{index + 1}</td>
-                    <td>
-                      <input
-                        maxLength={200}
-                        disabled={!canAdmin}
-                        value={item.section}
-                        onChange={(event) => setItems((list) => list.map((row, position) => (position === index ? { ...row, section: event.target.value } : row)))}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        maxLength={500}
-                        disabled={!canAdmin}
-                        value={item.prompt}
-                        onChange={(event) => setItems((list) => list.map((row, position) => (position === index ? { ...row, prompt: event.target.value } : row)))}
-                      />
-                    </td>
-                    <td>
-                      <select
-                        disabled={!canAdmin}
-                        value={item.responseType}
-                        onChange={(event) => setItems((list) => list.map((row, position) => (position === index ? { ...row, responseType: event.target.value } : row)))}
-                      >
-                        {["YesNo", "Text", "Number", "Measurement", "Photo", "Choice"].map((value) => (
-                          <option key={value}>{value}</option>
-                        ))}
-                      </select>
-                    </td>
-                    <td>
-                      <input
-                        maxLength={40}
-                        disabled={!canAdmin}
-                        value={item.unit}
-                        onChange={(event) => setItems((list) => list.map((row, position) => (position === index ? { ...row, unit: event.target.value } : row)))}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        type="checkbox"
-                        disabled={!canAdmin}
-                        checked={item.isRequired}
-                        aria-label={t("Required")}
-                        onChange={(event) => setItems((list) => list.map((row, position) => (position === index ? { ...row, isRequired: event.target.checked } : row)))}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        maxLength={1000}
-                        disabled={!canAdmin}
-                        value={item.guidance}
-                        onChange={(event) => setItems((list) => list.map((row, position) => (position === index ? { ...row, guidance: event.target.value } : row)))}
-                      />
-                    </td>
-                    <td>
-                      {canAdmin ? (
-                        <button className="row-action" type="button" aria-label={t("Remove")} onClick={() => setItems((list) => list.filter((_, position) => position !== index))}>
-                          <Icon name="trash" />
-                        </button>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {canAdmin ? (
-            <button
-              className="btn ghost"
-              type="button"
-              onClick={() =>
-                setItems((list) => [
-                  ...list,
-                  {
-                    id: 0,
-                    sortOrder: (list.length + 1) * 10,
-                    section: "General",
-                    prompt: "",
-                    responseType: "Text",
-                    unit: "",
-                    isRequired: false,
-                    guidance: "",
-                    isActive: true,
-                  },
-                ])
-              }
-            >
-              <Icon name="plus" />
-              {t("Add item")}
-            </button>
-          ) : null}
-        </>
-      ) : (
-        <EmptyState icon="checkCircle" title={t("No template")} message={t("Run the master seed, or create a template.")} />
-      )}
-    </Panel>
-  );
-}
-
-function SlaAdmin({ data, canAdmin, notify, reload }: AdminProps) {
-  const uiText = useUiText();
-  const t = useT();
-  const [rows, setRows] = useState(data.slaPolicies);
-  const [busy, setBusy] = useState(false);
-  const policies = data.slaPolicies;
-  useEffect(() => {
-    const timer = window.setTimeout(() => setRows(policies), 0);
-    return () => window.clearTimeout(timer);
-  }, [policies]);
-
-  return (
-    <Panel title={t("Service levels")} subtitle={t("Report due days drive the check-out clock, the 'due soon' warning and the SLA compliance figure")} flush>
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>{t("Code")}</th>
-              <th>{t("Name")}</th>
-              <th>{t("Visit type")}</th>
-              <th>{t("Review (days)")}</th>
-              <th>{t("Lead (days)")}</th>
-              <th>{t("Report due (days)")}</th>
-              <th>{t("Warn (hours)")}</th>
-              <th>{t("Default")}</th>
-              <th>{t("Active")}</th>
-              <th aria-label={uiText("Action")} />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((policy, index) => (
-              <tr key={policy.id}>
-                <td>
-                  <strong className="mono">{policy.code}</strong>
-                </td>
-                <td>
-                  <input
-                    maxLength={200}
-                    disabled={!canAdmin}
-                    value={policy.name}
-                    onChange={(event) => setRows((list) => list.map((row, position) => (position === index ? { ...row, name: event.target.value } : row)))}
-                  />
-                </td>
-                <td>{policy.visitTypeName ?? <span className="muted">{t("All")}</span>}</td>
-                {(["reviewResponseDays", "scheduleLeadDays", "reportDueDays", "reportWarningHours"] as const).map((key) => (
-                  <td key={key}>
-                    <input
-                      type="number"
-                      min={0}
-                      disabled={!canAdmin}
-                      value={policy[key]}
-                      onChange={(event) => setRows((list) => list.map((row, position) => (position === index ? { ...row, [key]: Number(event.target.value) } : row)))}
-                    />
-                  </td>
-                ))}
-                <td>
-                  <input
-                    type="checkbox"
-                    disabled={!canAdmin}
-                    checked={policy.isDefault}
-                    aria-label={t("Default")}
-                    onChange={(event) => setRows((list) => list.map((row, position) => ({ ...row, isDefault: position === index ? event.target.checked : false })))}
-                  />
-                </td>
-                <td>
-                  <input
-                    type="checkbox"
-                    disabled={!canAdmin}
-                    checked={policy.isActive}
-                    aria-label={t("Active")}
-                    onChange={(event) => setRows((list) => list.map((row, position) => (position === index ? { ...row, isActive: event.target.checked } : row)))}
-                  />
-                </td>
-                <td>
-                  {canAdmin ? (
-                    <button
-                      className="row-action"
-                      type="button"
-                      aria-label={t("Save")}
-                      disabled={busy}
-                      onClick={() => {
-                        setBusy(true);
-                        void saveSlaPolicy({
-                          code: policy.code,
-                          name: policy.name,
-                          visitTypeId: policy.visitTypeId,
-                          reviewResponseDays: policy.reviewResponseDays,
-                          scheduleLeadDays: policy.scheduleLeadDays,
-                          reportDueDays: policy.reportDueDays,
-                          reportWarningHours: policy.reportWarningHours,
-                          isDefault: policy.isDefault,
-                          isActive: policy.isActive,
-                        })
-                          .then(async () => {
-                            notify(`${policy.code} ${t("saved")}`);
-                            await reload();
-                          })
-                          .catch((requestError) => notify(toError(requestError)))
-                          .finally(() => setBusy(false));
-                      }}
-                    >
-                      <Icon name="check" />
-                    </button>
-                  ) : null}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Panel>
-  );
-}
-
-function EngineerSkillAdmin({ data, bootstrap, canAdmin, notify, reload }: AdminProps & { bootstrap: BootstrapData }) {
-  const t = useT();
-  const [userId, setUserId] = useState(bootstrap.team[0]?.id ?? 0);
-  const [skillId, setSkillId] = useState(data.skills[0]?.id ?? 0);
-  const [proficiency, setProficiency] = useState("Working");
-  const [busy, setBusy] = useState(false);
-  const byUser = useMemo(() => {
-    const map = new Map<number, VisitMasterData["engineerSkills"]>();
-    for (const row of data.engineerSkills) {
-      const list = map.get(row.userId) ?? [];
-      list.push(row);
-      map.set(row.userId, list);
-    }
-    return map;
-  }, [data.engineerSkills]);
-
-  return (
-    <>
-      {canAdmin ? (
-        <Panel title={t("Grant a skill")} subtitle={t("Skill match on the assignment screen reads directly from this table")}>
-          <div className="form-grid">
-            <Field label={t("Engineer")}>
-              <select value={userId} onChange={(event) => setUserId(Number(event.target.value))}>
-                {bootstrap.team.map((member) => (
-                  <option key={member.id} value={member.id}>
-                    {member.name} — {member.department}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label={t("Skill")}>
-              <select value={skillId} onChange={(event) => setSkillId(Number(event.target.value))}>
-                {data.skills
-                  .filter((skill) => skill.isActive)
-                  .map((skill) => (
-                    <option key={skill.id} value={skill.id}>
-                      {skill.nameEn}
-                    </option>
-                  ))}
-              </select>
-            </Field>
-            <Field label={t("Proficiency")}>
-              <select value={proficiency} onChange={(event) => setProficiency(event.target.value)}>
-                {["Learning", "Working", "Advanced", "Expert"].map((value) => (
-                  <option key={value} value={value}>
-                    {t(value)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="&nbsp;">
-              <button
-                className="btn primary"
-                type="button"
-                disabled={busy || !userId || !skillId}
-                onClick={() => {
-                  setBusy(true);
-                  void saveEngineerSkill({ userId, skillId, proficiency })
-                    .then(async () => {
-                      notify(t("Skill granted"));
-                      await reload();
-                    })
-                    .catch((requestError) => notify(toError(requestError)))
-                    .finally(() => setBusy(false));
-                }}
-              >
-                <Icon name="plus" />
-                {t("Grant")}
-              </button>
-            </Field>
-          </div>
-        </Panel>
-      ) : null}
-      <div style={{ height: 14 }} />
-      <Panel title={t("Engineer skill profiles")} flush>
-        {byUser.size ? (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>{t("Engineer")}</th>
-                  <th>{t("Department")}</th>
-                  <th>{t("Skills")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...byUser.entries()].map(([id, skills]) => (
-                  <tr key={id}>
-                    <td>
-                      <strong>{skills[0].userName}</strong>
-                    </td>
-                    <td>{skills[0].department}</td>
-                    <td>
-                      <div className="chip-select">
-                        {skills.map((skill) => (
-                          <span className="chip on" key={skill.id}>
-                            {skill.skillName} <LocalizedText text={"·"} /> {t(skill.proficiency)}
-                            {canAdmin ? (
-                              <button
-                                type="button"
-                                className="chip-x"
-                                aria-label={`${t("Remove")} ${skill.skillName}`}
-                                onClick={() => {
-                                  void deleteEngineerSkill(skill.id)
-                                    .then(async () => {
-                                      notify(t("Skill removed"));
-                                      await reload();
-                                    })
-                                    .catch((requestError) => notify(toError(requestError)));
-                                }}
-                              >
-                                ×
-                              </button>
-                            ) : null}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <EmptyState icon="users" title={t("No skill profile yet")} message={t("Until engineers have skills, every skill match reads 0%.")} />
-        )}
-      </Panel>
-    </>
-  );
-}
-
-function AvailabilityAdmin({ data, bootstrap, notify, reload }: AdminProps & { bootstrap: BootstrapData }) {
-  const uiText = useUiText();
-  const t = useT();
-  const [userId, setUserId] = useState(bootstrap.user.id);
-  const [kind, setKind] = useState("Leave");
-  const [reason, setReason] = useState("");
-  const [startsAt, setStartsAt] = useState(toLocalInput(new Date(`${futureDate(1)}T09:00:00`).toISOString()));
-  const [endsAt, setEndsAt] = useState(toLocalInput(new Date(`${futureDate(1)}T18:00:00`).toISOString()));
-  const [busy, setBusy] = useState(false);
-
-  return (
-    <>
-      <Panel title={t("Record unavailability")} subtitle={t("Leave, training or a holiday. The assignment check refuses a booking that overlaps one of these.")}>
-        <div className="form-grid">
-          <Field label={t("Engineer")}>
-            <select value={userId} onChange={(event) => setUserId(Number(event.target.value))}>
-              {bootstrap.team.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label={t("Kind")}>
-            <select value={kind} onChange={(event) => setKind(event.target.value)}>
-              {["Leave", "Training", "Public Holiday", "Company Holiday", "Other Assignment", "Unavailable"].map((value) => (
-                <option key={value} value={value}>
-                  {t(value)}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label={t("From")}>
-            <DateInput withTime value={startsAt} onChange={(event) => setStartsAt(event.target.value)} />
-          </Field>
-          <Field label={t("To")}>
-            <DateInput withTime value={endsAt} onChange={(event) => setEndsAt(event.target.value)} />
-          </Field>
-          <Field label={t("Reason")} span={2}>
-            <input maxLength={300} value={reason} onChange={(event) => setReason(event.target.value)} />
-          </Field>
-        </div>
-        <button
-          className="btn primary"
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            void saveEngineerAvailability({ userId, kind, reason, startsAt: fromLocalInput(startsAt), endsAt: fromLocalInput(endsAt) })
-              .then(async (result) => {
-                notify(result.conflictingVisits.length ? `${t("Recorded, but these visits overlap")}: ${result.conflictingVisits.join(", ")}` : t("Unavailability recorded"));
-                await reload();
-              })
-              .catch((requestError) => notify(toError(requestError)))
-              .finally(() => setBusy(false));
-          }}
-        >
-          <Icon name="plus" />
-          {t("Record")}
-        </button>
-      </Panel>
-      <div style={{ height: 14 }} />
-      <Panel title={t("Recorded unavailability")} subtitle={t("From 30 days ago onwards")} flush>
-        {data.availability.length ? (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>{t("Engineer")}</th>
-                  <th>{t("Kind")}</th>
-                  <th>{t("Reason")}</th>
-                  <th>{t("From")}</th>
-                  <th>{t("To")}</th>
-                  <th aria-label={uiText("Action")} />
-                </tr>
-              </thead>
-              <tbody>
-                {data.availability.map((row) => (
-                  <tr key={row.id}>
-                    <td>{row.userName}</td>
-                    <td>
-                      <Pill>{t(row.kind)}</Pill>
-                    </td>
-                    <td className="muted">{row.reason || "—"}</td>
-                    <td>{formatDateTime(row.startsAt)}</td>
-                    <td>{formatDateTime(row.endsAt)}</td>
-                    <td>
-                      <button
-                        className="row-action"
-                        type="button"
-                        aria-label={t("Remove")}
-                        onClick={() => {
-                          void deleteEngineerAvailability(row.id)
-                            .then(async () => {
-                              notify(t("Removed"));
-                              await reload();
-                            })
-                            .catch((requestError) => notify(toError(requestError)));
-                        }}
-                      >
-                        <Icon name="trash" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <EmptyState icon="calendar" title={t("Nobody has recorded time off")} message={t("Recording leave here is what stops a booking landing on it.")} />
-        )}
-      </Panel>
-    </>
+    <Suspense fallback={<Loading />}>
+      <VisitReferencePage bootstrap={props.bootstrap} data={master.data} failed={Boolean(master.error)} onRetry={() => void master.reload()} reload={master.reload} notify={props.notify} />
+    </Suspense>
   );
 }

@@ -37,8 +37,9 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiClientError, assignmentDeliveryNote, type AssignmentNotificationResult, type BootstrapData } from "../api-client";
 import { useLanguage, useT } from "../i18n";
-import { idLink, useLinkedControl, useLinkedState } from "../screen-link";
+import { idLink, textLink, useKeepListPlace, useLinkedControl, useLinkedState } from "../screen-link";
 import { estimateBusinessDate } from "../../../lib/estimate-ux";
+import { screenHash } from "../../../lib/remembered-view";
 import { dealSummaryCells } from "../../../lib/sales-look";
 import { ProjectHandover } from "../production/ProjectHandover";
 import { CRM_COPY } from "../production/crm-copy";
@@ -68,6 +69,9 @@ const STAGES = ["NEW", "QUALIFICATION", "REQUIREMENT", "ESTIMATING", "PROPOSAL",
 const OPEN_STAGES = STAGES.filter((code) => !["WON", "LOST", "ON_HOLD"].includes(code));
 /* What needs doing now, kept apart from deals that only lack data (CRM UX audit CRM-08). */
 const ATTENTION_KEYS = ["Overdue", "DueToday", "NeedsFollowup", "EstimateDueSoon"];
+/* The urgent chips lead with the overall "needs action now" count, the same number as the CRM Opportunities menu badge
+   (sales lean 2026-11-28: a counter counts what pressing it lists). */
+const URGENT_CHIPS = ["Actionable", ...ATTENTION_KEYS];
 const QUIET_KEYS = ["Waiting", "Incomplete"];
 const ATTENTION_FILTERS = ["Actionable", ...ATTENTION_KEYS, "Waiting", "WaitingCustomer", "Incomplete", "NoNextAction", "NoActivity"];
 const SORTS = [
@@ -243,7 +247,9 @@ export function CrmPages(props: CrmPagesProps) {
       ) : directoryView ? (
         <CustomerDirectory bootstrap={bootstrap} refreshBootstrap={props.refreshBootstrap} state={directory} openCustomer={openCustomer} />
       ) : view === "crm-activities" ? (
-        <ActivitiesPanel bootstrap={bootstrap} openOpportunity={setOpportunityId} openCustomer={openCustomer} />
+        <ActivitiesPanel bootstrap={bootstrap} openOpportunity={setOpportunityId} openCustomer={openCustomer} withFollowups />
+      ) : view === "crm-dashboard" ? (
+        <CrmOverview options={options.data ?? []} head={head} open={setOpportunityId} />
       ) : (
         <DealListPage
           bootstrap={bootstrap}
@@ -378,6 +384,26 @@ function DealListPage({
     },
     { remember: true, valid: (v) => ATTENTION_FILTERS.includes(v) },
   );
+  // The owner and the open-only switch are on the link too, so a shortcut from the CRM overview (and Back from a deal)
+  // opens the list exactly as it was.
+  useLinkedControl(
+    "owner",
+    owner,
+    (v) => {
+      setOwner(v);
+      setPage(1);
+    },
+    { valid: (v) => /^[1-9]\d*$/.test(v) },
+  );
+  useLinkedControl("sort", sort, setSort, { empty: "updated", valid: (v) => SORTS.some((o) => o.value === v) });
+  useLinkedControl("open", onlyOpen ? "1" : "0", (v) => setOnlyOpen(v === "1"), { empty: mode !== "crm-opportunities" ? "1" : "0", valid: (v) => v === "1" || v === "0" });
+  // Arrived from the CRM overview's shortcuts: the head offers the way back to it, with the same period.
+  const [from] = useLinkedState("from", "", textLink, { remember: false });
+  const keepPlace = useKeepListPlace();
+  const openDeal = (id: number) => {
+    keepPlace();
+    open(id);
+  };
   // The period: deals expected to close between these dates, on the screen's link too (closeFrom, closeTo).
   const [closeFrom, setCloseFrom] = useState(""),
     [closeTo, setCloseTo] = useState("");
@@ -399,16 +425,6 @@ function DealListPage({
     },
     { valid: (v) => DAY.test(v) },
   );
-  const pickPeriod = (period: Period) => {
-    const range = periodRange(period);
-    setCloseFrom(range.from);
-    setCloseTo(range.to);
-    setPage(1);
-  };
-  const period = PERIODS.find((key) => {
-    const range = periodRange(key);
-    return range.from === closeFrom && range.to === closeTo;
-  });
   const [drag, setDrag] = useState<{ id: number; from: string } | null>(null),
     [over, setOver] = useState(""),
     [moved, setMoved] = useState<{ id: number; stage: string } | null>(null),
@@ -521,7 +537,6 @@ function DealListPage({
       }
     />
   );
-  const total = Number(dash?.totalOpportunities ?? 0);
   const undated = Number(dash?.undated ?? 0);
   const scopeNote =
     closeFrom || closeTo
@@ -529,82 +544,21 @@ function DealListPage({
           .replace("{from}", formatDay(closeFrom, lang) || "…")
           .replace("{to}", formatDay(closeTo, lang) || "…")}${undated ? ` · ${t("CRM.periodUndated").replace("{n}", String(undated))}` : ""}`
       : "";
-  const periodLabel = period ? t(`CRM.period_${period}`) : `${formatDay(closeFrom, lang) || "…"} – ${formatDay(closeTo, lang) || "…"}`;
   // The filters kept in the Filters menu; the button counts the ones in use.
   const defaultOpen = mode !== "crm-opportunities";
   const menuFilters = Number(Boolean(stage)) + Number(Boolean(attention)) + Number(onlyOpen !== defaultOpen);
   const stageChoices = choice("stage");
   const periodPicker = (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button type="button" variant="outline" data-guide="crm.closeRange" aria-label={`${t("CRM.closePeriod")}: ${periodLabel}`}>
-          <NamedIcon name="calendar" className="size-4" />
-          <span className="text-muted-foreground">{t("CRM.closeWithin")}:</span>
-          {periodLabel}
-          <NamedIcon name="chevron-down" className="size-4 text-muted-foreground" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        className="grid w-80 max-w-[calc(100vw-2rem)] gap-3"
-        onOpenAutoFocus={(event) => {
-          // Focus lands on the period in use (or the first date when the dates were typed), never on a preset that is not.
-          const current = (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>('[aria-checked="true"], input[type="date"]');
-          if (!current) return;
-          event.preventDefault();
-          current.focus();
-        }}
-      >
-        <strong className="text-sm font-semibold">{t("CRM.closePeriod")}</strong>
-        <div role="radiogroup" aria-label={t("CRM.closePeriod")} className="grid grid-cols-2 gap-1">
-          {PERIODS.map((key) => (
-            <button
-              key={key}
-              type="button"
-              role="radio"
-              aria-checked={period === key}
-              onClick={() => pickPeriod(key)}
-              className="h-8 rounded-md border px-2.5 text-left text-sm transition-colors hover:bg-muted aria-checked:border-primary aria-checked:bg-primary/10 aria-checked:font-medium"
-            >
-              {t(`CRM.period_${key}`)}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Label className="grid gap-1 text-xs text-muted-foreground">
-            {t("CRM.from")}
-            <Input
-              type="date"
-              className="h-8"
-              value={closeFrom}
-              max={closeTo || undefined}
-              onChange={(e) => {
-                setCloseFrom(e.target.value);
-                setPage(1);
-              }}
-            />
-          </Label>
-          <Label className="grid gap-1 text-xs text-muted-foreground">
-            {t("CRM.to")}
-            <Input
-              type="date"
-              className="h-8"
-              value={closeTo}
-              min={closeFrom || undefined}
-              onChange={(e) => {
-                setCloseTo(e.target.value);
-                setPage(1);
-              }}
-            />
-          </Label>
-        </div>
-        {scopeNote ? (
-          <p role="status" className="text-xs text-muted-foreground">
-            {scopeNote}
-          </p>
-        ) : null}
-      </PopoverContent>
-    </Popover>
+    <PeriodPicker
+      closeFrom={closeFrom}
+      closeTo={closeTo}
+      scopeNote={scopeNote}
+      onChange={(from, to) => {
+        setCloseFrom(from);
+        setCloseTo(to);
+        setPage(1);
+      }}
+    />
   );
   // Value and close date are two facts: each line says which one it is, and an empty one says "not specified" (CRM-15).
   const columns: Column<CrmRecord>[] = [
@@ -652,10 +606,12 @@ function DealListPage({
       className: "max-w-0 w-[30%]",
       render: (r) => (
         <div className="grid min-w-0 gap-0.5">
-          <OpenLink className="crm-deal-name truncate" title={text(r.name)} onOpen={() => open(Number(r.id))}>
+          <OpenLink className="crm-deal-name truncate" title={text(r.name)} onOpen={() => openDeal(Number(r.id))}>
             {text(r.name) || "—"}
           </OpenLink>
           <small className="truncate font-mono text-xs text-muted-foreground">{text(r.opportunityNo)}</small>
+          {/* On a phone the owner column folds away: who and what is next stay under the name. */}
+          <NextUp row={r} className="min-[720px]:hidden" />
         </div>
       ),
     },
@@ -694,28 +650,26 @@ function DealListPage({
       key: "owner",
       label: t("CRM.ownerNextColumn"),
       className: "max-w-0 w-[26%] max-[720px]:hidden",
-      render: (r) => {
-        const action = text(r.nextAction),
-          flags = ((r.attention as string[]) ?? []).filter((a) => a !== "Scheduled" && a !== "DueSoon");
-        return (
-          <div className="grid min-w-0 gap-0.5">
-            <span className="flex flex-wrap items-center gap-1">
-              <span className="truncate">{text(r.salesOwnerName) || "—"}</span>
-              {flags.slice(0, 2).map((a) => (
-                <StatusBadge key={a} code={a} label={t(`CRM.${a}`)} />
-              ))}
-            </span>
-            <small className="truncate text-xs text-muted-foreground" title={action || undefined}>
-              {action ? `${action}${r.nextDue ? ` · ${formatDay(r.nextDue, lang)}` : ""}` : t("CRM.NoNextAction")}
-            </small>
-          </div>
-        );
-      },
+      render: (r) => <NextUp row={r} />,
     },
   ];
+  // Back to the CRM overview the shortcut came from, on the same period.
+  const toOverview = () => {
+    window.location.hash = screenHash("crm-dashboard", [], { closeFrom, closeTo });
+  };
   return (
     <>
-      {head(periodPicker)}
+      {head(
+        <>
+          {from === "overview" ? (
+            <Button type="button" variant="ghost" data-guide="crm.backToOverview" onClick={toOverview}>
+              <NamedIcon name="chevron-left" className="size-4" />
+              {t("CRM Dashboard")}
+            </Button>
+          ) : null}
+          {periodPicker}
+        </>,
+      )}
       <TomasUi>
         <div className="grid gap-3">
           {dashboard.error ? (
@@ -744,10 +698,16 @@ function DealListPage({
               onPick={(key) => (key ? pickMine() : clear(true))}
             />
             <span className="h-5 w-px bg-border max-sm:hidden" aria-hidden="true" />
+            {/* "Needs action now" first: the number the menu entry shows, and pressing it lists exactly those deals. */}
             <Chips
               label={t("CRM.urgentGroup")}
-              items={ATTENTION_KEYS.map((key) => ({ key, label: t(`CRM.${key}`), value: Number(dash?.[key] ?? 0), tone: toneOf(key) }))}
-              active={ATTENTION_KEYS.includes(attention) ? attention : ""}
+              items={URGENT_CHIPS.map((key) => ({
+                key,
+                label: t(`CRM.${key}`),
+                value: Number(dash?.[key === "Actionable" ? "actionable" : key] ?? 0),
+                tone: key === "Actionable" ? "red" : toneOf(key),
+              }))}
+              active={URGENT_CHIPS.includes(attention) ? attention : ""}
               onPick={pickAttention}
             />
             <span className="h-5 w-px bg-border max-sm:hidden" aria-hidden="true" />
@@ -758,26 +718,6 @@ function DealListPage({
               active={QUIET_KEYS.includes(attention) ? attention : ""}
               onPick={pickAttention}
             />
-            {mode === "crm-dashboard" ? (
-              /* A funnel is only honest against a fixed denominator: each step is a share of every deal in scope. */
-              <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground lg:ml-auto" title={t("CRM.funnelBase").replace("{n}", String(total))}>
-                <span className="font-medium">CRM →</span>
-                {[
-                  { label: "CRM.funnelInquiry", value: Number(dash?.convertedToInquiry ?? 0) },
-                  { label: "CRM.funnelEstimate", value: Number(dash?.convertedToEstimate ?? 0) },
-                  { label: "CRM.funnelProject", value: Number(dash?.convertedToProject ?? 0) },
-                ].map((step, index) => (
-                  <span key={step.label}>
-                    {index ? "· " : ""}
-                    {t(step.label)} <strong className="text-foreground tabular-nums">{step.value}</strong>
-                    {total ? ` (${Math.round((step.value / total) * 100)}%)` : ""}
-                  </span>
-                ))}
-                <span title={t("CRM.directInquiriesHint")}>
-                  · {t("CRM.directInquiries")} <strong className="text-foreground tabular-nums">{Number(dash?.directInquiries ?? 0)}</strong>
-                </span>
-              </p>
-            ) : null}
           </div>
           <Toolbar guide="crm.filters">
             <SearchInput
@@ -917,7 +857,7 @@ function DealListPage({
               setDrag={setDrag}
               setOver={setOver}
               onMove={(row, next) => void moveTo(row, next)}
-              onOpen={(r) => open(Number(r.id))}
+              onOpen={(r) => openDeal(Number(r.id))}
               onAdd={setCreateStage}
               onMore={() => setBoardPages({ base: boardBase ?? "", pages: (boardPages.base === boardBase ? boardPages.pages : 1) + 1 })}
               empty={empty}
@@ -967,6 +907,266 @@ function DealListPage({
         />
       ) : null}
     </>
+  );
+}
+
+/** Who has the deal and what is next: the owner, the urgent flags and the next action with its due date. */
+function NextUp({ row, className }: { row: CrmRecord; className?: string }) {
+  const t = useT(),
+    { lang } = useLanguage();
+  const action = text(row.nextAction),
+    flags = ((row.attention as string[]) ?? []).filter((a) => a !== "Scheduled" && a !== "DueSoon");
+  return (
+    <div className={`grid min-w-0 gap-0.5 ${className ?? ""}`}>
+      <span className="flex flex-wrap items-center gap-1">
+        <span className="truncate">{text(row.salesOwnerName) || "—"}</span>
+        {flags.slice(0, 2).map((a) => (
+          <StatusBadge key={a} code={a} label={t(`CRM.${a}`)} />
+        ))}
+      </span>
+      <small className="truncate text-xs text-muted-foreground" title={action || undefined}>
+        {action ? `${action}${row.nextDue ? ` · ${formatDay(row.nextDue, lang)}` : ""}` : t("CRM.NoNextAction")}
+      </small>
+    </div>
+  );
+}
+
+/**
+ * The CRM overview (sales lean 2026-11-28): what to do first, then the figures a decision needs. The follow-ups due
+ * soonest lead, each opening its deal here (Back returns to the overview); every count and stage is a shortcut to the
+ * Opportunities list filtered the same way, so the list shows the number the overview counted. The deal list itself
+ * lives on CRM Opportunities only, no longer repeated here.
+ */
+function CrmOverview({ options, head, open }: { options: CrmRecord[]; head: (scope: ReactNode) => ReactNode; open: (id: number) => void }) {
+  const t = useT(),
+    { lang } = useLanguage(),
+    choice = useOptions(options),
+    codeLabel = useCodeLabel(),
+    states = useTableStates();
+  const [closeFrom, setCloseFrom] = useState(""),
+    [closeTo, setCloseTo] = useState("");
+  useLinkedControl("closeFrom", closeFrom, setCloseFrom, { valid: (v) => DAY.test(v) });
+  useLinkedControl("closeTo", closeTo, setCloseTo, { valid: (v) => DAY.test(v) });
+  const dashboard = useCrmData<CrmRecord>(`/api/v1/crm/dashboard?${params({ closeFrom, closeTo })}`);
+  // The open deals by the due date of their next action: overdue first, then today, then the days ahead.
+  const todo = useCrmData<CrmPage>(`/api/v1/crm/opportunities?${params({ open: "true", sort: "due", pageSize: "8", closeFrom, closeTo })}`);
+  const dash = dashboard.data;
+  const rows = (todo.shown?.items ?? []).filter((r) => r.nextAction && r.nextDue);
+  const [today] = useState(() => estimateBusinessDate(new Date(), process.env.NEXT_PUBLIC_BUSINESS_TIME_ZONE ?? "Asia/Bangkok"));
+  const label = (s: string) => choice("stage").find((o) => o.value === s)?.label ?? codeLabel(s);
+  const total = Number(dash?.totalOpportunities ?? 0),
+    undated = Number(dash?.undated ?? 0);
+  const scopeNote =
+    closeFrom || closeTo
+      ? `${t("CRM.periodScope")
+          .replace("{from}", formatDay(closeFrom, lang) || "…")
+          .replace("{to}", formatDay(closeTo, lang) || "…")}${undated ? ` · ${t("CRM.periodUndated").replace("{n}", String(undated))}` : ""}`
+      : "";
+  // A shortcut opens CRM Opportunities on the same filter and period; its head then offers the way back here.
+  const goToDeals = (filters: Record<string, string>) => {
+    window.location.hash = screenHash("crm-opportunities", [], { ...filters, closeFrom, closeTo, from: "overview" });
+  };
+  const cells = dealSummaryCells(OPEN_STAGES, (dash?.stages as Record<string, number> | undefined) ?? {}, Number(dash?.open ?? 0));
+  const due = (day: string) => {
+    const value = day.slice(0, 10);
+    return value < today
+      ? { tone: "red" as const, text: `${t("CRM.Overdue")} · ${formatDay(value, lang)}` }
+      : value === today
+        ? { tone: "amber" as const, text: t("CRM.DueToday") }
+        : { tone: "slate" as const, text: formatDay(value, lang) };
+  };
+  return (
+    <>
+      {head(
+        <PeriodPicker
+          closeFrom={closeFrom}
+          closeTo={closeTo}
+          scopeNote={scopeNote}
+          onChange={(from, to) => {
+            setCloseFrom(from);
+            setCloseTo(to);
+          }}
+        />,
+      )}
+      <TomasUi>
+        <div className="grid gap-3">
+          {dashboard.error ? (
+            <div role="alert">
+              <Notice tone="error">{t("CRM.loadFailed")}</Notice>
+            </div>
+          ) : null}
+          <Section
+            title={t("Sales.todoTitle")}
+            subtitle={t("Sales.todoHint")}
+            guide="crm.todo"
+            flush
+            actions={
+              <Button type="button" variant="outline" size="sm" data-guide="crm.todoAll" onClick={() => goToDeals({ open: "1", sort: "due" })}>
+                {t("Sales.seeAllDeals")}
+                <NamedIcon name="arrow-right" className="size-4" />
+              </Button>
+            }
+          >
+            <div className="border-b px-4 py-2.5" data-guide="crm.attention">
+              <Chips
+                label={t("CRM.urgentGroup")}
+                items={URGENT_CHIPS.map((key) => ({
+                  key,
+                  label: t(`CRM.${key}`),
+                  value: Number(dash?.[key === "Actionable" ? "actionable" : key] ?? 0),
+                  tone: key === "Actionable" ? "red" : toneOf(key),
+                }))}
+                active=""
+                onPick={(key) => goToDeals({ attention: key, open: "1", sort: "due" })}
+              />
+            </div>
+            {todo.error ? <LoadError message={states.failed} retryLabel={states.retry} onRetry={todo.refresh} /> : null}
+            {!rows.length ? (
+              todo.loading ? (
+                <LoadingRows label={states.loading} rows={3} />
+              ) : todo.error ? null : (
+                <EmptyBlock icon="circle-check" title={t("Sales.todoEmpty")} hint={t("Sales.todoEmptyHint")} />
+              )
+            ) : (
+              <ol className="grid divide-y" aria-label={t("Sales.todoTitle")}>
+                {rows.map((r) => {
+                  const when = due(text(r.nextDue));
+                  return (
+                    <li key={text(r.id)} className="grid grid-cols-[minmax(0,1fr)] gap-1 px-4 py-2.5 sm:grid-cols-[9.5rem_minmax(0,1fr)] sm:gap-3">
+                      <span className="flex items-start">
+                        <Badge variant="outline" className={TONE_BADGE[when.tone]}>
+                          {when.text}
+                        </Badge>
+                      </span>
+                      <div className="grid min-w-0 gap-0.5">
+                        <OpenLink className="w-fit max-w-full text-sm wrap-anywhere" onOpen={() => open(Number(r.id))}>
+                          {text(r.nextAction)}
+                        </OpenLink>
+                        <span className="text-xs wrap-anywhere text-foreground/80">
+                          {text(r.name)} · {text(r.customerName)}
+                        </span>
+                        <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                          <StatusBadge code={text(r.stage)} label={label(text(r.stage))} />
+                          <span>{text(r.salesOwnerName)}</span>
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </Section>
+          <Section title={t("Sales.pipelineTitle")} subtitle={scopeNote || t("Sales.pipelineHint")} flush>
+            <div className="grid gap-3 p-3">
+              <SummaryBar
+                label={t("CRM.salesStage")}
+                guide="crm.summary"
+                cells={cells.map((cell) => ({ key: cell.key, label: cell.stage ? label(cell.stage) : t("CRM.open"), value: cell.count, tone: cell.stage ? toneOf(cell.stage) : null, pressed: false }))}
+                onPick={(key) => {
+                  const cell = cells.find((c) => c.key === key);
+                  if (cell) goToDeals(cell.stage ? { stage: cell.stage, open: cell.open ? "1" : "" } : { open: "1" });
+                }}
+              />
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <Chips
+                  label={t("CRM.notUrgentGroup")}
+                  quiet
+                  items={QUIET_KEYS.map((key) => ({ key, label: t(`CRM.${key}`), value: Number(dash?.[key] ?? 0), tone: toneOf(key) }))}
+                  active=""
+                  onPick={(key) => goToDeals({ attention: key, open: "1", sort: "due" })}
+                />
+                {/* A funnel is only honest against a fixed denominator: each step is a share of every deal in scope. */}
+                <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground lg:ml-auto" title={t("CRM.funnelBase").replace("{n}", String(total))}>
+                  <span className="font-medium">CRM →</span>
+                  {[
+                    { label: "CRM.funnelInquiry", value: Number(dash?.convertedToInquiry ?? 0) },
+                    { label: "CRM.funnelEstimate", value: Number(dash?.convertedToEstimate ?? 0) },
+                    { label: "CRM.funnelProject", value: Number(dash?.convertedToProject ?? 0) },
+                  ].map((step, index) => (
+                    <span key={step.label}>
+                      {index ? "· " : ""}
+                      {t(step.label)} <strong className="text-foreground tabular-nums">{step.value}</strong>
+                      {total ? ` (${Math.round((step.value / total) * 100)}%)` : ""}
+                    </span>
+                  ))}
+                  <span title={t("CRM.directInquiriesHint")}>
+                    · {t("CRM.directInquiries")} <strong className="text-foreground tabular-nums">{Number(dash?.directInquiries ?? 0)}</strong>
+                  </span>
+                </p>
+              </div>
+            </div>
+          </Section>
+        </div>
+      </TomasUi>
+    </>
+  );
+}
+
+/** The period of the deal views: deals expected to close between two days; presets for this month, quarter and year. */
+function PeriodPicker({ closeFrom, closeTo, scopeNote, onChange }: { closeFrom: string; closeTo: string; scopeNote: string; onChange: (from: string, to: string) => void }) {
+  const t = useT(),
+    { lang } = useLanguage();
+  const period = PERIODS.find((key) => {
+    const range = periodRange(key);
+    return range.from === closeFrom && range.to === closeTo;
+  });
+  const periodLabel = period ? t(`CRM.period_${period}`) : `${formatDay(closeFrom, lang) || "…"} – ${formatDay(closeTo, lang) || "…"}`;
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" data-guide="crm.closeRange" aria-label={`${t("CRM.closePeriod")}: ${periodLabel}`}>
+          <NamedIcon name="calendar" className="size-4" />
+          <span className="text-muted-foreground">{t("CRM.closeWithin")}:</span>
+          {periodLabel}
+          <NamedIcon name="chevron-down" className="size-4 text-muted-foreground" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        className="grid w-80 max-w-[calc(100vw-2rem)] gap-3"
+        onOpenAutoFocus={(event) => {
+          // Focus lands on the period in use (or the first date when the dates were typed), never on a preset that is not.
+          const current = (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>('[aria-checked="true"], input[type="date"]');
+          if (!current) return;
+          event.preventDefault();
+          current.focus();
+        }}
+      >
+        <strong className="text-sm font-semibold">{t("CRM.closePeriod")}</strong>
+        <div role="radiogroup" aria-label={t("CRM.closePeriod")} className="grid grid-cols-2 gap-1">
+          {PERIODS.map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="radio"
+              aria-checked={period === key}
+              onClick={() => {
+                const range = periodRange(key);
+                onChange(range.from, range.to);
+              }}
+              className="h-8 rounded-md border px-2.5 text-left text-sm transition-colors hover:bg-muted aria-checked:border-primary aria-checked:bg-primary/10 aria-checked:font-medium"
+            >
+              {t(`CRM.period_${key}`)}
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Label className="grid gap-1 text-xs text-muted-foreground">
+            {t("CRM.from")}
+            <Input type="date" className="h-8" value={closeFrom} max={closeTo || undefined} onChange={(e) => onChange(e.target.value, closeTo)} />
+          </Label>
+          <Label className="grid gap-1 text-xs text-muted-foreground">
+            {t("CRM.to")}
+            <Input type="date" className="h-8" value={closeTo} min={closeFrom || undefined} onChange={(e) => onChange(closeFrom, e.target.value)} />
+          </Label>
+        </div>
+        {scopeNote ? (
+          <p role="status" className="text-xs text-muted-foreground">
+            {scopeNote}
+          </p>
+        ) : null}
+      </PopoverContent>
+    </Popover>
   );
 }
 

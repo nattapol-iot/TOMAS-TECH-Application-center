@@ -383,6 +383,8 @@ export type DialogShellProps = {
   /** Marks Save for the click-through guides (guide-catalog.ts). */
   saveGuide?: string;
   fitVisibleViewport?: boolean;
+  /** Nothing to save (the reader may only look): one Close button instead of Cancel and Save. */
+  readOnly?: boolean;
   formId: string;
   children: ReactNode;
 };
@@ -402,6 +404,7 @@ export function CrmDialog({
   submitDisabled,
   saveGuide = DEFAULT_SAVE.guide,
   fitVisibleViewport = false,
+  readOnly = false,
   formId,
   children,
 }: DialogShellProps) {
@@ -472,12 +475,14 @@ export function CrmDialog({
             </form>
             <DialogFooter className="border-t px-6 py-3">
               <Button type="button" variant="outline" disabled={busy} onClick={requestClose}>
-                {t("Cancel")}
+                {t(readOnly ? "Close" : "Cancel")}
               </Button>
-              <Button type="submit" form={formId} variant={destructive ? "destructive" : "default"} disabled={busy || submitDisabled} aria-busy={busy || undefined} data-guide={saveGuide}>
-                {busy ? <NamedIcon name="loader-circle" className="size-4 animate-spin" /> : null}
-                {t(submitLabel ?? "Save")}
-              </Button>
+              {readOnly ? null : (
+                <Button type="submit" form={formId} variant={destructive ? "destructive" : "default"} disabled={busy || submitDisabled} aria-busy={busy || undefined} data-guide={saveGuide}>
+                  {busy ? <NamedIcon name="loader-circle" className="size-4 animate-spin" /> : null}
+                  {t(submitLabel ?? "Save")}
+                </Button>
+              )}
             </DialogFooter>
           </DialogContent>
         </Dialog>

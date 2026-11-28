@@ -1,27 +1,23 @@
 "use client";
 import { confirmDialog } from "../dialogs";
-import { isPlainClick, viewHash } from "../../../lib/remembered-view";
-import { DocumentLifecycleButton, DocumentHistoryButton, InquiryDeleteDialog } from "./DocumentLifecycle";
+import { DocumentLifecycleButton, DocumentHistory, DocumentHistoryButton, InquiryDeleteDialog } from "./DocumentLifecycle";
 import { ProjectHandover } from "./ProjectHandover";
 import { InquirySalesFollowup } from "./InquirySalesFollowup";
 import { ExistingRfqWork } from "./ExistingRfqWork";
 import { CreateEstimateFromInquiryDialog, startFromCreatedMessage } from "./EstimateStartFrom";
 import { type CrmRecord } from "./CrmScreens";
 import { ESTIMATE_OVERHEAD_ENABLED } from "../../../lib/feature-flags";
-import { useT as useStaticCopy } from "../i18n";
 
 import { currentLocale, useLanguage, useT as useUiText } from "../i18n";
 import { estimateUxCopy } from "../../../lib/estimate-ux";
 import { LocalizedText } from "../LocalizedText";
 import type { RecordViewer } from "../../../lib/record-live-sync";
 import { RecordViewers, useHeartbeat } from "./RecordPresence";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ProductionSalesIntake } from "./SiteVisitScreens";
 import { EndUserCompanyField, EndUserEditModal, canEditEndUser } from "./EndUserCompanyField";
 import { InquiryCustomerFields } from "./InquiryCustomerFields";
-import { defaultInquiryQueueScope, inquiryNextAction, type InquiryNextAction, type InquiryQueueScope } from "../../../lib/inquiry-queue";
-import { INQUIRY_STATUSES, inquiryStatusCell } from "../../../lib/sales-look";
-import { useSalesLook } from "./SalesLook";
+import { defaultInquiryQueueScope } from "../../../lib/inquiry-queue";
 import {
   assignInquiryOwner,
   assignmentDeliveryNote,
@@ -29,7 +25,6 @@ import {
   createInquiry,
   createInquiryMeeting,
   downloadInquiryAttachment,
-  listInquiries,
   leaveRecord,
   loadInquiry,
   pingInquiryPresence,
@@ -40,11 +35,8 @@ import {
   type CreateInquiryMeetingInput,
   type InquiryAttachment,
   type InquiryDetail,
-  type InquiryStatusCount,
-  type InquirySummary,
-  type PagedResult,
 } from "../api-client";
-import { Badge, Drawer, EmptyState, Field, GridControls, Icon, PageHeader, Pagination, Panel, Person, Pill, ProgressCell, Select, StatusLegend, Tabs, Toolbar, toneOf } from "../ui";
+import { Badge, Drawer, EmptyState, Field, Icon, PageHeader, Panel, Person, Pill, ProgressCell, Tabs, toneOf } from "../ui";
 import { DateInput } from "../DateInput";
 import { ESTIMATE_OWNER_ROLES, hasRole, rolesOf } from "../../../backend-node/src/user-roles";
 
@@ -64,7 +56,6 @@ type Props = {
 type Screen = { name: "list" } | { name: "create" } | { name: "detail"; id: number };
 type DetailTab = "overview" | "requirement" | "meeting" | "estimate" | "attachments" | "activity" | "visits";
 
-const EMPTY_PAGE: PagedResult<InquirySummary> = { items: [], page: 1, pageSize: 10, total: 0 };
 const PROJECT_TYPES = ["Automation", "Robot", "IoT", "Data Collection", "AMR", "WMS", "Traceability", "Electrical", "Machine", "Software", "IoT / Automation"];
 const FILE_CATEGORIES = ["Customer RFQ", "Meeting Record", "Specification", "Drawing", "Layout", "Equipment List", "Customer Standard", "Supplier Document", "Reference Document", "Other"];
 const INTEREST_GRADES = [
@@ -72,13 +63,6 @@ const INTEREST_GRADES = [
   { value: "B", label: "B — Warm / สนใจ", description: "Active interest with some conditions to confirm" },
   { value: "C", label: "C — Nurture / อยู่ช่วงศึกษา", description: "Exploring the solution or collecting requirements" },
   { value: "D", label: "D — Low / สนใจน้อย", description: "Low urgency or no confirmed budget" },
-] as const;
-const PROBABILITY_RANGES = [
-  { label: "All probability", from: undefined, to: undefined },
-  { label: "High · 75–100%", from: 75, to: 100 },
-  { label: "Medium · 50–74%", from: 50, to: 74 },
-  { label: "Early · 25–49%", from: 25, to: 49 },
-  { label: "Low · 0–24%", from: 0, to: 24 },
 ] as const;
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
 // The file types backend-node/src/document-storage.ts DOCUMENT_EXTENSIONS accepts, in words.
@@ -152,579 +136,63 @@ export function ProductionInquiries(props: Props) {
   return <InquiryList {...props} onCreate={() => setScreen({ name: "create" })} onOpen={open} />;
 }
 
+/*
+ * The list is built on @tomas-tc/ui (tomas-ui/SalesInquiryList.tsx, sales lean 2026-11-28), loaded when the screen first opens
+ * so the kit stays off the first load. This side keeps the role rules and the old dialogs (delete, trash / archive), which
+ * sit beside the kit's root, never inside it.
+ */
+const InquiryListPage = lazy(() => import("../tomas-ui/SalesInquiryList").then((m) => ({ default: m.InquiryListPage })));
+
 function InquiryList({ bootstrap, notify, refreshBootstrap, onCreate, onOpen, openOpportunity }: Props & { onCreate: () => void; onOpen: (id: number) => void }) {
-  const localizeCopy = useStaticCopy();
-  const uiText = useUiText();
-  const { lang } = useLanguage();
-  const [result, setResult] = useState(EMPTY_PAGE);
-  // The V2 (Pegasus) list opens on a status summary bar; its counts come with the page (?summary=true).
-  const v2 = useSalesLook() === "v2";
-  const [statusCounts, setStatusCounts] = useState<InquiryStatusCount[] | null>(null);
-  const [deleteInquiryId, setDeleteInquiryId] = useState<number | null>(null);
   const isAdmin = (bootstrap.user.roles?.length ? bootstrap.user.roles : [bootstrap.user.role]).includes("Admin");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const [search, setSearch] = useState("");
-  const [customer, setCustomer] = useState("All customers");
-  const [projectType, setProjectType] = useState("All project types");
-  const [owner, setOwner] = useState("All owners");
-  const [queueScope, setQueueScope] = useState<InquiryQueueScope>(() => defaultInquiryQueueScope(rolesOf(bootstrap.user)));
-  const [status, setStatus] = useState("All status");
-  const [priority, setPriority] = useState("All priorities");
-  const [interestGrade, setInterestGrade] = useState("All grades");
-  const [probabilityRange, setProbabilityRange] = useState("All probability");
-  const [inquiryFrom, setInquiryFrom] = useState("");
-  const [dueTo, setDueTo] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const customerId = bootstrap.customers.find((item) => item.code === customer)?.id;
-  const selectedOwnerId = bootstrap.team.find((item) => item.name === owner)?.id;
-  const ownerId = queueScope === "mine" ? bootstrap.user.id : selectedOwnerId;
-  const selectedProbabilityRange = PROBABILITY_RANGES.find((item) => item.label === probabilityRange) ?? PROBABILITY_RANGES[0];
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const found = await listInquiries({
-        page,
-        pageSize,
-        search,
-        customerId,
-        projectType: projectType === "All project types" ? undefined : projectType,
-        ownerId,
-        status: status === "All status" ? undefined : status,
-        priority: priority === "All priorities" ? undefined : priority,
-        interestGrade: interestGrade === "All grades" ? undefined : interestGrade,
-        probabilityFrom: selectedProbabilityRange.from,
-        probabilityTo: selectedProbabilityRange.to,
-        inquiryFrom: inquiryFrom || undefined,
-        dueTo: dueTo || undefined,
-        summary: v2 || undefined,
-      });
-      setResult(found);
-      setStatusCounts(found.statusSummary ?? null);
-    } catch (requestError) {
-      setError(toError(requestError));
-    } finally {
-      setLoading(false);
-    }
-  }, [page, pageSize, search, customerId, projectType, ownerId, status, priority, interestGrade, selectedProbabilityRange.from, selectedProbabilityRange.to, inquiryFrom, dueTo, v2]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void load();
-    }, 220);
-    return () => window.clearTimeout(timer);
-  }, [load]);
-  const resetPage = () => setPage(1);
-  const pageCount = Math.max(1, Math.ceil(result.total / Math.max(1, result.pageSize)));
-  const types = useMemo(() => Array.from(new Set([...PROJECT_TYPES, ...result.items.map((item) => item.projectType)])).sort(), [result.items]);
   const canWrite = bootstrap.permissions.includes("inquiry.write");
-  const canManageQueue = hasRole(bootstrap.user, "Admin", "Engineering Manager", "Project Manager", "Leader", "Sales Manager");
-  const queueCopy =
-    lang === "TH"
-      ? { mine: "งานของฉัน", team: "งานทีม", unassigned: "ยังไม่มอบหมาย", unavailable: "ทุก Inquiry มีผู้รับผิดชอบแล้ว เพราะต้องเลือกผู้รับผิดชอบตอนรับเรื่อง" }
-      : lang === "JP"
-        ? { mine: "自分の案件", team: "チーム案件", unassigned: "未割当", unavailable: "受付時に担当者を必ず選ぶため、すべての Inquiry に担当者がいます。" }
-        : { mine: "My work", team: "Team work", unassigned: "Unassigned", unavailable: "Every inquiry already has an owner because ownership is required at intake." };
-  const nextActionCopy: Record<InquiryNextAction, string> =
-    lang === "TH"
-      ? {
-          await_cost_approval: uiText("CRM.awaitCostApproval"),
-          verify_order: uiText("CRM.verifyOrder"),
-          follow_sales: uiText("CRM.followSales"),
-          follow_customer: uiText("CRM.followCustomer"),
-          verify_sales: uiText("CRM.verifySales"),
-          project_created: uiText("CRM.projectCreated"),
-          review_cancellation: "ตรวจทบทวนการยกเลิกงาน",
-          restore_estimate: "กู้คืน Estimate จากถังขยะ",
-          review_inputs: "ตรวจข้อมูลและเริ่ม Estimate",
-          complete_costs: "เติมต้นทุนและตรวจความพร้อม",
-          follow_supplier: "ติดตามราคาจากผู้ขาย",
-          submit_review: "ส่งให้ฝ่ายวิศวกรรมตรวจ",
-          engineering_review: "ตรวจและให้ข้อสรุป",
-          handover_project: "ส่งต่อเพื่อสร้าง Project",
-          closed: "ปิดงานแล้ว",
-        }
-      : lang === "JP"
-        ? {
-            await_cost_approval: uiText("CRM.awaitCostApproval"),
-            verify_order: uiText("CRM.verifyOrder"),
-            follow_sales: uiText("CRM.followSales"),
-            follow_customer: uiText("CRM.followCustomer"),
-            verify_sales: uiText("CRM.verifySales"),
-            project_created: uiText("CRM.projectCreated"),
-            review_cancellation: "作業中止を確認",
-            restore_estimate: "ゴミ箱から見積を復元",
-            review_inputs: "内容確認・見積開始",
-            complete_costs: "原価入力・検証",
-            follow_supplier: "仕入先価格を確認",
-            submit_review: "技術レビューへ提出",
-            engineering_review: "レビュー・結論",
-            handover_project: "プロジェクトへ引継ぎ",
-            closed: "終了済み",
-          }
-        : {
-            await_cost_approval: uiText("CRM.awaitCostApproval"),
-            verify_order: uiText("CRM.verifyOrder"),
-            follow_sales: uiText("CRM.followSales"),
-            follow_customer: uiText("CRM.followCustomer"),
-            verify_sales: uiText("CRM.verifySales"),
-            project_created: uiText("CRM.projectCreated"),
-            review_cancellation: "Review work cancellation",
-            restore_estimate: "Restore estimate from trash",
-            review_inputs: "Review inputs and start estimate",
-            complete_costs: "Complete costs and validation",
-            follow_supplier: "Follow up supplier prices",
-            submit_review: "Submit for engineering review",
-            engineering_review: "Review and decide",
-            handover_project: "Hand over to project",
-            closed: "Closed",
-          };
-
+  // Engineers land on their own work; coordinators and managers keep the team overview (every held role counts).
+  const defaultScope = defaultInquiryQueueScope(rolesOf(bootstrap.user));
+  const owners = useMemo(() => bootstrap.team.filter((member) => hasRole(member, ...ESTIMATE_OWNER_ROLES)), [bootstrap.team]);
+  const [revision, setRevision] = useState(0);
+  const [deleteInquiryId, setDeleteInquiryId] = useState<number | null>(null);
+  const [history, setHistory] = useState(false);
+  const changed = async () => {
+    setRevision((value) => value + 1);
+    await refreshBootstrap();
+  };
   return (
     <>
-      <PageHeader
-        eyebrow="SALES TO ENGINEERING"
-        title="CRM.rfqTitle"
-        subtitle="CRM.rfqSubtitle"
-        actions={
-          <>
-            <DocumentHistoryButton
-              kind="inquiries"
-              notify={notify}
-              onOpen={onOpen}
-              onChanged={async () => {
-                await load();
-                await refreshBootstrap();
-              }}
-            />
-            {canWrite ? (
-              <button className="btn primary" type="button" data-guide="inquiry.receive" onClick={onCreate}>
-                <Icon name="plus" />
-                <LocalizedText text="CRM.receiveRfq" />
-              </button>
-            ) : null}
-          </>
-        }
-      />
-      {/* Pegasus C.2: each cell counts one status under the other filters and sets the status filter; pressed again it clears. */}
-      {v2 ? (
-        <div className="pg-summary inquiry-summary" role="group" aria-label={uiText("Status")} data-guide="inquiry.summary">
-          {["All status", ...INQUIRY_STATUSES].map((cell) => (
-            <button
-              key={cell}
-              type="button"
-              className="pg-cell"
-              aria-pressed={status === cell}
-              onClick={() => {
-                setStatus(status === cell || cell === "All status" ? "All status" : cell);
-                resetPage();
-              }}
-            >
-              <span className="pg-cell-label">{uiText(cell === "Approved" ? "CRM.costApproved" : cell)}</span>
-              <strong className="pg-cell-value">{statusCounts ? inquiryStatusCell(statusCounts, cell).toLocaleString("en-US") : "—"}</strong>
-            </button>
-          ))}
-        </div>
-      ) : null}
-      <div className="info-strip" role="region" aria-label={queueCopy.team} style={{ marginBottom: 12, flexWrap: "wrap" }}>
-        <Icon name="users" />
-        <div className="seg-control" role="group" aria-label={queueCopy.team}>
-          <button
-            type="button"
-            className={queueScope === "mine" ? "on" : ""}
-            aria-pressed={queueScope === "mine"}
-            onClick={() => {
-              setQueueScope("mine");
-              resetPage();
-            }}
-          >
-            {queueCopy.mine}
-          </button>
-          <button
-            type="button"
-            className={queueScope === "team" ? "on" : ""}
-            aria-pressed={queueScope === "team"}
-            onClick={() => {
-              setQueueScope("team");
-              resetPage();
-            }}
-          >
-            {queueCopy.team}
-          </button>
-          {canManageQueue ? (
-            <button type="button" disabled title={queueCopy.unavailable} style={{ cursor: "not-allowed", opacity: 0.55 }}>
-              {queueCopy.unassigned}
-            </button>
-          ) : null}
-        </div>
-        <span className="muted" style={{ flex: "1 1 320px" }}>
-          {queueScope === "mine" ? `${bootstrap.user.name} · ${result.total}` : `${queueCopy.team} · ${result.total}`}
-          {canManageQueue ? ` · ${queueCopy.unavailable}` : ""}
-        </span>
-      </div>
-      <Toolbar>
-        <div style={{ minWidth: 310, flex: 1 }}>
-          <label className="search-field">
-            <Icon name="search" />
-            <input
-              maxLength={200}
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                resetPage();
-              }}
-              placeholder={uiText("Search inquiry, project, customer, end user or RFQ…")}
-            />
-            {search ? (
-              <button type="button" onClick={() => setSearch("")} aria-label={uiText("Clear search")}>
-                <Icon name="x" />
-              </button>
-            ) : null}
-          </label>
-        </div>
-        <Select
-          link="customer"
-          label="Customer"
-          value={customer}
-          onChange={(value) => {
-            setCustomer(value);
-            resetPage();
-          }}
-          options={["All customers", ...bootstrap.customers.map((item) => item.code)]}
-        />
-        <Select
-          link="type"
-          label="Project type"
-          value={projectType}
-          onChange={(value) => {
-            setProjectType(value);
-            resetPage();
-          }}
-          options={["All project types", ...types]}
-        />
-        {queueScope === "team" ? (
-          <Select
-            link="owner"
-            label="Estimate owner"
-            value={owner}
-            onChange={(value) => {
-              setOwner(value);
-              resetPage();
-            }}
-            options={["All owners", ...bootstrap.team.filter((member) => hasRole(member, ...ESTIMATE_OWNER_ROLES)).map((member) => member.name)]}
-          />
-        ) : null}
-        <Select
-          link="status"
-          label="Status"
-          value={status}
-          onChange={(value) => {
-            setStatus(value);
-            resetPage();
-          }}
-          options={["All status", "New", "Estimating", "Waiting Supplier Price", "Estimate Completed", "Engineering Review", "Approved", "Cancelled"]}
-        />
-        <Select
-          link="priority"
-          label="Priority"
-          value={priority}
-          onChange={(value) => {
-            setPriority(value);
-            resetPage();
-          }}
-          options={["All priorities", "Urgent", "High", "Normal", "Low"]}
-        />
-        <Select
-          link="interest"
-          label="Customer interest"
-          value={interestGrade}
-          onChange={(value) => {
-            setInterestGrade(value);
-            resetPage();
-          }}
-          options={["All grades", ...INTEREST_GRADES.map((item) => item.value)]}
-        />
-        <Select
-          link="probability"
-          label="Project probability"
-          value={probabilityRange}
-          onChange={(value) => {
-            setProbabilityRange(value);
-            resetPage();
-          }}
-          options={PROBABILITY_RANGES.map((item) => item.label)}
-        />
-        <label className="btn ghost">
-          <Icon name="calendar" />
-          <span>
-            <LocalizedText text={"Inquiry date"} />
-          </span>
-          <DateInput
-            aria-label={localizeCopy("Inquiry from date")}
-            value={inquiryFrom}
-            onChange={(event) => {
-              setInquiryFrom(event.target.value);
-              resetPage();
-            }}
-          />
-        </label>
-        <label className="btn ghost">
-          <Icon name="calendar" />
-          <span>
-            <LocalizedText text={"Due date"} />
-          </span>
-          <DateInput
-            aria-label={localizeCopy("Due through date")}
-            value={dueTo}
-            onChange={(event) => {
-              setDueTo(event.target.value);
-              resetPage();
-            }}
-          />
-        </label>
-      </Toolbar>
-      {/* The seven statuses dbo.inquiries allows. Casing matters: the tone lookup
-        is exact, so "Engineering review" would silently render as slate. */}
-      {v2 ? null : (
-        <StatusLegend
-          items={[
-            { label: "New" },
-            { label: "Estimating" },
-            { label: "Waiting Supplier Price" },
-            { label: "Estimate Completed" },
-            { label: "Engineering Review" },
-            { label: "Approved" },
-            { label: "Cancelled" },
-          ]}
-        />
-      )}
-      {error ? (
-        <LoadError
-          message={error}
-          retry={() => {
-            void load();
-          }}
-        />
-      ) : null}
-      <Panel title={`${result.total} ${uiText("inquiries")}`} flush guide="inquiry.list">
-        <GridControls
-          hideSearch
-          pageSize={pageSize}
-          onPageSize={(size) => {
-            setPageSize(size);
-            setPage(1);
-          }}
-          search={search}
-          onSearch={(value) => {
-            setSearch(value);
-            setPage(1);
-          }}
-        />
-        {result.items.length ? (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                {v2 ? (
-                  <tr>
-                    {isAdmin ? <th className="pg-acts" aria-label={uiText("Action")} /> : null}
-                    <th>
-                      <LocalizedText text={"CRM.inquiryStatus"} />
-                    </th>
-                    <th>
-                      <LocalizedText text={"Inquiry / งาน"} />
-                    </th>
-                    <th>
-                      <LocalizedText text={"Customer"} />
-                    </th>
-                    <th>
-                      <LocalizedText text={"Owner / due"} />
-                    </th>
-                    <th>
-                      <LocalizedText text={"Next action"} />
-                    </th>
-                    <th>
-                      <LocalizedText text={"Priority"} />
-                    </th>
-                  </tr>
-                ) : (
-                  <tr>
-                    <th>
-                      <LocalizedText text={"Inquiry / งาน"} />
-                    </th>
-                    <th>
-                      <LocalizedText text={"Customer"} />
-                    </th>
-                    <th>
-                      <LocalizedText text={"Owner / due"} />
-                    </th>
-                    <th>
-                      <LocalizedText text={"Next action"} />
-                    </th>
-                    <th>
-                      <LocalizedText text={"Priority"} />
-                    </th>
-                    <th>
-                      <LocalizedText text={"CRM.inquiryStatus"} />
-                    </th>
-                    <th aria-label={uiText("Action")} />
-                  </tr>
-                )}
-              </thead>
-              <tbody>
-                {result.items.map((item) => {
-                  const customerItem = bootstrap.customers.find((entry) => entry.id === item.customerId);
-                  const late = item.dueDate < today() && item.status !== "Approved" && item.status !== "Cancelled";
-                  const rowClass = late ? "row-late" : item.status === "Approved" || item.status === "Estimate Completed" ? "row-ok" : item.status === "Waiting Supplier Price" ? "row-wait" : "";
-                  const statusCell = (
-                    <td>
-                      <Badge tone={toneOf(item.status)}>{item.status === "Approved" ? uiText("CRM.costApproved") : item.status}</Badge>
-                      <ProgressCell value={Number(item.progress)} />
-                    </td>
-                  );
-                  const deleteButton = isAdmin ? (
-                    <button
-                      className="icon-btn danger"
-                      type="button"
-                      title={uiText("Delete inquiry")}
-                      aria-label={`${uiText("Delete inquiry")}: ${item.number}`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setDeleteInquiryId(item.id);
-                      }}
-                    >
-                      <Icon name="trash" />
-                    </button>
-                  ) : null;
-                  return (
-                    <tr key={item.id} className={`clickable ${rowClass}`} onClick={() => onOpen(item.id)}>
-                      {v2 ? (
-                        <>
-                          {isAdmin ? <td className="pg-acts">{deleteButton}</td> : null}
-                          {statusCell}
-                        </>
-                      ) : null}
-                      <td>
-                        <a
-                          className="back-link"
-                          href={viewHash("inquiries", item.id)}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            if (!isPlainClick(event)) return;
-                            event.preventDefault();
-                            onOpen(item.id);
-                          }}
-                        >
-                          {item.projectName}
-                        </a>
-                        <div className="muted">
-                          {item.number} <LocalizedText text={"·"} /> {item.projectType}
-                        </div>
-                        <small className="muted">
-                          {item.opportunityNo && openOpportunity ? (
-                            <button
-                              type="button"
-                              className="back-link"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                openOpportunity(Number(item.opportunityId));
-                              }}
-                            >
-                              {item.opportunityNo} · {uiText(`CRM.${item.opportunityStage}`)}
-                            </button>
-                          ) : (
-                            uiText(item.hasOpportunity ? "CRM.sourceOpportunity" : "CRM.directInquiries")
-                          )}
-                        </small>
-                      </td>
-                      <td>
-                        <div className="cell-primary">
-                          <strong>{item.customerCode || customerItem?.code || "—"}</strong>
-                          <span>{item.customerName}</span>
-                          <small>
-                            <LocalizedText text={"End user:"} /> {item.endUserName || "ยังไม่ระบุ / Not specified"}
-                          </small>
-                        </div>
-                      </td>
-                      <td>
-                        <div className="cell-primary">
-                          <Person initials={initials(item.estimateOwnerName)} name={item.estimateOwnerName} />
-                          <small className={late ? "red-text" : undefined}>
-                            {late ? "⚠ " : ""}
-                            <LocalizedText text={"Due"} /> {formatDate(item.dueDate)}
-                          </small>
-                          <small>
-                            <LocalizedText text={"Sales"} />: {item.salesOwner || "—"}
-                          </small>
-                        </div>
-                      </td>
-                      <td>
-                        <strong>
-                          {
-                            nextActionCopy[
-                              inquiryNextAction(item.status, Boolean(item.estimateId), item.estimateStatus, {
-                                stage: item.opportunityStage,
-                                proposalSentOn: item.proposalSentOn,
-                                wonOn: item.wonOn,
-                                hasProject: item.hasProject,
-                              })
-                            ]
-                          }
-                        </strong>
-                      </td>
-                      <td>
-                        <Badge tone={priorityTone(item.priority)}>{item.priority}</Badge>
-                      </td>
-                      {v2 ? null : (
-                        <>
-                          {statusCell}
-                          <td>
-                            <div className="row-actions">
-                              {deleteButton}
-                              <span className="row-action">
-                                <Icon name="chevronRight" />
-                              </span>
-                            </div>
-                          </td>
-                        </>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            <Pagination
-              page={result.page}
-              pageCount={pageCount}
-              from={(result.page - 1) * result.pageSize + 1}
-              to={Math.min(result.page * result.pageSize, result.total)}
-              total={result.total}
-              onPage={setPage}
-            />
-          </div>
-        ) : loading ? (
+      <Suspense
+        fallback={
           <div className="empty">
             <span className="spinner" />
             <LocalizedText text={"Loading from SQL Server…"} />
           </div>
-        ) : (
-          <EmptyState icon="inbox" title="No inquiry matches the filter" message="Adjust the filters above or register a new customer inquiry." />
-        )}
-      </Panel>
-      {deleteInquiryId !== null ? (
-        <InquiryDeleteDialog
-          id={deleteInquiryId}
+        }
+      >
+        <InquiryListPage
+          bootstrap={bootstrap}
+          defaultScope={defaultScope}
+          owners={owners}
+          canWrite={canWrite}
+          isAdmin={isAdmin}
+          revision={revision}
+          onCreate={onCreate}
+          onOpen={onOpen}
+          onHistory={() => setHistory(true)}
+          onDelete={setDeleteInquiryId}
+          openOpportunity={openOpportunity}
+        />
+      </Suspense>
+      {history ? (
+        <DocumentHistory
+          kind="inquiries"
           notify={notify}
-          onClose={() => setDeleteInquiryId(null)}
-          onChanged={async () => {
-            if (result.items.length === 1 && page > 1) setPage(page - 1);
-            else await load();
-            await refreshBootstrap();
+          onClose={() => setHistory(false)}
+          onOpen={(id) => {
+            setHistory(false);
+            onOpen(id);
           }}
+          onChanged={changed}
         />
       ) : null}
+      {deleteInquiryId !== null ? <InquiryDeleteDialog id={deleteInquiryId} notify={notify} onClose={() => setDeleteInquiryId(null)} onChanged={changed} /> : null}
     </>
   );
 }

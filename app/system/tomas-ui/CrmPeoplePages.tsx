@@ -8,7 +8,7 @@
  * Customers and contacts are one directory since 2026-11-27 (owner: "ลูกค้ากับผู้ติดต่อ อยากยุบรวมกัน และทำให้ UI ใช้ได้แบบง่ายๆ"):
  * one search reaches both server lists, and Customer 360 stays the company's page. No record is merged or moved.
  */
-import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input, Label, NamedIcon, SearchInput, Tabs, TabsContent, TabsList, TabsTrigger } from "@tomas-tc/ui";
+import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input, Label, NamedIcon, Notice, SearchInput, Tabs, TabsContent, TabsList, TabsTrigger } from "@tomas-tc/ui";
 import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import { apiRequest, downloadCrmDocument, uploadCrmDocument, type BootstrapData } from "../api-client";
 import { useLanguage, useT } from "../i18n";
@@ -327,18 +327,22 @@ export function ActivitiesPanel({
   year,
   openOpportunity,
   openCustomer,
+  withFollowups,
 }: {
   bootstrap: BootstrapData;
   customerId?: number;
   year?: string;
   openOpportunity?: (id: number) => void;
   openCustomer?: (id: number) => void;
+  /** The CRM Activities page: the person's open follow-ups lead, apart from the activities already logged. */
+  withFollowups?: boolean;
 }) {
   const t = useT(),
     states = useTableStates();
   const [page, setPage] = useState(1),
     [perPage, setPerPage] = useState(30),
-    [add, setAdd] = useState(false);
+    [add, setAdd] = useState(false),
+    [followupsRevision, setFollowupsRevision] = useState(0);
   const [search, setSearch] = useState(""),
     [customer, setCustomer] = useState(""),
     [owner, setOwner] = useState(""),
@@ -379,24 +383,23 @@ export function ActivitiesPanel({
       }
     />
   ) : (
-    <EmptyBlock
-      icon="calendar"
-      title={t(customerId ? "CRM.noActivitiesCustomer" : "CRM.noActivities")}
-      hint={t(writable ? "CRM.noActivitiesHint" : "CRM.noActivitiesReadOnly")}
-      action={
-        writable ? (
-          <Button type="button" size="sm" onClick={() => setAdd(true)}>
-            <NamedIcon name="plus" className="size-4" />
-            {t("CRM.addActivity")}
-          </Button>
-        ) : null
-      }
-    />
+    // The page's one Add activity button sits in the toolbar above; the empty list only says what to do (no second form opener).
+    <EmptyBlock icon="calendar" title={t(customerId ? "CRM.noActivitiesCustomer" : "CRM.noActivities")} hint={t(writable ? "CRM.noActivitiesHint" : "CRM.noActivitiesReadOnly")} />
   );
   return (
     <>
       <TomasUi>
         <div className="grid gap-3">
+          {withFollowups ? (
+            <MyFollowups
+              bootstrap={bootstrap}
+              revision={followupsRevision}
+              openOpportunity={openOpportunity}
+              onChanged={() => {
+                state.refresh();
+              }}
+            />
+          ) : null}
           <div className="flex flex-wrap items-center gap-3" data-guide="crm.activity.types">
             <Chips
               label={t("CRM.activityType")}
@@ -443,7 +446,12 @@ export function ActivitiesPanel({
               </Button>
             ) : null}
           </Toolbar>
-          <Section title={`${shown?.total ?? 0} ${t("CRM.activities")}`} subtitle={filtered ? t("CRM.filteredResults") : undefined} flush>
+          <Section
+            title={withFollowups ? `${t("Sales.loggedActivities")} · ${shown?.total ?? 0}` : `${shown?.total ?? 0} ${t("CRM.activities")}`}
+            subtitle={filtered ? t("CRM.filteredResults") : withFollowups ? t("Sales.loggedActivitiesHint") : undefined}
+            guide={withFollowups ? "crm.activity.logged" : undefined}
+            flush
+          >
             {state.error ? <LoadError message={states.failed} retryLabel={states.retry} onRetry={state.refresh} /> : null}
             {state.loading && !rows.length ? <LoadingRows label={states.loading} /> : null}
             {rows.length || !state.loading ? (
@@ -468,8 +476,146 @@ export function ActivitiesPanel({
           </Section>
         </div>
       </TomasUi>
-      {add ? <ActivityEditor bootstrap={bootstrap} customerId={customerId} onClose={() => setAdd(false)} onSaved={state.refresh} /> : null}
+      {add ? (
+        <ActivityEditor
+          bootstrap={bootstrap}
+          customerId={customerId}
+          onClose={() => setAdd(false)}
+          onSaved={() => {
+            state.refresh();
+            // An activity saved with a next action adds a follow-up: the list above shows it at once.
+            setFollowupsRevision((value) => value + 1);
+          }}
+        />
+      ) : null}
     </>
+  );
+}
+
+/**
+ * The person's open follow-ups (GET /api/v1/crm/my-work), the next action first: overdue, then today, then the days ahead
+ * (sales lean 2026-11-28). Each one says its deal and customer, opens the deal, and is closed with Done or changed with
+ * Edit, the same PUT the deal page's follow-up list makes (the owner may update their own; moving it to someone else
+ * needs crm.write, as the API checks). A done follow-up leaves this list and shows as Done on its deal.
+ */
+function MyFollowups({ bootstrap, revision, openOpportunity, onChanged }: { bootstrap: BootstrapData; revision: number; openOpportunity?: (id: number) => void; onChanged: () => void }) {
+  const t = useT(),
+    { lang } = useLanguage(),
+    states = useTableStates();
+  const state = useCrmData<{ actions: CrmRecord[] }>(`/api/v1/crm/my-work?r=${revision}`);
+  const [edit, setEdit] = useState<CrmRecord | null>(null),
+    [busy, setBusy] = useState(""),
+    [failed, setFailed] = useState("");
+  const actions = state.shown?.actions ?? [];
+  const [today] = useState(() =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: process.env.NEXT_PUBLIC_BUSINESS_TIME_ZONE ?? "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()),
+  );
+  const overdue = actions.filter((r) => text(r.dueDate).slice(0, 10) < today).length,
+    dueToday = actions.filter((r) => text(r.dueDate).slice(0, 10) === today).length;
+  const reassign = bootstrap.permissions.includes("crm.write");
+  const fields: FieldSpec[] = [
+    { key: "action", required: true, wide: true, maxLength: 1000 },
+    ...(reassign ? [{ key: "ownerId", required: true, searchable: true, placeholder: "CRM.searchPerson", options: teamOptions(bootstrap) }] : []),
+    { key: "dueDate", required: true, type: "date" },
+    { key: "priority", options: ["Low", "Normal", "High", "Urgent"].map((s) => ({ value: s, label: t(s) })) },
+    { key: "status", options: ["Open", "WaitingCustomer", "WaitingInternal", "WaitingSupplier", "Done", "Cancelled"].map((s) => ({ value: s, label: t(`CRM.${s}`) })) },
+  ];
+  const done = async (r: CrmRecord) => {
+    setBusy(text(r.id));
+    setFailed("");
+    try {
+      await crmRequest(`/api/v1/crm/opportunities/${r.opportunityId}/followups/${r.id}`, "PUT", { rowVersion: r.rowVersion, status: "Done" });
+      state.refresh();
+      onChanged();
+    } catch (error) {
+      setFailed(crmFailure(error).key);
+    } finally {
+      setBusy("");
+    }
+  };
+  const when = (day: string) =>
+    day < today
+      ? { tone: "Overdue", text: `${t("CRM.Overdue")} · ${formatDay(day, lang)}` }
+      : day === today
+        ? { tone: "DueToday", text: t("CRM.DueToday") }
+        : { tone: "Scheduled", text: formatDay(day, lang) };
+  return (
+    <Section
+      title={`${t("Sales.myFollowups")} · ${actions.length}`}
+      subtitle={overdue || dueToday ? t("Sales.myFollowupsDue").replace("{late}", String(overdue)).replace("{today}", String(dueToday)) : t("Sales.myFollowupsHint")}
+      guide="crm.activity.todo"
+      flush
+    >
+      {failed ? (
+        <div role="alert" className="p-3">
+          <Notice tone="error">{t(failed)}</Notice>
+        </div>
+      ) : null}
+      {state.error ? <LoadError message={states.failed} retryLabel={states.retry} onRetry={state.refresh} /> : null}
+      {!actions.length ? (
+        state.loading ? (
+          <LoadingRows label={states.loading} rows={2} />
+        ) : state.error ? null : (
+          <EmptyBlock icon="circle-check" title={t("CRM.noFollowups")} hint={t("CRM.myWorkClear")} />
+        )
+      ) : (
+        <ol className="grid divide-y" aria-label={t("Sales.myFollowups")}>
+          {actions.map((r) => {
+            const day = text(r.dueDate).slice(0, 10),
+              due = when(day);
+            return (
+              <li key={text(r.id)} className="grid grid-cols-[minmax(0,1fr)] gap-2 px-4 py-2.5 sm:grid-cols-[9.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-3">
+                <span className="flex flex-wrap items-center gap-1">
+                  <StatusBadge code={due.tone} label={due.text} />
+                  {text(r.status) !== "Open" ? <StatusBadge code={text(r.status)} label={t(`CRM.${text(r.status)}`)} /> : null}
+                </span>
+                <div className="grid min-w-0 gap-0.5">
+                  <strong className="text-sm font-medium wrap-anywhere text-foreground">{text(r.action)}</strong>
+                  <span className="text-xs wrap-anywhere text-muted-foreground">
+                    {openOpportunity ? (
+                      <OpenLink className="w-fit max-w-full wrap-anywhere" onOpen={() => openOpportunity(Number(r.opportunityId))}>
+                        {text(r.opportunityName)}
+                      </OpenLink>
+                    ) : (
+                      text(r.opportunityName)
+                    )}{" "}
+                    · {text(r.customerName)}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" size="sm" disabled={busy === text(r.id)} data-guide="crm.followup.done" aria-label={`${t("CRM.Done")}: ${text(r.action)}`} onClick={() => void done(r)}>
+                    <NamedIcon name="check" className="size-4" />
+                    {t("CRM.Done")}
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" aria-label={`${t("Edit")}: ${text(r.action)}`} onClick={() => setEdit(r)}>
+                    {t("Edit")}
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {edit ? (
+        <CrmFormDialog
+          title="CRM.editAction"
+          description={`${text(edit.opportunityNo)} · ${text(edit.opportunityName)}`}
+          initial={edit}
+          fields={fields}
+          fitVisibleViewport
+          onClose={() => setEdit(null)}
+          onReload={() => {
+            setEdit(null);
+            state.refresh();
+          }}
+          onSave={async (v) => {
+            await crmRequest(`/api/v1/crm/opportunities/${edit.opportunityId}/followups/${edit.id}`, "PUT", v);
+            state.refresh();
+            onChanged();
+          }}
+        />
+      ) : null}
+    </Section>
   );
 }
 
@@ -1043,20 +1189,21 @@ export function CustomerDirectory({
               <SearchInput id={searchId} data-guide="crm.directory.search" value={state.search} placeholder={t("CRM.directorySearchHint")} onValueChange={state.setSearch} />
             </div>
             <span className="flex-1" />
-            {writable || addsCustomers ? (
+            {/* One Add button, for the list on show (sales lean 2026-11-28): a customer on Companies, a contact on Contacts.
+                Each follows its own right, so nobody is offered a save the server refuses. */}
+            {(state.show === "companies" && addsCustomers) || (state.show === "contacts" && writable) ? (
               <div className="flex flex-wrap items-center gap-2 self-end" data-guide="crm.directory.add">
-                {addsCustomers ? (
+                {state.show === "companies" ? (
                   <Button type="button" onClick={() => setAdding("customer")}>
                     <NamedIcon name="plus" className="size-4" />
                     {t("CRM.newCustomer")}
                   </Button>
-                ) : null}
-                {writable ? (
-                  <Button type="button" variant={addsCustomers ? "outline" : "default"} onClick={() => setAdding("contact")}>
+                ) : (
+                  <Button type="button" onClick={() => setAdding("contact")}>
                     <NamedIcon name="user-plus" className="size-4" />
                     {t("CRM.newContact")}
                   </Button>
-                ) : null}
+                )}
               </div>
             ) : null}
           </Toolbar>

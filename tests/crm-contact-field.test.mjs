@@ -187,14 +187,16 @@ test("the deal views count one period of expected close dates, on the link, and 
     for (const language of ["en", "th", "jp"]) assert.ok(CRM_COPY[key]?.[language]?.trim(), `${key}: ${language}`);
 });
 test("the deal views' top stays lean: period in the head, one chip row, rarer filters in one menu (owner 2026-11-27)", () => {
-  // The period is one button in the page head; its presets and dates open in a kit Popover.
-  assert.match(pages, /\{head\(periodPicker\)\}/);
+  // The period is one button in the page head; its presets and dates open in a kit Popover (PeriodPicker, shared by the
+  // overview and the deal list since 2026-11-28).
+  assert.match(pages, /\{periodPicker\}/);
+  assert.match(pages, /head\(\s*<PeriodPicker\s+closeFrom=\{closeFrom\}\s+closeTo=\{closeTo\}\s+scopeNote=\{scopeNote\}/);
   assert.match(pages, /<PopoverTrigger asChild>\s*<Button type="button" variant="outline" data-guide="crm\.closeRange"/);
   assert.doesNotMatch(pages, /CRM &amp; SALES/);
   // What the period leaves out is said over the list, not in a row of its own.
   assert.match(pages, /subtitle=\{scopeNote \|\| t\("CRM\.filteredResults"\)\}/);
-  // One row of chips; the dashboard's pipeline card is gone and its funnel is one line at the end of that row.
-  assert.equal(pages.match(/data-guide="crm\.attention"/g)?.length, 1);
+  // One row of chips on each deal view: the list's, and the overview's shortcut row (2026-11-28); the funnel is one line.
+  assert.equal(pages.match(/data-guide="crm\.attention"/g)?.length, 2);
   assert.doesNotMatch(pages, /CRM\.pipelineOverview/);
   assert.match(pages, /title=\{t\("CRM\.funnelBase"\)\.replace\("\{n\}", String\(total\)\)\}/);
   // Stage, follow-up, sort and open-only live in the Filters menu, which counts the ones in use.
