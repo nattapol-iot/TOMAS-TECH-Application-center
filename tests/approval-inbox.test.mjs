@@ -62,6 +62,13 @@ test("each row opens its source screen on the record, so the module's own decisi
   assert.equal(approvalAddress({ to: "sign", documentId: 5, stepId: 11 }), "#/signing?open=5&step=11");
 });
 
+test("Resource Plan can open a linked proposal outside the current page", async () => {
+  const workspace = await source("app/system/production/ResourceTaskWorkspace.tsx");
+  assert.match(workspace, /filter === "Approval" && !picked && !listedTask/);
+  assert.match(workspace, /apiRequest<ResourceTask>\(`\/api\/v1\/resource-tasks\/\$\{missingApprovalId\}\/approval`\)/);
+  assert.match(workspace, /const selected = picked \?\? listedTask \?\? approval\?\.task \?\? null/);
+});
+
 test("the badge and the dashboard entry count the same answer the list shows", () => {
   const item = (key, due) => ({ key, due });
   assert.deepEqual(
@@ -107,6 +114,8 @@ test("the shell: the entry beside the Dashboard, its rule and count, the screen,
   assert.match(core, /view: "approval-inbox",\s*visible: approvals !== null,/);
   assert.doesNotMatch(core, /bootstrap\.counts\.approvals|waitingForMe=true/);
   assert.match(executive, /href="#\/approval-inbox" data-guide="exec\.approvals"/);
+  assert.match(executive, /view === "management" && approvals \?/);
+  assert.doesNotMatch(executive, /const actionRows|className="exec-decisions"/);
   // A menu entry the person may star, a module the activity presence accepts, and its label there.
   assert.match(bootstrap, /export const MENU_VIEWS: readonly string\[\] = \[\s*"dashboard",\s*"approval-inbox",/);
   assert.match(activity, /"approval-inbox",/);

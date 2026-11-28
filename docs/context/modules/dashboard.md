@@ -4,7 +4,7 @@
 
 ภาพรวมผู้บริหาร ข้อมูลทีม และเมนูรออนุมัติรวม (Estimate, PR, คำขอปรับแผน, ลงนาม)
 
-Evidence: snapshot `448b9e4c`; source map, not a live availability claim. Test candidates use filename matching and are not exhaustive coverage.
+Evidence: snapshot `e6e7a138`; source map, not a live availability claim. Test candidates use filename matching and are not exhaustive coverage.
 
 ## Read only the operation you change
 
@@ -17,7 +17,7 @@ Shared screens contain other modules: use the symbol and line range instead of r
 
 | Symbol | Source | Lines |
 |---|---|---|
-| `ExecutiveDashboard` | [app/system/production/ExecutiveDashboard.tsx](<../../../app/system/production/ExecutiveDashboard.tsx>) | 26–819 |
+| `ExecutiveDashboard` | [app/system/production/ExecutiveDashboard.tsx](<../../../app/system/production/ExecutiveDashboard.tsx>) | 26–753 |
 | `toError` | [app/system/production/CoreScreens.tsx](<../../../app/system/production/CoreScreens.tsx>) | 141–141 |
 | `formText` | [app/system/production/CoreScreens.tsx](<../../../app/system/production/CoreScreens.tsx>) | 142–142 |
 | `optionalFormText` | [app/system/production/CoreScreens.tsx](<../../../app/system/production/CoreScreens.tsx>) | 143–143 |
@@ -74,7 +74,7 @@ Shared screens contain other modules: use the symbol and line range instead of r
 | `EmployeeModal` | [app/system/production/CoreScreens.tsx](<../../../app/system/production/CoreScreens.tsx>) | 5334–5518 |
 | `TeamReferenceTab` | [app/system/production/CoreScreens.tsx](<../../../app/system/production/CoreScreens.tsx>) | 5522–5604 |
 | `UserRoleModal` | [app/system/production/CoreScreens.tsx](<../../../app/system/production/CoreScreens.tsx>) | 5606–5836 |
-| `ApprovalInbox` | [app/system/tomas-ui/ApprovalInbox.tsx](<../../../app/system/tomas-ui/ApprovalInbox.tsx>) | 36–247 |
+| `ApprovalInbox` | [app/system/tomas-ui/ApprovalInbox.tsx](<../../../app/system/tomas-ui/ApprovalInbox.tsx>) | 36–257 |
 
 ## Domain helpers / direct dependencies
 
@@ -90,11 +90,11 @@ Shared screens contain other modules: use the symbol and line range instead of r
 - [backend-node/src/approval-inbox-model.ts](<../../../backend-node/src/approval-inbox-model.ts>)
 - [backend-node/src/routes/purchase-requisitions.ts](<../../../backend-node/src/routes/purchase-requisitions.ts>)
 - [app/system/api-client.ts](<../../../app/system/api-client.ts>)
-- [app/system/approvers.ts](<../../../app/system/approvers.ts>)
 - [app/system/i18n.ts](<../../../app/system/i18n.ts>)
 - [app/system/ui.tsx](<../../../app/system/ui.tsx>)
 - [app/system/production/executive-metrics.ts](<../../../app/system/production/executive-metrics.ts>)
 - [app/system/production/executive-dashboard.css](<../../../app/system/production/executive-dashboard.css>)
+- [app/system/production/approval-entry.css](<../../../app/system/production/approval-entry.css>)
 - [app/system/dialogs.ts](<../../../app/system/dialogs.ts>)
 - [app/system/production/schedule-change-text.ts](<../../../app/system/production/schedule-change-text.ts>)
 - [app/system/LocalizedText.tsx](<../../../app/system/LocalizedText.tsx>)

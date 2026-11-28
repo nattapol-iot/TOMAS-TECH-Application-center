@@ -2,13 +2,13 @@
 
 [Module](../modules/dashboard.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `448b9e4c`; generated, do not edit. [backend-node/src/routes/approval-inbox.ts](<../../../backend-node/src/routes/approval-inbox.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `e6e7a138`; generated, do not edit. [backend-node/src/routes/approval-inbox.ts](<../../../backend-node/src/routes/approval-inbox.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 
 | Method | Path | Source lines |
 |---|---|---|
-| GET | `/api/v1/approvals/inbox` | 44–75 |
+| GET | `/api/v1/approvals/inbox` | 44–74 |
 
 ## Named functions
 
@@ -19,12 +19,12 @@ Evidence: source snapshot `448b9e4c`; generated, do not edit. [backend-node/src/
 | `stamp` | [backend-node/src/routes/approval-inbox.ts](<../../../backend-node/src/routes/approval-inbox.ts>) | 19–23 |
 | `day` | [backend-node/src/routes/approval-inbox.ts](<../../../backend-node/src/routes/approval-inbox.ts>) | 24–24 |
 | `joined` | [backend-node/src/routes/approval-inbox.ts](<../../../backend-node/src/routes/approval-inbox.ts>) | 25–25 |
-| `registerApprovalInboxRoutes` | [backend-node/src/routes/approval-inbox.ts](<../../../backend-node/src/routes/approval-inbox.ts>) | 43–76 |
-| `logFailure` | [backend-node/src/routes/approval-inbox.ts](<../../../backend-node/src/routes/approval-inbox.ts>) | 78–80 |
-| `estimateItems` | [backend-node/src/routes/approval-inbox.ts](<../../../backend-node/src/routes/approval-inbox.ts>) | 83–116 |
-| `purchaseItems` | [backend-node/src/routes/approval-inbox.ts](<../../../backend-node/src/routes/approval-inbox.ts>) | 119–147 |
-| `planItems` | [backend-node/src/routes/approval-inbox.ts](<../../../backend-node/src/routes/approval-inbox.ts>) | 150–232 |
-| `signItems` | [backend-node/src/routes/approval-inbox.ts](<../../../backend-node/src/routes/approval-inbox.ts>) | 235–272 |
+| `registerApprovalInboxRoutes` | [backend-node/src/routes/approval-inbox.ts](<../../../backend-node/src/routes/approval-inbox.ts>) | 43–75 |
+| `logFailure` | [backend-node/src/routes/approval-inbox.ts](<../../../backend-node/src/routes/approval-inbox.ts>) | 77–79 |
+| `estimateItems` | [backend-node/src/routes/approval-inbox.ts](<../../../backend-node/src/routes/approval-inbox.ts>) | 82–115 |
+| `purchaseItems` | [backend-node/src/routes/approval-inbox.ts](<../../../backend-node/src/routes/approval-inbox.ts>) | 118–146 |
+| `planItems` | [backend-node/src/routes/approval-inbox.ts](<../../../backend-node/src/routes/approval-inbox.ts>) | 149–225 |
+| `signItems` | [backend-node/src/routes/approval-inbox.ts](<../../../backend-node/src/routes/approval-inbox.ts>) | 228–265 |
 
 ## Direct local dependencies
 

@@ -156,9 +156,7 @@ async function planItems(database: Database, actor: CurrentUser, held: ReadonlyS
       LEFT JOIN dbo.projects p ON p.id=t.project_id LEFT JOIN dbo.inquiries i ON i.id=t.inquiry_id
       WHERE t.pending_plan IS NOT NULL AND t.state<>N'Closed'
         AND ((t.project_id IS NOT NULL AND @project=1 AND p.deleted_at IS NULL AND p.status NOT IN(N'Closed',N'Cancelled',N'Rejected')
-            AND (@planner=1 OR p.manager_id=@actor OR ${leaderTeamProjectSql("p")})
-            -- ...and on Team overview > Tasks, where it is decided: that list shows a project's tasks to its own people only.
-            AND (@planner=1 OR p.manager_id=@actor OR p.lead_engineer_id=@actor OR EXISTS(SELECT 1 FROM dbo.project_members m WHERE m.project_id=p.id AND m.user_id=@actor)))
+            AND (@planner=1 OR p.manager_id=@actor OR ${leaderTeamProjectSql("p")}))
           OR (t.project_id IS NULL AND t.inquiry_id IS NOT NULL AND @inquiry=1 AND i.deleted_at IS NULL AND i.status NOT IN(N'Closed',N'Cancelled',N'Rejected')
             AND (@planner=1 OR i.estimate_owner_id=@actor)));`,
       (q) =>

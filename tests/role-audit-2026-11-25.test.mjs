@@ -176,7 +176,8 @@ test("named approvers see the Approvals menu, its count, the dashboard queue and
   assert.match(shell, /const approvalEntry = seesApprovalInbox\(bootstrap\) \? \{ count: approvalSummary\?\.total \?\? null, overdue: approvalSummary\?\.overdue \?\? 0 \} : null;/);
   assert.match(core, /visible: approvals !== null,/);
   assert.match(material, /useEndpoint<PurchaseRequisition\[\]>\(approvesPurchases\(bootstrap\) \? "\/api\/v1\/purchase-requisitions\/\?waitingForMe=true" : null, EMPTY\)/);
-  assert.match(executive, /\.\.\.\(approvesEstimates\(bootstrap\)\s*\?\s*estimates\s*\.filter\(\(e\) => e\.status === "Engineering Review"\)/);
+  assert.match(executive, /href="#\/approval-inbox" data-guide="exec\.approvals"/);
+  assert.match(executive, /<b>\{approvals\.count \?\? "…"\}<\/b>/);
   // A listed estimate approver may also send an approved estimate to the ERP again.
   assert.match(
     await source("backend-node/src/routes/estimate-erp.ts"),

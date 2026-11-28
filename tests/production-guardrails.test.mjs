@@ -224,11 +224,11 @@ test("production My Work keeps the Demo workflow on live API contracts", async (
   assert.match(shell, /allowed\.includes\("my-work"\) \? "my-work" : "dashboard"/);
   assert.match(shell, /initialVerifyCode \? "documents" : "my-work"/);
   assert.doesNotMatch(shell, /Task inbox · ตอบรับงาน|Project schedule tasks/);
-  assert.match(assignmentInbox, /variant==='new-assignments'/);
-  assert.match(assignmentInbox, /className=\{`new-assignment-card\$\{expanded\?' expanded':''\}`\}/);
-  assert.match(assignmentInbox, /const newAssignmentGroups=useMemo/);
-  assert.match(assignmentInbox, /query\.set\('source',sourceFilter\)/);
-  assert.match(assignmentInbox, /title=\{t\(variant==='new-assignments'\?'No new assignments'/);
+  assert.match(assignmentInbox, /variant === "new-assignments"/);
+  assert.match(assignmentInbox, /className=\{`new-assignment-card\$\{expanded \? " expanded" : ""\}`\}/);
+  assert.match(assignmentInbox, /const newAssignmentGroups = useMemo/);
+  assert.match(assignmentInbox, /query\.set\("source", sourceFilter\)/);
+  assert.match(assignmentInbox, /title=\{t\(variant === "new-assignments" \? "No new assignments"/);
   assert.match(assignmentInbox, /View My Active Work/);
 });
 
@@ -290,7 +290,7 @@ test("schedule screens follow the API's progress and Resource Plan flags", async
 test("New Assignments source filtering is applied before SQL pagination", async () => {
   const route = await readFile(new URL("backend-node/src/routes/resource-tasks.ts", root), "utf8");
   assert.match(route, /invalid_source/);
-  assert.match(route, /\.input\('source',sql\.NVarChar\(20\),source\)/);
+  assert.match(route, /\.input\("source", sql\.NVarChar\(20\), source\)/);
   assert.match(route, /@source=N'estimate'.*t\.inquiry_id IS NOT NULL/);
   assert.match(route, /@source=N'project'.*t\.project_id IS NOT NULL/);
   assert.match(route, /@source=N'service'.*t\.is_issue=1/);

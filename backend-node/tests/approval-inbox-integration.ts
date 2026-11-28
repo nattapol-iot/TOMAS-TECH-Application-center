@@ -161,7 +161,7 @@ try {
     EM: { estimate: null, purchase: [], plan: ["TASK-A", "TASK-B", "DAYS-A", "DAYS-B"], sign: ["ADOC-EM"] },
     PM: { estimate: null, purchase: ["APR-ROLE"], plan: ["TASK-A", "DAYS-A"], sign: [] },
     PMOther: { estimate: null, purchase: ["APR-ROLE", "APR-OWNROLE"], plan: ["TASK-B", "DAYS-B"], sign: [] },
-    LeaderIoT: { estimate: null, purchase: [], plan: ["DAYS-A"], sign: [] },
+    LeaderIoT: { estimate: null, purchase: [], plan: ["TASK-A", "DAYS-A"], sign: [] },
     LeaderMech: { estimate: null, purchase: [], plan: ["DAYS-B"], sign: [] },
     Requester: { estimate: null, purchase: [], plan: null, sign: ["ADOC-A"] },
     FinalApprover: { estimate: null, purchase: ["APR-NAMED", "APR-OWNFINAL"], plan: null, sign: [] },
@@ -217,6 +217,12 @@ try {
   assert.equal(sign.stage, "sign");
   assert.deepEqual([sign.stepNo, sign.stepCount, sign.due], [1, 1, "2099-03-01"]);
   record("PASS order, requester, submitted and due dates, stages and links");
+
+  const leaderTask = await call("GET", `/resource-tasks/${taskA}/approval`, "LeaderIoT");
+  assert.equal(leaderTask.id, taskA, "same-team Leader opens the exact pending proposal without project membership");
+  await call("GET", `/resource-tasks/${taskA}/approval`, "LeaderMech", undefined, 403);
+  await call("GET", `/resource-tasks/${taskB}/approval`, "LeaderMech", undefined, 403);
+  record("PASS Resource Plan deep link: same-team Leader opens it; other-team Leader is refused");
 
   // 2. Parity with each source's own queue, for everyone who has that source.
   for (const person of PEOPLE) {
