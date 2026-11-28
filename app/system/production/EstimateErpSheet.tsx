@@ -1172,31 +1172,39 @@ export function EstimateErpSheetPanel({
       ) : null}
       <span className="spacer" />
       {erpLink && erpSentRevision !== null ? (
-        <button
-          className="btn ghost sm"
-          type="button"
-          disabled={Boolean(erpBusy)}
-          onClick={() => {
-            void runErp("refresh");
-          }}
-        >
-          <Icon name="refresh" />
-          {erpBusy === "refresh" ? copy("กำลังอ่าน…", "Reading…", "取得中…") : copy("ตรวจสถานะใน ERP", "Check the ERP", "ERPの状態を確認")}
-        </button>
-      ) : null}
-      {approved && !erpNeedsSend ? (
-        <button
-          className="btn ghost sm"
-          type="button"
-          title={unsavedTitle}
-          disabled={Boolean(erpBusy) || busy || unsaved.length > 0}
-          onClick={() => {
-            void runErp("resend");
-          }}
-        >
-          <Icon name="upload" />
-          {copy("ส่งใหม่", "Send again", "再送信")}
-        </button>
+        <details className="est-erp-actions">
+          <summary className="btn ghost sm">
+            {copy("จัดการ ERP", "ERP actions", "ERP操作")}
+            <Icon name="chevronDown" />
+          </summary>
+          <div>
+            <button
+              className="btn ghost sm"
+              type="button"
+              disabled={Boolean(erpBusy)}
+              onClick={() => {
+                void runErp("refresh");
+              }}
+            >
+              <Icon name="refresh" />
+              {erpBusy === "refresh" ? copy("กำลังอ่าน…", "Reading…", "取得中…") : copy("ตรวจสถานะใน ERP", "Check the ERP", "ERPの状態を確認")}
+            </button>
+            {approved && !erpNeedsSend ? (
+              <button
+                className="btn ghost sm"
+                type="button"
+                title={unsavedTitle}
+                disabled={Boolean(erpBusy) || busy || unsaved.length > 0}
+                onClick={() => {
+                  void runErp("resend");
+                }}
+              >
+                <Icon name="upload" />
+                {copy("ส่งใหม่", "Send again", "再送信")}
+              </button>
+            ) : null}
+          </div>
+        </details>
       ) : null}
       {erpNeedsSend ? (
         <button
@@ -1215,9 +1223,10 @@ export function EstimateErpSheetPanel({
     </section>
   ) : null;
 
+  const showReadiness = !hideReadiness && (!approved || unclassified.length > 0 || unsaved.length > 0);
   return (
     <>
-      {hideReadiness ? null : readiness}
+      {showReadiness ? readiness : null}
       {erpStrip}
       <Panel
         className="est-erp-panel"
@@ -1267,24 +1276,6 @@ export function EstimateErpSheetPanel({
                 <button className="chip" type="button" disabled={!headings.length} onClick={() => setFolded((current) => (current.size ? new Set() : new Set(headings.map((heading) => heading.key))))}>
                   <Icon name={folded.size ? "chevronDown" : "chevronRight"} />
                   {folded.size ? copy("ขยายทุกหัวข้อ", "Expand all", "すべて開く") : copy("ย่อทุกหัวข้อ", "Collapse all", "すべて閉じる")}
-                </button>
-                <button
-                  className="btn default sm"
-                  type="button"
-                  title={
-                    unsaved.length
-                      ? copy("บันทึกการจัดหมวดก่อน Export", "Save the classification before exporting", "出力前に分類を保存してください")
-                      : workspace.header.status !== "Approved"
-                        ? copy("Export ได้เมื่อ Estimate อนุมัติแล้ว", "Export once the estimate is approved", "見積承認後に出力できます")
-                        : undefined
-                  }
-                  disabled={busy || unsaved.length > 0 || workspace.header.status !== "Approved" || !summary?.capabilities.canExport || !approvedOverhead}
-                  onClick={() => {
-                    void exportWorkbook();
-                  }}
-                >
-                  <Icon name="download" />
-                  {copy("Export ไป ERP", "Export Estimate cost to ERP", "Estimate cost を ERP へ出力")}
                 </button>
               </div>
             </>

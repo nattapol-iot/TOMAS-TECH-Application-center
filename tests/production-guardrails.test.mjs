@@ -1478,9 +1478,9 @@ test("the ERP sheet tab classifies and writes, and never invents a selling figur
 test("the ERP sheet renames the lines whose wording it owns, and leaves the purchased ones alone", async () => {
   const sheet = await readFile(new URL("app/system/production/EstimateErpSheet.tsx", root), "utf8");
   // A Hardware line is the purchased item; its name belongs to whoever buys it.
-  assert.match(sheet, /const nameEditable = canEdit && !unsaved\.length && heading\.category !== "Hardware"/);
+  assert.match(sheet, /const nameEditable =\s*canEdit &&\s*!unsaved\.length &&\s*heading\.category !== "Hardware"/);
   // A standalone item has no module behind it to rename, so only modules and merged lines are offered.
-  assert.match(sheet, /\(merged !== null \|\| \(!row\.standalone/);
+  assert.match(sheet, /\(merged !== null \|\|\s*\(!row\.standalone/);
   /* A rename sends no quantity and no unit, so the server keeps the ones it holds
      — sending them would re-run the scaling path on a cost module. */
   const rename = sheet.slice(sheet.indexOf("const renameRow"), sheet.indexOf("const splitMerged"));
@@ -1488,15 +1488,15 @@ test("the ERP sheet renames the lines whose wording it owns, and leaves the purc
   assert.doesNotMatch(rename, /quantity: next|unit: next/);
   /* The remark belongs to the estimate, not to a line, and is written through the
      editor the estimate already uses for it rather than a second one of our own. */
-  assert.match(sheet, /<EstimateModuleEditor workspace={workspace} moduleKey="summary"/);
+  assert.match(sheet, /<EstimateModuleEditor\s+workspace={workspace}\s+moduleKey="summary"/);
   assert.doesNotMatch(sheet, /moduleKey: "summary"/);
 });
 
 test("the summary sheet shows what one Hardware set costs, on screen only", async () => {
   const sheet = await readFile(new URL("app/system/production/EstimateErpSheet.tsx", root), "utf8");
   // Owner request 2026-10-27: the amount divided by the quantity, for Hardware rows only.
-  assert.match(sheet, /<th className="num cb-money-col"><LocalizedText text=\{"Unit cost"\} \/><\/th>/);
-  assert.match(sheet, /heading\.category === "Hardware" && rowQuantity > 0 \? \(?\s*<>\{money\(row\.amount \/ rowQuantity\)\}/);
+  assert.match(sheet, /<th className="num cb-money-col">\s*<LocalizedText text=\{"Unit cost"\} \/>\s*<\/th>/);
+  assert.match(sheet, /heading\.category === "Hardware" && rowQuantity > 0 \? \(?\s*<>\s*\{money\(row\.amount \/ rowQuantity\)\}/);
   // Every spanning row and footer counts the new column.
   assert.doesNotMatch(sheet, /colSpan=\{4\}|colSpan=\{6\}/);
   // The ERP workbook is imported into another system; its layout does not change.

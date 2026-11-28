@@ -207,7 +207,7 @@ export function EstimateWorkspaceStrip({
         <div className="pge-strip-total" data-guide="estimate.total">
           <span className="pge-strip-label">{copy("ต้นทุนรวม", "Total cost", "原価合計")}</span>
           <strong>{total}</strong>
-          <span className="pge-strip-note">{totalNote}</span>
+          {totalNote ? <span className="pge-strip-note">{totalNote}</span> : null}
         </div>
         <button type="button" className="btn default sm pge-strip-toggle" aria-expanded={open} aria-controls={regionId} data-guide="estimate.breakdown" onClick={() => setOpen((current) => !current)}>
           {open ? copy("ซ่อนต้นทุนแยกตามหมวด", "Hide cost breakdown", "原価内訳を隠す") : copy("ดูต้นทุนแยกตามหมวด", "Cost breakdown", "原価内訳を見る")}
@@ -216,7 +216,7 @@ export function EstimateWorkspaceStrip({
         <div className="pge-strip-checks" data-guide="estimate.checks">
           {checks}
         </div>
-        <div className="pge-strip-rail">{rail}</div>
+        {rail ? <div className="pge-strip-rail">{rail}</div> : null}
       </div>
       {review}
       <div id={regionId} className="pge-strip-breakdown" hidden={!open}>

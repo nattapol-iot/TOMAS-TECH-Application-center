@@ -2,7 +2,7 @@
 
 [Module](../modules/platform.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `ac006620`; generated, do not edit. [backend-node/src/routes/health.ts](<../../../backend-node/src/routes/health.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `dea8992f`; generated, do not edit. [backend-node/src/routes/health.ts](<../../../backend-node/src/routes/health.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 
