@@ -176,25 +176,18 @@ export function EstimateHeaderV2({
   );
 }
 
-/**
- * The status strip under the workspace header (mockup B): the total cost always in view, the cost breakdown one press
- * away (a real button with aria-expanded, so Enter or Space opens it), what the system checks found, and where the
- * estimate is in its workflow. The breakdown starts folded so the tab content, the Cost Items table included, sits high
- * on the page.
- */
+/** Keeps cost, validation and any review decision above the tab content. */
 export function EstimateWorkspaceStrip({
   total,
   totalNote,
   breakdown,
   checks,
-  rail,
   review,
 }: {
   total: string;
   totalNote: ReactNode;
   breakdown: readonly SummaryCell[];
   checks: ReactNode;
-  rail: ReactNode;
   review: ReactNode;
 }) {
   const copy = useLookCopy();
@@ -216,9 +209,8 @@ export function EstimateWorkspaceStrip({
         <div className="pge-strip-checks" data-guide="estimate.checks">
           {checks}
         </div>
-        {rail ? <div className="pge-strip-rail">{rail}</div> : null}
+        {review}
       </div>
-      {review}
       <div id={regionId} className="pge-strip-breakdown" hidden={!open}>
         <PegasusSummaryBar label={label} cells={breakdown} />
       </div>
