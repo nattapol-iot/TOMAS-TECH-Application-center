@@ -7,6 +7,7 @@ import * as rememberedView from "../lib/remembered-view.ts";
 import * as notificationRows from "../lib/notification-rows.ts";
 import * as approvers from "../app/system/approvers.ts";
 import * as projectCreateAccess from "../backend-node/src/project-create-access.ts";
+import * as menuAccessModel from "../backend-node/src/menu-access-model.ts";
 
 const source = readFileSync(new URL("../app/system/ProductionApp.tsx", import.meta.url), "utf8");
 const compiled = ts.transpileModule(source, {
@@ -103,7 +104,10 @@ function createHarness({
   const componentModule = new Proxy(
     {},
     {
-      get: (_target, property) => (property === "default" ? "MockDefaultComponent" : String(property)),
+      get: (_target, property) => {
+        if (property === "PROJECT_PAGE_TABS") return ["overview", "plan", "cost", "documents"];
+        return property === "default" ? "MockDefaultComponent" : String(property);
+      },
     },
   );
   const modules = {
@@ -113,6 +117,7 @@ function createHarness({
     "../../backend-node/src/engineering-rate-access": { canViewEngineeringRates: (role) => DASHBOARD_ROLES.includes(role) },
     "../../backend-node/src/project-cost-model": { canViewProjectCost: () => false },
     "../../backend-node/src/project-create-access": projectCreateAccess,
+    "../../backend-node/src/menu-access-model": menuAccessModel,
     "./approvers": approvers,
     react,
     "react/jsx-runtime": jsxRuntime,
@@ -616,6 +621,35 @@ test("legacy project timeline links and remembered views preserve schedule acces
         }
       });
     }
+  }
+});
+
+test("a team and level restriction removes a menu and blocks its bookmarked project link", async () => {
+  const harness = createHarness({
+    mode: "team-test",
+    hash: "#/projects/PJ123456/plan",
+    savedView: "projects",
+    loadBootstrap: async () => ({
+      ...bootstrap,
+      permissions: ["project.read", "schedule.read", "estimate.read"],
+      restrictedMenuViews: ["projects"],
+      menuFavorites: ["projects"],
+    }),
+  });
+  try {
+    harness.render();
+    harness.runMountEffects();
+    await new Promise((resolve) => setImmediate(resolve));
+    const tree = harness.render();
+    assert.equal(navLeaf(tree, "Projects"), undefined);
+    assert.equal(
+      findNode(tree, (node) => node.type === "ProjectPage"),
+      undefined,
+    );
+    assert.ok(findNode(tree, (node) => node.type === "ProductionDashboard"));
+    assert.ok(navLeaf(tree, "Estimate Cost"));
+  } finally {
+    harness.cleanup();
   }
 });
 

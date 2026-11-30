@@ -180,6 +180,7 @@ test("the catalog holds the guides the owner chose, in the order the work happen
       "support-follow",
       // Giving a person a role, such as Leader, on User Accounts & Permissions (2026-11-26).
       "user-role",
+      "menu-access",
       // A head, a Leader included, assesses a team member's KPI (2026-11-26).
       "kpi-review",
     ],

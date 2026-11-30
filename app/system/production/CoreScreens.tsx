@@ -9,6 +9,8 @@ import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo
 import type { ColumnFilterSpec, ProjectListRow } from "../tomas-ui/ProjectList";
 import type { KitTone } from "../tomas-ui/tones";
 import type { OverviewBody, OverviewBox, OverviewCell } from "../tomas-ui/ProjectOverviewBoxes";
+import { menuAccessAllows } from "../../../backend-node/src/menu-access-model";
+import { MenuAccessSettings, type MenuAccessOption } from "./MenuAccessSettings";
 import {
   addProjectMember,
   createEmployee,
@@ -401,7 +403,7 @@ export function ProductionDashboard({
     { label: "PO", detail: "คำสั่งซื้อที่ยังเปิด", count: openPo.length, icon: "truck", tone: duePo.length ? "amber" : "violet", view: "pos", visible: canReadProcurement },
     { label: "รับของ", detail: "เอกสารรอยืนยัน", count: draftReceipts.length, icon: "download", tone: draftReceipts.length ? "amber" : "green", view: "receiving", visible: canReadInventory },
   ];
-  const visibleWorkflow = workflow.filter((item) => item.visible);
+  const visibleWorkflow = workflow.filter((item) => item.visible && menuAccessAllows(item.view, bootstrap.restrictedMenuViews));
 
   return (
     <div className="team-dashboard">
@@ -3934,9 +3936,21 @@ export function ProductionInventory({ bootstrap }: Pick<CommonProps, "bootstrap"
 
 type MasterTab = "customers" | "suppliers" | "employees" | "inventory" | "rates" | "team";
 
-export function ProductionMasterData({ bootstrap, notify, refreshBootstrap, onOpenInquiries, destination }: CommonProps & { onOpenInquiries?: () => void; destination?: MasterTab }) {
+export function ProductionMasterData({
+  bootstrap,
+  notify,
+  refreshBootstrap,
+  onOpenInquiries,
+  destination,
+  menuAccessOptions,
+}: CommonProps & {
+  onOpenInquiries?: () => void;
+  destination?: MasterTab;
+  menuAccessOptions?: readonly MenuAccessOption[];
+}) {
   const uiText = useUiText();
   const [localTab, setTab] = useState<MasterTab>("customers");
+  const [accessTab, setAccessTab] = useState<"accounts" | "menu-access">("accounts");
   const tab = destination ?? localTab;
   const canWrite = bootstrap.permissions.includes("master.write");
   const canViewRates = bootstrap.user.roles.some(canViewEngineeringRates);
@@ -3963,6 +3977,17 @@ export function ProductionMasterData({ bootstrap, notify, refreshBootstrap, onOp
         meta={<Badge tone={canWrite ? "green" : "slate"}>{canWrite ? "Create access" : "Read only"}</Badge>}
       />
       {!destination ? <Tabs tabs={tabs} active={tab} onChange={setTab} /> : null}
+      {tab === "team" && canManageRoles && menuAccessOptions ? (
+        <Tabs
+          tabs={[
+            { id: "accounts", label: "User accounts" },
+            { id: "menu-access", label: "MenuAccess.tab" },
+          ]}
+          active={accessTab}
+          onChange={setAccessTab}
+          link="access"
+        />
+      ) : null}
       <div className="master-data-content">
         {tab === "customers" ? <ProductionCustomers embedded bootstrap={bootstrap} notify={notify} refreshBootstrap={refreshBootstrap} onOpenInquiries={onOpenInquiries} /> : null}
         {tab === "suppliers" ? (
@@ -3971,7 +3996,13 @@ export function ProductionMasterData({ bootstrap, notify, refreshBootstrap, onOp
         {tab === "employees" ? <EmployeeMasterTab canWrite={canWrite} notify={notify} /> : null}
         {tab === "inventory" ? <InventoryItemMasterTab bootstrap={bootstrap} canWrite={canWrite} notify={notify} refreshBootstrap={refreshBootstrap} /> : null}
         {tab === "rates" && canViewRates ? <ProductionEngineeringRates embedded bootstrap={bootstrap} notify={notify} refreshBootstrap={refreshBootstrap} /> : null}
-        {tab === "team" && canManageRoles ? <TeamReferenceTab bootstrap={bootstrap} canManageRoles={canManageRoles} notify={notify} refreshBootstrap={refreshBootstrap} /> : null}
+        {tab === "team" && canManageRoles ? (
+          accessTab === "menu-access" && menuAccessOptions ? (
+            <MenuAccessSettings menus={menuAccessOptions} notify={notify} refreshBootstrap={refreshBootstrap} />
+          ) : (
+            <TeamReferenceTab bootstrap={bootstrap} canManageRoles={canManageRoles} notify={notify} refreshBootstrap={refreshBootstrap} />
+          )
+        ) : null}
       </div>
     </>
   );

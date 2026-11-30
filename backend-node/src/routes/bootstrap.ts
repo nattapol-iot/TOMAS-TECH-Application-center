@@ -3,7 +3,10 @@ import sql from "mssql";
 import type { Database } from "../db.js";
 import { ApiError } from "../errors.js";
 import { bodyObject, dateOnly } from "../http.js";
+import { MENU_ACCESS_COLUMNS, menuAccessRule, type MenuAccessRow } from "./menu-access.js";
+import { isConfigurableMenu, menuAudienceMatches } from "../menu-access-model.js";
 import type { MasterData } from "../master-data/services.js";
+import { teamOfSql } from "../team-scope.js";
 import type { TmtIdTokenVault } from "../tmt-id/token-vault.js";
 import type { CurrentUserService } from "../users.js";
 import { primaryCustomerContactApply } from "./sales-customers.js";
@@ -19,6 +22,8 @@ type CountRow = {
   employee_no: number | null;
   employee_nickname: string | null;
   employee_level: string | null;
+  employee_active: boolean;
+  menu_team: string | null;
   employee_start_work_date: Date | string | null;
 };
 type CustomerRow = {
@@ -163,7 +168,7 @@ export function registerBootstrapRoutes(
     // Asked up front so the person can sign in again before a scan or an ERP send fails on them. It shares the token the start
     // date above already asks for, so it costs no extra call to TMT ID.
     const needsTmtIdSignIn = tokenVault ? tokenVault.needsSignIn(user.entraObjectId).catch(() => false) : false;
-    const result = await database.query<CountRow | CustomerRow | SupplierRow | TeamRow | PermissionRow | FavoriteRow>(
+    const result = await database.query<CountRow | CustomerRow | SupplierRow | TeamRow | PermissionRow | FavoriteRow | MenuAccessRow>(
       `
       ;WITH granted AS (
         SELECT code FROM dbo.user_effective_permissions WHERE user_id = @user_id
@@ -190,10 +195,12 @@ export function registerBootstrapRoutes(
         employee.employee_no,
         employee.nickname AS employee_nickname,
         employee.position AS employee_level,
+        employee.is_active AS employee_active,
+        ${teamOfSql("@department")} AS menu_team,
         employee.start_work_date AS employee_start_work_date
       FROM (VALUES (1)) singleton(value)
       OUTER APPLY (
-        SELECT TOP (1) id, employee_no, nickname, position, start_work_date
+        SELECT TOP (1) id, employee_no, nickname, position, is_active, start_work_date
         FROM dbo.employees
         WHERE user_id = @user_id AND deleted_at IS NULL
         ORDER BY is_active DESC, id DESC
@@ -225,8 +232,10 @@ export function registerBootstrapRoutes(
       SELECT code FROM dbo.user_effective_permissions WHERE user_id = @user_id ORDER BY code;
 
       SELECT view_key FROM dbo.user_menu_favorites WHERE user_id = @user_id ORDER BY position;
+
+      SELECT ${MENU_ACCESS_COLUMNS} FROM dbo.menu_access_rules;
     `,
-      (sqlRequest) => sqlRequest.input("user_id", sql.BigInt, user.id),
+      (sqlRequest) => sqlRequest.input("user_id", sql.BigInt, user.id).input("department", sql.NVarChar(100), user.department),
     );
 
     const counts = result.recordsets[0] as unknown as CountRow[];
@@ -236,6 +245,12 @@ export function registerBootstrapRoutes(
     const permissions = result.recordsets[4] as unknown as PermissionRow[];
     const favorites = result.recordsets[5] as unknown as FavoriteRow[];
     const count = counts[0];
+    const menuAccess = (result.recordsets[6] ?? []) as unknown as MenuAccessRow[];
+    const restrictedMenuViews = menuAccess
+      .filter((row) => MENU_VIEWS.includes(row.view_key) && isConfigurableMenu(row.view_key))
+      .map(menuAccessRule)
+      .filter((rule) => !menuAudienceMatches(rule, count?.menu_team ?? null, count?.employee_active ? count.employee_level : null))
+      .map((rule) => rule.view);
     // Not tied to employment: master knows people who have no row in this app's dbo.employees.
     const startWorkDate = masterData ? ((await ownStartDate) ?? null) : dateOnly(count?.employee_start_work_date ?? null);
     const employment =
@@ -300,6 +315,7 @@ export function registerBootstrapRoutes(
         rowVersion: row.row_version.toString("base64"),
       })),
       permissions: permissions.map((row) => row.code),
+      restrictedMenuViews,
       // A stored name that is no longer a menu entry (the help screens left the sidebar on 2026-11-12) is dropped here.
       menuFavorites: favorites.map((row) => row.view_key).filter((view) => MENU_VIEWS.includes(view)),
       needsTmtIdSignIn: await needsTmtIdSignIn,

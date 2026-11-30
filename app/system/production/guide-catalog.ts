@@ -4252,6 +4252,63 @@ const USER_ROLE: Guide = {
  * Owner 2026-11-26: a Leader assesses the KPI of their team's Engineers, as Engineering and Project Managers assess theirs.
  * The head opens Team progress, picks the person, rates each area with evidence and sends it to calibration.
  */
+const MENU_ACCESS: Guide = {
+  id: "menu-access",
+  area: "tools",
+  title: { th: "ตั้งการเข้าถึงเมนูตามทีมและ Level", en: "Set menu access by team and level", jp: "チームとレベルでメニューへのアクセスを設定する" },
+  summary: {
+    th: "เลือกทีมและ Level ที่เปิดแต่ละเมนูได้ในบัญชีผู้ใช้และสิทธิ์",
+    en: "Choose who can open each menu in User Accounts & Permissions.",
+    jp: "「ユーザーアカウントと権限」で各メニューを開ける利用者を指定します。",
+  },
+  minutes: 2,
+  permissions: ["admin.manage_roles"],
+  views: ["user-accounts"],
+  steps: [
+    menu(
+      "user-accounts",
+      { th: "เปิดบัญชีผู้ใช้และสิทธิ์", en: "Open User Accounts & Permissions", jp: "「ユーザーアカウントと権限」を開く" },
+      { th: "คลิกเมนูที่ไฮไลต์", en: "Click the highlighted menu entry.", jp: "強調表示されたメニューをクリックします。" },
+    ),
+    {
+      target: '[data-tab="menu-access"]',
+      action: "click",
+      view: "user-accounts",
+      title: { th: "เปิดแท็บการเข้าถึงเมนู", en: "Open the Menu access tab", jp: "「メニューへのアクセス」タブを開く" },
+      body: { th: "การตั้งค่านี้อยู่แยกจากการแก้ Role ของพนักงาน", en: "This setting applies after the account's role permissions.", jp: "この設定はアカウントのロール権限に加えて適用されます。" },
+    },
+    {
+      target: "access.menu",
+      action: "next",
+      view: "user-accounts",
+      title: { th: "เลือกเมนู", en: "Choose the menu", jp: "メニューを選ぶ" },
+      body: { th: "เลือกเมนูที่ต้องการจำกัดการเข้าถึง", en: "Select the menu whose audience you want to limit.", jp: "利用者を制限するメニューを選びます。" },
+    },
+    {
+      target: "access.teams",
+      action: "next",
+      view: "user-accounts",
+      title: { th: "เลือกทีมและ Level", en: "Choose teams and levels", jp: "チームとレベルを選ぶ" },
+      body: {
+        th: "เลือกได้หลายค่าในแต่ละกลุ่ม ถ้าเลือกทั้งสองกลุ่ม ผู้ใช้ต้องตรงทั้งทีมและ Level กลุ่มที่ไม่เลือกจะอนุญาตทุกค่า",
+        en: "You can select several values per group. If you use both groups, users must match both. An empty group allows any value.",
+        jp: "各グループで複数選択できます。両方を設定した場合は、両方に該当する利用者だけが対象です。未選択のグループはすべての値を許可します。",
+      },
+    },
+    {
+      target: "access.save",
+      action: "click",
+      view: "user-accounts",
+      title: { th: "ตรวจแล้วบันทึก", en: "Review and save", jp: "確認して保存する" },
+      body: {
+        th: "กดบันทึกเมื่อพร้อม ผู้ใช้จะเห็นผลเมื่อรีเฟรชแอปหรือเข้าสู่ระบบใหม่ ถ้าทดลองอยู่ให้คืนตัวเลือกเดิมก่อนออกจากแท็บ",
+        en: "Save when ready. Users see the change on refresh or sign-in. If you are practising, restore the original choices and leave the tab.",
+        jp: "準備ができたら保存します。アプリの更新や再ログインで反映されます。練習中なら元の選択に戻してタブを閉じます。",
+      },
+    },
+  ],
+};
+
 const KPI_REVIEW: Guide = {
   id: "kpi-review",
   area: "tools",
@@ -6340,6 +6397,7 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   USER_ROLE,
+  MENU_ACCESS,
   KPI_REVIEW,
 ];
 

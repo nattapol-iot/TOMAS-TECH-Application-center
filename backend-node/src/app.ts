@@ -44,7 +44,8 @@ import { registerEstimateWorkspaceWriteRoutes } from "./routes/estimate-workspac
 import { registerEstimateCopyRoutes } from "./routes/estimate-copy.js";
 import { registerEstimateAssignmentReadRoutes } from "./routes/estimate-assignments-read.js";
 import { registerAdminRoutes } from "./routes/admin.js";
-import { registerBootstrapRoutes } from "./routes/bootstrap.js";
+import { MENU_VIEWS, registerBootstrapRoutes } from "./routes/bootstrap.js";
+import { registerMenuAccessRoutes } from "./routes/menu-access.js";
 import { registerBomRoutes } from "./routes/boms.js";
 import { registerHealthRoutes } from "./routes/health.js";
 import { registerGoodsReceiptRoutes } from "./routes/goods-receipts.js";
@@ -216,6 +217,7 @@ export async function buildApp(config: AppConfig): Promise<Application> {
   registerHealthRoutes(app, config, database);
   registerGoodsReceiptRoutes(app, config, database, users);
   registerBootstrapRoutes(app, database, users, masterData, tokenVault);
+  registerMenuAccessRoutes(app, database, users, MENU_VIEWS);
   registerExchangeRateRoutes(app, users, masterData);
   registerExecutiveDashboardRoutes(app, database, users);
   registerApprovalInboxRoutes(app, config, database, users);

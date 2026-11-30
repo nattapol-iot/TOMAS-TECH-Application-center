@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ExecutiveDashboard } from "./production/ExecutiveDashboard";
 import { DASHBOARD_ROLES } from "../../backend-node/src/executive-dashboard-model";
 import { canViewEngineeringRates } from "../../backend-node/src/engineering-rate-access";
+import { isConfigurableMenu, menuAccessAllows } from "../../backend-node/src/menu-access-model";
 import { canViewProjectCost } from "../../backend-node/src/project-cost-model";
 import { mayCreateProject, mayCreateWithoutEstimate } from "../../backend-node/src/project-create-access";
 import { useActivityPresence } from "./use-activity-presence";
@@ -177,7 +178,7 @@ type NavItem = {
   approvalInbox?: boolean;
 };
 /** What the menu rule reads from the session: permissions, every held role, and the approver duties. */
-type NavAccess = Pick<BootstrapData, "permissions" | "approverOf"> & { user: Pick<BootstrapData["user"], "role" | "roles"> };
+type NavAccess = Pick<BootstrapData, "permissions" | "approverOf" | "restrictedMenuViews"> & { user: Pick<BootstrapData["user"], "role" | "roles"> };
 const NO_NAV_ACCESS: NavAccess = { permissions: [], user: { role: "", roles: [] } };
 type MyWorkUrgencyItem = {
   status: string;
@@ -291,12 +292,15 @@ const NAV: { group?: string; items: NavItem[] }[] = [
   },
 ];
 
+const CONFIGURABLE_MENUS = NAV.flatMap(({ group, items }) => items.filter(({ view }) => isConfigurableMenu(view)).map(({ view, label }) => ({ view, label, group })));
+
 /** The one rule for which menu entries a person sees, and so which views a remembered session may restore. */
 function navItemAllowed(item: NavItem, access: NavAccess): boolean {
   const { permissions } = access;
   // Every held role counts, an additional one included (migration 051), as in the API's own checks.
   const roles = access.user.roles?.length ? access.user.roles : [access.user.role];
   return (
+    menuAccessAllows(item.view, access.restrictedMenuViews) &&
     (!item.permission || permissions.includes(item.permission) || (item.orPurchaseApprover === true && approvesPurchases(access))) &&
     (!item.permissions || item.permissions.every((permission) => permissions.includes(permission))) &&
     (!item.anyPermissions || item.anyPermissions.some((permission) => permissions.includes(permission))) &&
@@ -336,7 +340,7 @@ function allowedViews(data: BootstrapData): View[] {
   // Site Monitor opens these by link (#/command-center from its header) rather than from the menu, so they are not in
   // NAV; without this the hash guard refused the link and Command Center could not be opened.
   if (data.permissions.includes("monitor.read")) allowed.push("command-center", "fleet", "site-monitor");
-  return allowed;
+  return allowed.filter((view) => menuAccessAllows(view, data.restrictedMenuViews));
 }
 
 const IS_AUTH_CONFIGURED = (IS_TMT_ID_MODE || IS_TEAM_TEST_MODE || IS_ENTRA_CONFIGURED) && IS_API_CONFIGURED;
@@ -474,6 +478,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
   const [approvalSummary, setApprovalSummary] = useState<ApprovalSummary | null>(null);
   useEffect(() => {
     if (!bootstrap || !seesApprovalInbox(bootstrap) || view === "approval-inbox") return;
+    if (!menuAccessAllows("approval-inbox", bootstrap.restrictedMenuViews)) return;
     let cancelled = false;
     void loadApprovalInbox()
       .then((inbox) => {
@@ -500,10 +505,14 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
       cancelled = true;
     };
   }, [bootstrap, view]);
-  const openCrmOpportunity = useCallback((id: number) => {
-    setCrmOpportunityId(id);
-    setViewState("crm-opportunities");
-  }, []);
+  const openCrmOpportunity = useCallback(
+    (id: number) => {
+      if (!bootstrap?.permissions.includes("crm.read") || !menuAccessAllows("crm-opportunities", bootstrap.restrictedMenuViews)) return;
+      setCrmOpportunityId(id);
+      setViewState("crm-opportunities");
+    },
+    [bootstrap],
+  );
   useEffect(() => {
     // Cleared once followed, like the estimate and inquiry links, so the address effect can name the screen again.
     const followCrm = () => {
@@ -633,18 +642,22 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
   // a second history entry nor reads the id as the screen's own place (found with the Approvals inbox's links, 2026-11-28).
   const setView = useCallback(
     async (next: View, record: number | null = null) => {
+      const target = landingView(next, bootstrap?.permissions ?? []);
+      if (!menuAccessAllows(target, bootstrap?.restrictedMenuViews)) {
+        setToast(t("MenuAccess.denied"));
+        return false;
+      }
       if (next !== view && !(await confirmReportNavigation())) return false;
       if (next !== "activity" && window.location.hash === "#activity") window.history.replaceState(null, "", window.location.pathname + window.location.search);
       if (window.matchMedia?.("(max-width: 980px)").matches) setSidebarCollapsed(true);
       setCrmOpportunityId(null);
-      const target = landingView(next, bootstrap?.permissions ?? []);
       if (target === "estimates") setPreferredEstimateId(record);
       if (target === "inquiries") setPreferredInquiryId(record);
       // The menu groups stay as the person left them: opening a screen never opens or closes one (DEFAULT_COLLAPSED_GROUPS).
       setViewState(target);
       return true;
     },
-    [view, confirmReportNavigation, bootstrap],
+    [view, confirmReportNavigation, bootstrap, t],
   );
 
   useEffect(() => {
@@ -765,7 +778,9 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
   }, [helpOpen]);
 
   const refreshBootstrap = async () => {
-    setBootstrap(await loadBootstrap());
+    const data = await loadBootstrap();
+    setBootstrap(data);
+    if (!menuAccessAllows(view, data.restrictedMenuViews)) setViewState("dashboard");
   };
 
   const restoreWorkspace = useCallback(
@@ -839,6 +854,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
         return;
       }
       if (!allowedViews(bootstrap).includes(target) || !(await setView(target, document?.id ?? null))) {
+        if (!menuAccessAllows(target, bootstrap.restrictedMenuViews)) setToast(t("MenuAccess.denied"));
         window.history.replaceState(null, "", window.location.pathname + window.location.search + address);
         return;
       }
@@ -846,7 +862,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
     };
     window.addEventListener("hashchange", follow);
     return () => window.removeEventListener("hashchange", follow);
-  }, [bootstrap, view, address, recordId, setView, linkStateFor]);
+  }, [bootstrap, view, address, recordId, setView, linkStateFor, t]);
 
   useEffect(() => {
     if (!IS_AUTH_CONFIGURED) {
@@ -1245,7 +1261,8 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
   }
 
   // The Dashboard's Approvals entry: the menu entry's name and count, for whoever sees that entry.
-  const approvalEntry = seesApprovalInbox(bootstrap) ? { count: approvalSummary?.total ?? null, overdue: approvalSummary?.overdue ?? 0 } : null;
+  const approvalEntry =
+    seesApprovalInbox(bootstrap) && menuAccessAllows("approval-inbox", bootstrap.restrictedMenuViews) ? { count: approvalSummary?.total ?? null, overdue: approvalSummary?.overdue ?? 0 } : null;
   const personalDashboard = (
     <ProductionDashboard
       bootstrap={bootstrap}
@@ -1520,17 +1537,19 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                       <Icon name="inbox" />
                       {t("Report & Track Issues")}
                     </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={async () => {
-                        setHelpOpen(false);
-                        await setView("downloads");
-                      }}
-                    >
-                      <Icon name="download" />
-                      {t("Download Center")}
-                    </button>
+                    {menuAccessAllows("downloads", bootstrap.restrictedMenuViews) ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={async () => {
+                          setHelpOpen(false);
+                          await setView("downloads");
+                        }}
+                      >
+                        <Icon name="download" />
+                        {t("Download Center")}
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
               </div>
@@ -1966,6 +1985,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                 <ProductionMasterData
                   key={view}
                   {...common}
+                  menuAccessOptions={view === "user-accounts" ? CONFIGURABLE_MENUS : undefined}
                   destination={view === "suppliers" ? "suppliers" : view === "employees" ? "employees" : view === "material-master" ? "inventory" : view === "user-accounts" ? "team" : "customers"}
                   onOpenInquiries={bootstrap.permissions.includes("inquiry.read") ? async () => await setView("inquiries") : undefined}
                 />

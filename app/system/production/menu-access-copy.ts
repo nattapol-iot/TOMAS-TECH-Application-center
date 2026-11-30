@@ -1,0 +1,31 @@
+export const MENU_ACCESS_COPY = {
+  "MenuAccess.tab": { th: "การเข้าถึงเมนู", en: "Menu access", jp: "メニューへのアクセス" },
+  "MenuAccess.description": {
+    th: "เลือกผู้ที่เปิดเมนูนี้ได้ตามทีมและ Level ผู้ใช้ยังต้องมีสิทธิ์เดิมของเมนู ในแต่ละกลุ่ม หากไม่เลือกจะใช้ได้ทุกค่า",
+    en: "Choose who can open this menu by team and level. Existing permissions still apply. Leave a group empty to allow any value.",
+    jp: "チームとレベルでメニューを開ける利用者を指定します。既存の権限も必要です。未選択のグループはすべての値を許可します。",
+  },
+  "MenuAccess.menu": { th: "เมนู", en: "Menu", jp: "メニュー" },
+  "MenuAccess.homeGroup": { th: "เมนูหลัก", en: "Main menu", jp: "メインメニュー" },
+  "MenuAccess.teams": { th: "ทีมที่เข้าถึงได้", en: "Allowed teams", jp: "許可するチーム" },
+  "MenuAccess.levels": { th: "Level ที่เข้าถึงได้", en: "Allowed employee levels", jp: "許可する社員レベル" },
+  "MenuAccess.anyTeam": { th: "ทุกทีม", en: "Any team", jp: "すべてのチーム" },
+  "MenuAccess.anyLevel": { th: "ทุก Level", en: "Any level", jp: "すべてのレベル" },
+  "MenuAccess.noneAvailable": { th: "ยังไม่มีข้อมูลในทะเบียนพนักงาน", en: "No values are available in the employee directory.", jp: "社員名簿に選択肢がありません。" },
+  "MenuAccess.restricted": { th: "จำกัดการเข้าถึง", en: "Restricted", jp: "アクセス制限あり" },
+  "MenuAccess.save": { th: "บันทึกสิทธิ์เมนู", en: "Save menu access", jp: "メニューのアクセス設定を保存" },
+  "MenuAccess.restore": { th: "ล้างตัวเลือก", en: "Clear selections", jp: "選択をクリア" },
+  "MenuAccess.reload": { th: "โหลดการตั้งค่าใหม่", en: "Reload settings", jp: "設定を再読み込み" },
+  "MenuAccess.refresh": {
+    th: "การตั้งค่าจะมีผลเมื่อผู้ใช้รีเฟรชแอปหรือเข้าสู่ระบบใหม่",
+    en: "Changes take effect when users refresh the app or sign in again.",
+    jp: "利用者がアプリを更新するか、再ログインすると変更が反映されます。",
+  },
+  "MenuAccess.saved": { th: "บันทึกสิทธิ์เมนูแล้ว", en: "Menu access saved.", jp: "メニューのアクセス設定を保存しました。" },
+  "MenuAccess.denied": { th: "ทีมและ Level ของคุณเปิดเมนูนี้ไม่ได้", en: "Your team and level cannot open this menu.", jp: "所属チームとレベルではこのメニューを開けません。" },
+  "MenuAccess.conflict": {
+    th: "มีผู้แก้การตั้งค่าเมนูนี้แล้ว กรุณาโหลดการตั้งค่าใหม่ก่อนบันทึก",
+    en: "Another administrator changed this menu. Reload settings before saving.",
+    jp: "別の管理者がこのメニューを変更しました。保存する前に設定を再読み込みしてください。",
+  },
+} as const;

@@ -2,36 +2,39 @@
 
 [Module](../modules/shell.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `e6e7a138`; generated, do not edit. [backend-node/src/routes/bootstrap.ts](<../../../backend-node/src/routes/bootstrap.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `2d675114`; generated, do not edit. [backend-node/src/routes/bootstrap.ts](<../../../backend-node/src/routes/bootstrap.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 
 | Method | Path | Source lines |
 |---|---|---|
-| GET | `/api/v1/me` | 145–145 |
-| PUT | `/api/v1/me/menu-favorites` | 147–156 |
-| GET | `/api/v1/bootstrap` | 158–307 |
+| GET | `/api/v1/me` | 150–150 |
+| PUT | `/api/v1/me/menu-favorites` | 152–161 |
+| GET | `/api/v1/bootstrap` | 163–323 |
 
 ## Named functions
 
 | Symbol | Source | Lines |
 |---|---|---|
-| `menuFavoritesInput` | [backend-node/src/routes/bootstrap.ts](<../../../backend-node/src/routes/bootstrap.ts>) | 121–129 |
-| `registerBootstrapRoutes` | [backend-node/src/routes/bootstrap.ts](<../../../backend-node/src/routes/bootstrap.ts>) | 138–308 |
+| `menuFavoritesInput` | [backend-node/src/routes/bootstrap.ts](<../../../backend-node/src/routes/bootstrap.ts>) | 126–134 |
+| `registerBootstrapRoutes` | [backend-node/src/routes/bootstrap.ts](<../../../backend-node/src/routes/bootstrap.ts>) | 143–324 |
 
 ## Direct local dependencies
 
 - [backend-node/src/db.ts](<../../../backend-node/src/db.ts>)
 - [backend-node/src/errors.ts](<../../../backend-node/src/errors.ts>)
 - [backend-node/src/http.ts](<../../../backend-node/src/http.ts>)
+- [backend-node/src/routes/menu-access.ts](<../../../backend-node/src/routes/menu-access.ts>)
+- [backend-node/src/menu-access-model.ts](<../../../backend-node/src/menu-access-model.ts>)
 - [backend-node/src/master-data/services.ts](<../../../backend-node/src/master-data/services.ts>)
+- [backend-node/src/team-scope.ts](<../../../backend-node/src/team-scope.ts>)
 - [backend-node/src/tmt-id/token-vault.ts](<../../../backend-node/src/tmt-id/token-vault.ts>)
 - [backend-node/src/users.ts](<../../../backend-node/src/users.ts>)
 - [backend-node/src/routes/sales-customers.ts](<../../../backend-node/src/routes/sales-customers.ts>)
 
 ## SQL references (literal scan, not a complete schema or write-set)
 
-`dbo.customers`, `dbo.employees`, `dbo.estimate_approvers`, `dbo.estimates`, `dbo.inquiries`, `dbo.mat_pr_approval_steps`, `dbo.pr_approval_settings`, `dbo.pr_department_approvers`, `dbo.pr_discipline_approvers`, `dbo.projects`, `dbo.roles`, `dbo.suppliers`, `dbo.user_effective_permissions`, `dbo.user_effective_roles`, `dbo.user_menu_favorites`, `dbo.users`
+`dbo.customers`, `dbo.employees`, `dbo.estimate_approvers`, `dbo.estimates`, `dbo.inquiries`, `dbo.mat_pr_approval_steps`, `dbo.menu_access_rules`, `dbo.pr_approval_settings`, `dbo.pr_department_approvers`, `dbo.pr_discipline_approvers`, `dbo.projects`, `dbo.roles`, `dbo.suppliers`, `dbo.user_effective_permissions`, `dbo.user_effective_roles`, `dbo.user_menu_favorites`, `dbo.users`
 
 ## Change boundary
 
