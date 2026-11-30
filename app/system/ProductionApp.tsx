@@ -94,6 +94,7 @@ import {
   ProductionSiteVisits,
   IssueBatchScreen,
   ProjectCostScreen,
+  ProjectWorkspaceTabs,
   CeoSummaryScreen,
   ProductionVisitMasterData,
   ReportScreens,
@@ -1868,16 +1869,16 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                     />
                   ) : null}
                   {projectTab !== "page" && !(projectTab === "create" && canCreateProject) && !(projectTab === "ceo" && seesProjectCost) && bootstrap.permissions.includes("schedule.read") ? (
-                    <Tabs
+                    <ProjectWorkspaceTabs
+                      label={t("ProjectWorkspace.title")}
                       tabs={[
-                        { id: "portfolio" as ProjectTab, label: "Projects.tabOverview" },
-                        { id: "schedule" as ProjectTab, label: "Projects.tabPlan" },
-                        { id: "punchlist" as ProjectTab, label: "Projects.tabPunchlist" },
-                        ...(seesProjectCost ? [{ id: "cost" as ProjectTab, label: "Projects.tabCost" }] : []),
+                        { id: "portfolio", label: t("ProjectWorkspace.portfolio") },
+                        { id: "schedule", label: t("Projects.tabPlan") },
+                        { id: "punchlist", label: t("Projects.tabPunchlist") },
+                        ...(seesProjectCost ? [{ id: "cost", label: t("Projects.tabCost") }] : []),
                       ]}
                       active={projectTab === "cost" && !seesProjectCost ? "portfolio" : projectTab}
-                      onChange={changeProjectTab}
-                      link={null}
+                      onChange={(value) => changeProjectTab(value as ProjectTab)}
                     />
                   ) : null}
                   {/* project-v2.css: a 12px column, as the Pegasus skin spaces its own children. */}
@@ -1890,6 +1891,11 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                       <ProductionProjects
                         {...common}
                         teamTestMode={IS_TEAM_TEST_MODE}
+                        initialMode="overview"
+                        onOpenTeam={allowedViews(bootstrap).includes("resources") ? () => void setView("resources") : undefined}
+                        onOpenActivity={allowedViews(bootstrap).includes("activity") ? () => void setView("activity") : undefined}
+                        onOpenPunchlist={bootstrap.permissions.includes("schedule.read") ? () => changeProjectTab("punchlist") : undefined}
+                        onOpenIssue={bootstrap.permissions.includes("schedule.read") ? openIssueBatch : undefined}
                         openProjectSchedule={bootstrap.permissions.includes("schedule.read") ? openProjectSchedule : undefined}
                         openProjectPage={openProjectPage}
                         openCreatePage={() => changeProjectTab("create")}
