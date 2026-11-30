@@ -2799,6 +2799,7 @@ export const DICTIONARY: Record<string, Entry> = {
   "ProjectPage.tab.plan": { en: "Plan", th: "แผนงาน", jp: "計画" },
   "ProjectPage.tab.cost": { en: "Cost", th: "ต้นทุน", jp: "コスト" },
   "ProjectPage.tab.documents": { en: "Documents", th: "เอกสาร", jp: "文書" },
+  "ProjectPage.tab.issues": { en: "Customer issues", th: "Issue ลูกค้า", jp: "顧客課題" },
   "ProjectPage.nextMilestone": { en: "Next milestone", th: "จุดสำคัญถัดไป", jp: "次のマイルストーン" },
   "ProjectPage.dayRequests": { en: "Day requests waiting", th: "คำขอปรับวันที่รอตอบ", jp: "回答待ちの日程変更依頼" },
   "Portfolio.colFollow": { en: "Rows to chase", th: "งานต้องตาม", jp: "要対応の作業" },

@@ -1807,6 +1807,20 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                       seesCost={seesProjectCost && bootstrap.permissions.includes("schedule.read")}
                       onCeoSummary={(key) => openCeoSummary(key)}
                       seesPlan={bootstrap.permissions.includes("schedule.read")}
+                      renderIssues={
+                        bootstrap.permissions.includes("schedule.read")
+                          ? (project) => (
+                              <ScreenLinkIsolation>
+                                <IssueBatchScreen
+                                  key={project.id}
+                                  {...common}
+                                  project={{ id: project.id, label: `${project.number} · ${project.name}`, customer: project.customerName, closed: project.status === "Closed" }}
+                                  openProjectSchedule={openProjectSchedule}
+                                />
+                              </ScreenLinkIsolation>
+                            )
+                          : undefined
+                      }
                       renderPlan={(projectId) =>
                         bootstrap.permissions.includes("schedule.read") ? (
                           <ScreenLinkIsolation>
@@ -1882,7 +1896,13 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                         {...(seesProjectCost ? { openCeoSummary: () => openCeoSummary() } : {})}
                       />
                     ) : projectTab === "punchlist" ? (
-                      <IssueBatchScreen key={`issues:${preferredIssueBatch?.count ?? 0}`} {...common} initialBatchId={preferredIssueBatch?.id ?? null} openProjectSchedule={openProjectSchedule} />
+                      <IssueBatchScreen
+                        key={`issues:${preferredIssueBatch?.count ?? 0}`}
+                        {...common}
+                        initialBatchId={preferredIssueBatch?.id ?? null}
+                        openProjectSchedule={openProjectSchedule}
+                        openProjectIssues={(id, number) => void openProjectPage(projectPageKey({ id, number }), "issues")}
+                      />
                     ) : (
                       <ProductionProjectSchedule key={`plan:${scheduleLinkCount}`} {...moduleProps} />
                     )}

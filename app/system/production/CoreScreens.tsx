@@ -1506,8 +1506,8 @@ export function ProductionProjects({
 }
 
 /** Task doc 5.2: a project's own page, "#/projects/<number>/<tab>". */
-export type ProjectPageTab = "overview" | "plan" | "cost" | "documents";
-export const PROJECT_PAGE_TABS: readonly ProjectPageTab[] = ["overview", "plan", "cost", "documents"];
+export type ProjectPageTab = "overview" | "plan" | "issues" | "cost" | "documents";
+export const PROJECT_PAGE_TABS: readonly ProjectPageTab[] = ["overview", "plan", "issues", "cost", "documents"];
 /**
  * The address of a project's page: its number, or its id while the number is the placeholder several projects share
  * until the ERP gives theirs (PJ000000, project-initial-plan.ts).
@@ -1534,6 +1534,7 @@ export function ProjectPage({
   onTab,
   onBack,
   renderPlan,
+  renderIssues,
   seesCost,
   seesPlan = true,
   onCeoSummary,
@@ -1544,6 +1545,8 @@ export function ProjectPage({
   onBack: () => void;
   /** The plan screen for this project; the shell owns it. */
   renderPlan: (projectId: number) => ReactNode;
+  /** Customer issue batches for this project, under the existing Punchlist permission. */
+  renderIssues?: (project: ProjectOverviewItem) => ReactNode;
   /** Leaders and above (project-cost-model.ts); the API refuses everyone else. */
   seesCost: boolean;
   /** Task doc 6.3: the CEO summary of this project, offered beside its Cost tab. */
@@ -1600,7 +1603,7 @@ export function ProjectPage({
       setStageBusy(false);
     }
   };
-  const tabs = PROJECT_PAGE_TABS.filter((value) => (value !== "cost" || seesCost) && (value !== "plan" || seesPlan));
+  const tabs = PROJECT_PAGE_TABS.filter((value) => (value !== "cost" || seesCost) && (value !== "plan" || seesPlan) && (value !== "issues" || renderIssues !== undefined));
   const shownTab = tabs.includes(tab) ? tab : "overview";
   const back = (
     <button type="button" className="btn ghost sm project-page-back" onClick={onBack}>
@@ -1664,7 +1667,7 @@ export function ProjectPage({
             actions: actions.filter((action) => action.key !== "edit").map((action) => ({ key: action.key, label: uiText(action.label), danger: Boolean(action.danger), onSelect: action.onSelect })),
           }}
           facts={facts.map(([label, value]) => ({ label: uiText(label), value }))}
-          tabs={tabs.map((value) => ({ id: value, label: uiText(`ProjectPage.tab.${value}`) }))}
+          tabs={tabs.map((value) => ({ id: value, label: uiText(`ProjectPage.tab.${value}`), ...(value === "issues" ? { guide: "projectPage.issues" } : {}) }))}
           activeTab={shownTab}
           onTab={(value) => onTab(value as ProjectPageTab)}
         />
@@ -1672,6 +1675,7 @@ export function ProjectPage({
       <div className="project-page-body">
         {shownTab === "overview" ? <ProjectOverviewTab item={item} onTab={onTab} onMembers={() => setMembers(true)} onEdit={canWrite ? () => setEditing(true) : null} seesCost={seesCost} /> : null}
         {shownTab === "plan" ? renderPlan(item.id) : null}
+        {shownTab === "issues" ? renderIssues?.(item) : null}
         {shownTab === "cost" ? (
           <>
             {onCeoSummary ? (

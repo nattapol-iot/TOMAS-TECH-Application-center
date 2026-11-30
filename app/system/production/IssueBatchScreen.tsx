@@ -71,6 +71,9 @@ type Props = {
   bootstrap: BootstrapData;
   notify: (message: string) => void;
   openProjectSchedule?: (projectId: number) => void;
+  openProjectIssues?: (projectId: number, projectNo: string) => void;
+  /** A project page lists and creates batches for this project. */
+  project?: ProjectChoice;
   /** A batch to open at once: one picked in My Work, the Plan or Team overview. */
   initialBatchId?: number | null;
   /** Accepted for the shell's shared props. */
@@ -406,7 +409,7 @@ function ProjectPicker({ value, onPick, invalid }: { value: ProjectChoice | null
 }
 
 type HeaderDraft = IssueBatchHeaderInput & { external: boolean; project: ProjectChoice | null };
-const headerOf = (batch: IssueBatch | null, today: string): HeaderDraft =>
+const headerOf = (batch: IssueBatch | null, today: string, project?: ProjectChoice): HeaderDraft =>
   batch
     ? {
         external: batch.projectId === null,
@@ -418,7 +421,7 @@ const headerOf = (batch: IssueBatch | null, today: string): HeaderDraft =>
         reportedBy: batch.reportedBy,
         note: batch.note,
       }
-    : { external: false, project: null, projectId: null, externalProject: "", customerName: "", reportedOn: today, reportedBy: "", note: "" };
+    : { external: false, project: project ?? null, projectId: project?.id ?? null, externalProject: "", customerName: "", reportedOn: today, reportedBy: "", note: "" };
 const headerInput = (header: HeaderDraft): IssueBatchHeaderInput => ({
   projectId: header.external ? null : (header.project?.id ?? null),
   externalProject: header.external ? header.externalProject.trim() : "",
@@ -437,26 +440,34 @@ const headerError = (header: HeaderDraft): [string, string] | null =>
         ? ["reportedOn", "Issues.errReportedOn"]
         : null;
 
-function HeaderFields({ header, onChange, wide }: { header: HeaderDraft; onChange: (next: HeaderDraft) => void; wide?: boolean }) {
+function HeaderFields({ header, onChange, wide, fixedProject }: { header: HeaderDraft; onChange: (next: HeaderDraft) => void; wide?: boolean; fixedProject?: ProjectChoice }) {
   const t = useT();
   const set = (patch: Partial<HeaderDraft>) => onChange({ ...header, ...patch });
   return (
     <div className={`fgrid${wide ? " four" : ""}`}>
-      <div className={`pg-field${wide ? "" : " pg-full"}`}>
-        <span className="lbl">
-          {t("Issues.project")}
-          <span className="req">*</span>
-        </span>
-        <div role="radiogroup" aria-label={t("Issues.project")} className="sradio" style={{ width: "fit-content" }}>
-          <button type="button" role="radio" aria-checked={!header.external} onClick={() => set({ external: false })}>
-            {t("Issues.projectInApp")}
-          </button>
-          <button type="button" role="radio" aria-checked={header.external} onClick={() => set({ external: true })}>
-            {t("Issues.projectOutside")}
-          </button>
+      {fixedProject ? (
+        <div className="pg-field">
+          <span className="lbl">{t("Issues.project")}</span>
+          <strong>{fixedProject.label}</strong>
+          {fixedProject.closed ? <span className="hint">{t("Issues.closedProjectNote")}</span> : null}
         </div>
-      </div>
-      {header.external ? (
+      ) : (
+        <div className={`pg-field${wide ? "" : " pg-full"}`}>
+          <span className="lbl">
+            {t("Issues.project")}
+            <span className="req">*</span>
+          </span>
+          <div role="radiogroup" aria-label={t("Issues.project")} className="sradio" style={{ width: "fit-content" }}>
+            <button type="button" role="radio" aria-checked={!header.external} onClick={() => set({ external: false })}>
+              {t("Issues.projectInApp")}
+            </button>
+            <button type="button" role="radio" aria-checked={header.external} onClick={() => set({ external: true })}>
+              {t("Issues.projectOutside")}
+            </button>
+          </div>
+        </div>
+      )}
+      {fixedProject ? null : header.external ? (
         <>
           <label className="pg-field">
             <span className="lbl">
@@ -516,14 +527,14 @@ function HeaderFields({ header, onChange, wide }: { header: HeaderDraft; onChang
 // ── The issue grid: a new batch, or issues added to one ──
 
 type StoredDraft = { header: HeaderDraft; rows: DraftRow[] };
-const draftKey = (userId: number) => `tomas-tech-issue-draft:${userId}`;
+const draftKey = (userId: number, projectId?: number) => `tomas-tech-issue-draft:${userId}${projectId ? `:project:${projectId}` : ""}`;
 let rowSeq = 0;
 const newRowKey = () => `r${Date.now().toString(36)}${(rowSeq++).toString(36)}`;
 const freshRows = (count = 3) => Array.from({ length: count }, () => blankDraftRow(newRowKey()));
 
-function readDraft(userId: number): StoredDraft | null {
+function readDraft(storageKey: string): StoredDraft | null {
   try {
-    const stored = JSON.parse(window.localStorage.getItem(draftKey(userId)) ?? "null") as StoredDraft | null;
+    const stored = JSON.parse(window.localStorage.getItem(storageKey) ?? "null") as StoredDraft | null;
     return stored && Array.isArray(stored.rows) && stored.header ? stored : null;
   } catch {
     return null;
@@ -584,15 +595,30 @@ function weekLoads(rows: readonly DraftRow[], board: TeamBoardData, team: readon
   });
 }
 
-function IssueGridDialog({ bootstrap, batch, onClose, onSaved }: { bootstrap: BootstrapData; batch: IssueBatch | null; onClose: () => void; onSaved: (batch: IssueBatch, message: string) => void }) {
+function IssueGridDialog({
+  bootstrap,
+  batch,
+  project,
+  onClose,
+  onSaved,
+}: {
+  bootstrap: BootstrapData;
+  batch: IssueBatch | null;
+  project?: ProjectChoice;
+  onClose: () => void;
+  onSaved: (batch: IssueBatch, message: string) => void;
+}) {
   const t = useT();
   const dates = useDates();
   const today = issueToday();
   const adding = batch !== null;
-  const userId = bootstrap.user.id;
+  const storageKey = draftKey(bootstrap.user.id, project?.id);
   const team = bootstrap.team;
-  const [initial] = useState(() => (adding ? null : readDraft(userId)));
-  const [header, setHeader] = useState<HeaderDraft>(() => initial?.header ?? headerOf(null, today));
+  const [initial] = useState(() => (adding ? null : readDraft(storageKey)));
+  const [header, setHeader] = useState<HeaderDraft>(() => {
+    const base = initial?.header ?? headerOf(null, today, project);
+    return project ? { ...base, external: false, project, projectId: project.id, externalProject: "", customerName: "" } : base;
+  });
   const [rows, setRows] = useState<DraftRow[]>(() => (initial?.rows.length ? initial.rows : freshRows()));
   const [pictures, setPictures] = useState<Record<string, File[]>>({});
   const [busy, setBusy] = useState("");
@@ -609,14 +635,14 @@ function IssueGridDialog({ bootstrap, batch, onClose, onSaved }: { bootstrap: Bo
     if (adding) return;
     const timer = window.setTimeout(() => {
       try {
-        if (rows.every((row) => draftRowIsBlank(row)) && !header.project && !header.externalProject && !header.reportedBy && !header.note) window.localStorage.removeItem(draftKey(userId));
-        else window.localStorage.setItem(draftKey(userId), JSON.stringify({ header, rows } satisfies StoredDraft));
+        if (rows.every((row) => draftRowIsBlank(row)) && (project || !header.project) && !header.externalProject && !header.reportedBy && !header.note) window.localStorage.removeItem(storageKey);
+        else window.localStorage.setItem(storageKey, JSON.stringify({ header, rows } satisfies StoredDraft));
       } catch {
         /* storage full or blocked: the draft is only a convenience */
       }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [adding, header, rows, userId]);
+  }, [adding, header, rows, storageKey, project]);
 
   useEffect(() => {
     let live = true;
@@ -692,7 +718,7 @@ function IssueGridDialog({ bootstrap, batch, onClose, onSaved }: { bootstrap: Bo
       let saved = adding ? await addIssueItems(batch.id, items) : await createIssueBatch(headerInput(header), items);
       if (!adding) {
         try {
-          window.localStorage.removeItem(draftKey(userId));
+          window.localStorage.removeItem(storageKey);
         } catch {
           /* ignore */
         }
@@ -725,11 +751,11 @@ function IssueGridDialog({ bootstrap, batch, onClose, onSaved }: { bootstrap: Bo
   };
   const clearDraft = async () => {
     if (!(await confirmDialog(t("Issues.clearDraftConfirm"), { danger: true }))) return;
-    setHeader(headerOf(null, today));
+    setHeader(headerOf(null, today, project));
     setRows(freshRows());
     setPictures({});
     try {
-      window.localStorage.removeItem(draftKey(userId));
+      window.localStorage.removeItem(storageKey);
     } catch {
       /* ignore */
     }
@@ -783,7 +809,7 @@ function IssueGridDialog({ bootstrap, batch, onClose, onSaved }: { bootstrap: Bo
     >
       {!adding ? (
         <div data-guide="issues.header">
-          <HeaderFields header={header} onChange={setHeader} wide />
+          <HeaderFields header={header} onChange={setHeader} wide fixedProject={project} />
         </div>
       ) : (
         <div className="meta">
@@ -1267,6 +1293,7 @@ function BatchDialog({
   onChanged,
   onExport,
   openProjectSchedule,
+  openProjectIssues,
 }: {
   batchId: number;
   bootstrap: BootstrapData;
@@ -1275,6 +1302,7 @@ function BatchDialog({
   onChanged: () => void;
   onExport: (batches: IssueBatch[]) => void;
   openProjectSchedule?: (projectId: number) => void;
+  openProjectIssues?: (projectId: number, projectNo: string) => void;
 }) {
   const t = useT();
   const dates = useDates();
@@ -1372,6 +1400,11 @@ function BatchDialog({
               )}
               {batch.projectClosed ? ` (${t("Issues.projectClosed")})` : ""}
             </span>
+            {batch.projectId && openProjectIssues ? (
+              <button type="button" className="doclink" onClick={() => openProjectIssues(batch.projectId!, batch.projectNo)}>
+                {t("Issues.openProjectIssues")}
+              </button>
+            ) : null}
             {batch.customerName ? (
               <span>
                 {t("Issues.customer")} <b>{batch.customerName}</b>
@@ -1694,12 +1727,13 @@ function ExportDialog({ batches, onClose }: { batches: IssueBatch[]; onClose: ()
 
 const BATCH_TAB_LINK = choiceLink<IssueBatchTab>(TABS);
 
-export function IssueBatchScreen({ bootstrap, notify, openProjectSchedule, initialBatchId = null }: Props) {
+export function IssueBatchScreen({ bootstrap, notify, openProjectSchedule, openProjectIssues, project, initialBatchId = null }: Props) {
   const t = useT();
   const dates = useDates();
   const [opened, place] = useScreenPlace();
   useActivitySubView("projects-punchlist");
-  const [tab, setTab] = useLinkedState<IssueBatchTab>("issuetab", "open", BATCH_TAB_LINK);
+  const projectId = project?.id ?? null;
+  const [tab, setTab] = useLinkedState<IssueBatchTab>("issuetab", projectId === null ? "open" : "all", BATCH_TAB_LINK);
   const [search, setSearch] = useLinkedState("issueq", "", textLink, { remember: false });
   const [page, setPage] = useState(1);
   const [list, setList] = useState<IssueBatchList | null>(null);
@@ -1718,7 +1752,7 @@ export function IssueBatchScreen({ bootstrap, notify, openProjectSchedule, initi
     const current = ++requestId.current;
     setLoading(true);
     try {
-      const data = await loadIssueBatches({ tab, search, projectId: null, page, pageSize: PAGE_SIZE });
+      const data = await loadIssueBatches({ tab, search, projectId, page, pageSize: PAGE_SIZE });
       if (current === requestId.current) {
         setList(data);
         setError("");
@@ -1728,7 +1762,7 @@ export function IssueBatchScreen({ bootstrap, notify, openProjectSchedule, initi
     } finally {
       if (current === requestId.current) setLoading(false);
     }
-  }, [canRead, tab, search, page]);
+  }, [canRead, tab, search, page, projectId]);
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 200);
     return () => window.clearTimeout(timer);
@@ -1789,7 +1823,7 @@ export function IssueBatchScreen({ bootstrap, notify, openProjectSchedule, initi
       <BatchListView
         labels={{
           title: t("Issues.title"),
-          subtitle: t("Issues.subtitle"),
+          subtitle: t(projectId === null ? "Issues.subtitle" : "Issues.projectSubtitle"),
           create: t("Issues.create"),
           filterBy: t("Issues.filterBy"),
           search: t("Issues.search"),
@@ -1873,6 +1907,7 @@ export function IssueBatchScreen({ bootstrap, notify, openProjectSchedule, initi
         <IssueGridDialog
           bootstrap={bootstrap}
           batch={null}
+          project={project}
           onClose={() => setCreating(false)}
           onSaved={(batch, message) => {
             setCreating(false);
@@ -1892,6 +1927,7 @@ export function IssueBatchScreen({ bootstrap, notify, openProjectSchedule, initi
           onChanged={() => void load()}
           onExport={(batches) => setExporting(batches)}
           openProjectSchedule={openProjectSchedule}
+          openProjectIssues={openProjectIssues}
         />
       ) : null}
       {exporting ? <ExportDialog batches={exporting} onClose={() => setExporting(null)} /> : null}

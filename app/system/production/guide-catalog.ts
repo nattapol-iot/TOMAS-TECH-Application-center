@@ -1990,6 +1990,22 @@ const PROJECT_PAGE: Guide = {
       missing: { th: "เปิดหน้าของโปรเจกต์ก่อน หรือกด 'ถัดไป'", en: "Open a project's page first, or press Next.", jp: "先に案件のページを開くか、「次へ」を押します。" },
     },
     {
+      target: "projectPage.issues",
+      action: "next",
+      view: "projects",
+      title: { th: "ดู Issue ที่ลูกค้าแจ้ง", en: "See what the customer reported", jp: "顧客が報告した課題を確認する" },
+      body: {
+        th: "แท็บ Issue ลูกค้าแสดงใบแจ้งของโปรเจกต์นี้ทุกสถานะ กดเปิดใบเพื่อดูปัญหาและผู้รับผิดชอบ ถ้าสร้างใบจากแท็บนี้ ระบบจะผูกกับโปรเจกต์ให้",
+        en: "Customer issues lists this project's batches across all states. Open one to see the issues and assignees. A batch created here is linked to the project.",
+        jp: "「顧客課題」には、この案件の全状態の課題票が表示されます。票を開くと課題と担当者を確認できます。ここで作成した票はこの案件に紐づきます。",
+      },
+      missing: {
+        th: "เปิดหน้าโปรเจกต์ที่คุณมีสิทธิ์ดู Punchlist หรือกดถัดไป",
+        en: "Open a project whose Punchlist you can read, or press Next.",
+        jp: "パンチリストの閲覧権限がある案件を開くか、「次へ」を押します。",
+      },
+    },
+    {
       target: "cost.views",
       action: "next",
       view: "projects",

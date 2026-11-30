@@ -22,7 +22,7 @@ export type ProjectPageHeaderProps<Tab extends string> = {
   edit: { label: string; onSelect: () => void } | null;
   more: { label: string; actions: ProjectHeaderAction[] };
   facts: { label: string; value: ReactNode }[];
-  tabs: { id: Tab; label: string }[];
+  tabs: { id: Tab; label: string; guide?: string }[];
   activeTab: Tab;
   onTab: (tab: Tab) => void;
 };
@@ -104,7 +104,7 @@ export function ProjectPageHeader<Tab extends string>(props: ProjectPageHeaderPr
         <Tabs value={props.activeTab} onValueChange={(value) => props.onTab(value as Tab)}>
           <TabsList>
             {props.tabs.map((tab) => (
-              <TabsTrigger key={tab.id} value={tab.id} data-tab={tab.id}>
+              <TabsTrigger key={tab.id} value={tab.id} data-tab={tab.id} data-guide={tab.guide}>
                 {tab.label}
               </TabsTrigger>
             ))}

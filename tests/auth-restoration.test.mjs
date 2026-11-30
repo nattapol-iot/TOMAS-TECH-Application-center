@@ -105,7 +105,7 @@ function createHarness({
     {},
     {
       get: (_target, property) => {
-        if (property === "PROJECT_PAGE_TABS") return ["overview", "plan", "cost", "documents"];
+        if (property === "PROJECT_PAGE_TABS") return ["overview", "plan", "issues", "cost", "documents"];
         return property === "default" ? "MockDefaultComponent" : String(property);
       },
     },
@@ -650,6 +650,35 @@ test("a team and level restriction removes a menu and blocks its bookmarked proj
     assert.ok(navLeaf(tree, "Estimate Cost"));
   } finally {
     harness.cleanup();
+  }
+});
+
+test("a project issue link brings the project ID to Punchlist and requires schedule access", async (t) => {
+  for (const canRead of [true, false]) {
+    await t.test(canRead ? "reader" : "no schedule access", async () => {
+      const harness = createHarness({
+        mode: "team-test",
+        hash: "#/projects/PJ123456/issues",
+        loadBootstrap: async () => ({ ...bootstrap, permissions: canRead ? ["project.read", "schedule.read"] : ["project.read"] }),
+      });
+      try {
+        harness.render();
+        harness.runMountEffects();
+        await new Promise((resolve) => setImmediate(resolve));
+        const page = findNode(harness.render(), (node) => node.type === "ProjectPage");
+        assert.equal(page.props.projectNo, "PJ123456");
+        assert.equal(page.props.tab, "issues");
+        if (!canRead) {
+          assert.equal(page.props.renderIssues, undefined);
+          return;
+        }
+        const list = findNode(page.props.renderIssues({ id: 42, number: "PJ123456", name: "Fixture", customerName: "Example", status: "Closed" }), (node) => node.type === "IssueBatchScreen");
+        assert.deepEqual(list.props.project, { id: 42, label: "PJ123456 · Fixture", customer: "Example", closed: true });
+        assert.equal(list.props.initialBatchId, undefined);
+      } finally {
+        harness.cleanup();
+      }
+    });
   }
 });
 
