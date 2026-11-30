@@ -28,7 +28,6 @@ import { TEAM_BOARD_COPY } from "./production/team-board-copy";
 import { PROJECT_COST_COPY } from "./production/project-cost-copy";
 import { PLAN_SHEET_COPY } from "./production/plan-sheet-copy";
 import { MENU_ACCESS_COPY } from "./production/menu-access-copy";
-import { PROJECT_WORKSPACE_COPY } from "./production/project-workspace-copy";
 import { ADMIN_SCREENS_COPY } from "./production/admin-screens-copy";
 import { FORM_COPY } from "./production/form-copy";
 import { WORK_DAYS_COPY } from "./production/work-days-copy";
@@ -2718,7 +2717,6 @@ export const DICTIONARY: Record<string, Entry> = {
   ...PROJECT_COST_COPY,
   ...PLAN_SHEET_COPY,
   ...MENU_ACCESS_COPY,
-  ...PROJECT_WORKSPACE_COPY,
   ...WORK_DAYS_COPY,
   ...MY_WEEK_COPY,
   ...TEAM_WEEK_COPY,

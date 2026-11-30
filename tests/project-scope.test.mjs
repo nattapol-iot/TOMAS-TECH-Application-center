@@ -44,15 +44,14 @@ test("every rule of project-v2.css sits under .project-v2", async () => {
       assert.ok(selector === ".pg-skin.project-v2" || selector.startsWith(".project-v2 ") || selector.startsWith(".project-v2 >"), `unscoped selector: ${selector}`);
 });
 
-test("Project Management uses the shared UI kit, with a count, health summary, More and column filters", async () => {
+test("the Overview is a Pegasus list on @tomas-tc/ui: count in the title, health summary bar, More, and the filters in the column headers", async () => {
   const [core, kit] = await Promise.all([source("app/system/production/CoreScreens.tsx"), source("app/system/tomas-ui/ProjectList.tsx")]);
   const screen = core.slice(core.indexOf("export function ProductionProjects("), core.indexOf("// Deleting is offered only after the API"));
   assert.doesNotMatch(screen, /useProjectLook|\bv2 \?|\bv2 &&/);
   // The list's head and table are the kit's, loaded with the screen.
   assert.match(core, /const ProjectListHead = lazy\(\(\) => import\("\.\.\/tomas-ui\/ProjectList"\)/);
   assert.match(core, /const ProjectListTable = lazy\(\(\) => import\("\.\.\/tomas-ui\/ProjectList"\)/);
-  assert.match(screen, /title=\{uiText\("ProjectWorkspace\.title"\)\}\s+count=\{sorted\.length\}/);
-  assert.match(kit, /<Badge variant="outline">\{props\.count\}<\/Badge>/);
+  assert.match(screen, /title=\{`\$\{uiText\("Projects"\)\} \(\$\{sorted\.length\}\)`\}/);
   // The health summary bar: each cell a filter; pressed again it clears.
   assert.match(kit, /role="group" aria-label=\{props\.summary\.label\} data-guide="project\.summary"/);
   assert.match(screen, /setHealth\(key === null \|\| health === key \? null : \(key as ProjectHealth\)\)/);

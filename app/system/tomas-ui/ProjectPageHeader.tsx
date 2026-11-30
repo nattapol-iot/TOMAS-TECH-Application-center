@@ -30,7 +30,7 @@ export type ProjectPageHeaderProps<Tab extends string> = {
 export function ProjectPageHeader<Tab extends string>(props: ProjectPageHeaderProps<Tab>) {
   return (
     <TomasUi className="project-page-head">
-      <div className="grid min-w-0 gap-4 rounded-lg border bg-card p-4" data-guide="projectPage.header">
+      <div className="grid gap-3" data-guide="projectPage.header">
         <div>
           <Button variant="outline" size="sm" onClick={props.onBack}>
             <NamedIcon name="chevron-left" />
@@ -39,12 +39,12 @@ export function ProjectPageHeader<Tab extends string>(props: ProjectPageHeaderPr
         </div>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="grid min-w-0 gap-1">
-            <h1 className="break-words text-xl font-semibold text-foreground">{props.title}</h1>
+            <h1 className="truncate text-xl font-semibold text-foreground">{props.title}</h1>
             <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               <Badge variant="outline" className={TONE_BADGE[props.health.tone]}>
                 {props.health.label}
               </Badge>
-              {props.customer ? <span className="break-words">{props.customer}</span> : null}
+              {props.customer ? <span className="truncate">{props.customer}</span> : null}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -93,7 +93,7 @@ export function ProjectPageHeader<Tab extends string>(props: ProjectPageHeaderPr
             ) : null}
           </div>
         </div>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-md bg-muted/50 p-3 sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
           {props.facts.map((fact) => (
             <div key={fact.label} className="grid gap-0.5">
               <dt className="text-xs text-muted-foreground">{fact.label}</dt>
@@ -101,8 +101,8 @@ export function ProjectPageHeader<Tab extends string>(props: ProjectPageHeaderPr
             </div>
           ))}
         </dl>
-        <Tabs className="min-w-0 overflow-x-auto" value={props.activeTab} onValueChange={(value) => props.onTab(value as Tab)}>
-          <TabsList className="w-max min-w-full justify-start">
+        <Tabs value={props.activeTab} onValueChange={(value) => props.onTab(value as Tab)}>
+          <TabsList>
             {props.tabs.map((tab) => (
               <TabsTrigger key={tab.id} value={tab.id} data-tab={tab.id} data-guide={tab.guide}>
                 {tab.label}

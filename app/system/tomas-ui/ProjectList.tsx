@@ -27,43 +27,20 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  Tabs,
-  TabsList,
-  TabsTrigger,
 } from "@tomas-tc/ui";
 import type { ReactNode } from "react";
-import type { ProjectListMode } from "../../../lib/project-workspace";
 import { TONE_BADGE, TONE_DOT, TONE_TEXT, type KitTone } from "./tones";
 import { Segmented } from "./Segmented";
 import { TomasUi } from "./TomasUi";
 
 export type ListAction = { key: string; label: string; danger?: boolean; guide?: string; onSelect: () => void };
-
-export function ProjectWorkspaceTabs({ label, tabs, active, onChange }: { label: string; tabs: { id: string; label: string }[]; active: string; onChange: (id: string) => void }) {
-  return (
-    <TomasUi className="project-workspace-nav">
-      <Tabs value={active} onValueChange={onChange} className="min-w-0 overflow-x-auto rounded-lg border bg-card p-1">
-        <TabsList aria-label={label} className="h-auto w-max min-w-full justify-start">
-          {tabs.map((tab) => (
-            <TabsTrigger key={tab.id} value={tab.id} data-tab={tab.id} className="whitespace-nowrap">
-              {tab.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-    </TomasUi>
-  );
-}
-
 type Choice<Value> = { value: Value; label: string };
 
 export type ProjectListHeadProps = {
   title: string;
-  count: number;
-  team: { label: string; onSelect: () => void } | null;
   search: { value: string; placeholder: string; onChange: (value: string) => void };
   mine: { label: string; options: Choice<boolean>[]; value: boolean; onChange: (value: boolean) => void };
-  mode: { label: string; options: Choice<ProjectListMode>[]; value: ProjectListMode; onChange: (value: ProjectListMode) => void };
+  mode: { label: string; options: Choice<"list" | "timeline">[]; value: "list" | "timeline"; onChange: (value: "list" | "timeline") => void };
   more: { label: string; actions: ListAction[] };
   ceo: { label: string; onSelect: () => void } | null;
   create: { label: string; onSelect: () => void } | null;
@@ -77,18 +54,12 @@ export function ProjectListHead(props: ProjectListHeadProps) {
   return (
     <TomasUi className="project-list-head">
       <div className="grid gap-3">
-        <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border bg-card px-4 py-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold text-foreground">{props.title}</h1>
-            <Badge variant="outline">{props.count}</Badge>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-xl font-semibold text-foreground">{props.title}</h1>
           <div className="flex flex-wrap items-center gap-2">
-            {props.team ? (
-              <Button variant="outline" data-guide="project.workspaceTeam" onClick={props.team.onSelect}>
-                <NamedIcon name="users" />
-                {props.team.label}
-              </Button>
-            ) : null}
+            <SearchInput className="w-64" value={props.search.value} placeholder={props.search.placeholder} aria-label={props.search.placeholder} onValueChange={props.search.onChange} />
+            <Segmented label={props.mine.label} options={props.mine.options} value={props.mine.value} onChange={props.mine.onChange} guide="project.mine" />
+            <Segmented label={props.mode.label} options={props.mode.options} value={props.mode.value} onChange={props.mode.onChange} />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" data-guide="project.more">
@@ -116,15 +87,6 @@ export function ProjectListHead(props: ProjectListHeadProps) {
                 {props.create.label}
               </Button>
             ) : null}
-          </div>
-        </div>
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2">
-          <div className="min-w-0 max-w-full overflow-x-auto">
-            <Segmented label={props.mode.label} options={props.mode.options} value={props.mode.value} onChange={props.mode.onChange} guide="project.workspaceViews" />
-          </div>
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:justify-end">
-            <SearchInput className="w-full sm:w-56" value={props.search.value} placeholder={props.search.placeholder} aria-label={props.search.placeholder} onValueChange={props.search.onChange} />
-            <Segmented label={props.mine.label} options={props.mine.options} value={props.mine.value} onChange={props.mine.onChange} guide="project.mine" />
           </div>
         </div>
         {/* The health summary bar: each cell filters the list; pressed again, it clears. */}
@@ -262,56 +224,6 @@ export type ProjectListTableProps = {
   onPage: (page: number) => void;
   onPerPage: (perPage: number) => void;
 };
-
-export function ProjectListCards(props: Pick<ProjectListTableProps, "rows" | "page" | "perPage" | "total" | "onPage" | "onPerPage"> & { managerLabel: string; dateLabel: string }) {
-  return (
-    <TomasUi className="project-workspace-cards">
-      <div className="grid gap-3" data-guide="project.workspaceCards">
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {props.rows.map((row) => (
-            <article key={row.id} className="grid min-w-0 content-start gap-3 rounded-lg border bg-card p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-xs text-muted-foreground">{row.number}</span>
-                <Badge variant="outline" className={TONE_BADGE[row.health.tone]}>
-                  {row.health.label}
-                </Badge>
-              </div>
-              <div className="grid min-w-0 gap-1">
-                <h2 className="break-words text-base font-semibold">
-                  {row.onOpen ? (
-                    <button className="text-left text-primary hover:underline" type="button" onClick={row.onOpen}>
-                      {row.name}
-                    </button>
-                  ) : (
-                    row.name
-                  )}
-                </h2>
-                <p className="break-words text-sm text-muted-foreground">{row.customerLine}</p>
-              </div>
-              <dl className="grid grid-cols-2 gap-2 text-xs">
-                <div className="min-w-0">
-                  <dt className="text-muted-foreground">{props.managerLabel}</dt>
-                  <dd className="break-words font-medium">{row.pm || "—"}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">{props.dateLabel}</dt>
-                  <dd className="font-medium">{row.target}</dd>
-                </div>
-              </dl>
-              <div className="border-t pt-2">
-                <p className="mb-1 text-xs text-muted-foreground">
-                  {row.stage.label} · {row.progress.text}
-                </p>
-                <progress value={row.progress.actual} max={100} aria-label={row.progress.text} className="h-2 w-full align-middle accent-primary" />
-              </div>
-            </article>
-          ))}
-        </div>
-        <Pagination page={props.page} perPage={props.perPage} total={props.total} perPageOptions={[10, 25, 50, 100]} onPageChange={props.onPage} onPerPageChange={props.onPerPage} />
-      </div>
-    </TomasUi>
-  );
-}
 
 /** Columns a phone (720 px or less) leaves out. */
 const PHONE_HIDDEN = "max-[720px]:hidden";
