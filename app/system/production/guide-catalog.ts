@@ -4900,9 +4900,9 @@ const PROJECT_OVERVIEW: Guide = {
   area: "project",
   title: { th: "ดูภาพรวมโปรเจกต์", en: "Read the Projects overview", jp: "Projects の概要を見る" },
   summary: {
-    th: "ดูเดือนที่ต้องส่งงาน ใบแจ้ง Issue ล่าสุด หรือสลับไปรายการ การ์ด และไทม์ไลน์ ค้นหาและกรองตามทีม PM หรือสถานะได้จากหน้าเดียวกัน",
-    en: "Check monthly deliveries and the latest open issue batches, then switch to List, Cards or Timeline. Search and filter by team, project manager or stage in the same workspace.",
-    jp: "月別の納品予定と最新の未完了課題を確認し、一覧・カード・タイムラインを切り替えます。同じ画面でチーム、管理者、ステータスを絞り込めます。",
+    th: "หน้าภาพรวมโปรเจกต์กรองจากแถบสรุปสุขภาพและปุ่มตัวกรอง PM ทีม สถานะ ดูชั่วโมงเทียบงบและเรื่องที่ต้องตาม และเปิดหน้าโปรเจกต์หรือแผนงานจากแต่ละแถว แผนแก้ที่แท็บแผนงานที่เดียว",
+    en: "The Projects overview filters from its health summary bar and the PM, team and stage buttons, shows hours against budget and what to follow up, and opens each project's page or plan from its row. The plan is edited on the Plan tab only.",
+    jp: "Projects の概要は健全性のサマリーバーと PM・チーム・ステータスのボタンで絞り込み、予算に対する時間と要フォローを表示し、各行から案件ページや計画を開きます。計画は「Plan」タブだけで編集します。",
   },
   minutes: 3,
   permissions: ["project.read"],
@@ -4913,34 +4913,11 @@ const PROJECT_OVERVIEW: Guide = {
       "projects",
       { th: "เปิดเมนูโปรเจกต์", en: "Open Projects", jp: "「Projects」を開く" },
       {
-        th: "คลิกที่เมนูที่ไฮไลต์อยู่เพื่อเปิดพื้นที่จัดการโปรเจกต์",
-        en: "Click the highlighted menu to open the Project Management workspace.",
-        jp: "強調表示のメニューをクリックして、プロジェクト管理を開きます。",
+        th: "คลิกที่เมนูที่ไฮไลต์อยู่ หน้าแรกคือรายการโปรเจกต์ทั้งหมด",
+        en: "Click the highlighted menu. It opens on the list of every project.",
+        jp: "強調表示のメニューをクリックします。すべての案件の一覧が開きます。",
       },
     ),
-    {
-      target: "project.workspaceViews",
-      action: "next",
-      view: "projects",
-      title: { th: "เลือกมุมมองงาน", en: "Choose a workspace view", jp: "作業ビューを選ぶ" },
-      body: {
-        th: "เลือกภาพรวมเพื่อดูวันส่งงานรายเดือน รายการเพื่อดูรายละเอียดเป็นตาราง การ์ดเพื่อดูสถานะแต่ละโปรเจกต์ หรือไทม์ไลน์เพื่อกางแผนและงานย่อย",
-        en: "Choose Overview for monthly deliveries, List for the table, Cards for each project's status, or Timeline to expand the plan and tasks.",
-        jp: "概要で月別納品、一覧で表、カードで各案件の状態、タイムラインで計画と作業の詳細を表示します。",
-      },
-    },
-    {
-      target: "project.workspaceDelivery",
-      action: "next",
-      view: "projects",
-      title: { th: "ดูงานตามเดือนส่ง", en: "See projects by delivery month", jp: "納品月別の案件を見る" },
-      body: {
-        th: "เลือกปีและช่วง 1 หรือ 2 ปี กดเดือนเพื่อดูโปรเจกต์ในเดือนนั้น เปิดแต่ละโปรเจกต์ได้จากด้านล่าง ใบแจ้ง Issue ล่าสุดอยู่ในแผงข้างกันตามสิทธิ์ที่คุณมี",
-        en: "Choose a year and a one- or two-year range, then pick a month and open a project below. Open issue batches appear in the adjacent panel when you have access.",
-        jp: "年と1年または2年の範囲を選び、月を押して対象案件を開きます。権限がある場合は隣のパネルに未完了の課題票が表示されます。",
-      },
-      missing: { th: "เลือกมุมมองภาพรวมหรือกดถัดไป", en: "Choose Overview or press Next.", jp: "概要を選ぶか、「次へ」を押します。" },
-    },
     {
       target: "project.summary",
       action: "next",
@@ -4957,7 +4934,6 @@ const PROJECT_OVERVIEW: Guide = {
       action: "next",
       view: "projects",
       title: { th: "ชั่วโมงและงานต้องตาม", en: "Hours and rows to chase", jp: "時間と要対応の作業" },
-      missing: { th: "เลือกมุมมองรายการหรือกดถัดไป", en: "Choose List or press Next.", jp: "一覧を選ぶか、「次へ」を押します。" },
       body: {
         th: "คอลัมน์ 'ชม.จริง / งบ' คือชั่วโมงที่ทีมยืนยันแล้วเทียบงบจาก Estimate (เป็นสีแดงเมื่อเกิน) คอลัมน์ 'งานต้องตาม' คือจำนวนงานในแผนที่เลยกำหนด ติดปัญหา ถึงวันเริ่มแต่ยังไม่เริ่ม ยังไม่มีผู้ทำ หรือจ้างภายนอกแต่ยังไม่ขอซื้อ (ปุ่ม 'ต้องตาม' ในแผนงานรวมเรื่องอื่นด้วย จึงมากกว่าได้) กดตัวเลขเพื่อเปิดแผนงาน",
         en: "Hours / budget is the hours the team confirmed against the Estimate's budget (red when over). Rows to chase counts plan rows that are late, blocked, due but not started, have nobody on them, or are outsourced with no purchase request (the plan's To follow up button holds other checks too, so it can show more); press the number to open the plan.",
