@@ -1062,6 +1062,13 @@ export const CRM_COPY: Record<string, { en: string; th: string; jp: string }> = 
       "顧客の報告1件につき1枚。Problemはすぐ着手、エンジニアが入力したRequirementはPM/リーダーの承認待ち。8時間=1人日。",
     ],
     ["Issues.typeLabel", "Customer issue", "Issue ลูกค้า", "顧客課題"],
+    [
+      "Issues.projectSubtitle",
+      "Issue batches for this project. Open a batch to see what the customer reported.",
+      "ใบแจ้งของโปรเจกต์นี้ กดเปิดแต่ละใบเพื่อดู Issue ที่ลูกค้าแจ้ง",
+      "この案件の課題票です。票を開くと顧客が報告した課題を確認できます。",
+    ],
+    ["Issues.openProjectIssues", "Open this project's issues", "เปิด Issue ของโปรเจกต์นี้", "この案件の課題を開く"],
     ["Issues.create", "New issue batch", "สร้างใบแจ้ง Issue", "課題票を作成"],
     ["Issues.createTitle", "New issue batch", "สร้างใบแจ้ง Issue", "課題票を作成"],
     ["Issues.addTitle", "Add issues to", "เพิ่ม Issue ในใบ", "課題を追加："],

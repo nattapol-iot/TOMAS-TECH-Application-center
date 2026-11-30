@@ -158,7 +158,7 @@ test("the export is the team's Issues Table: three title lines, a two-row headin
 
 test("the Punchlist is the issue batch page alone, Pegasus-styled on this page only", async () => {
   const shell = await source("app/system/ProductionApp.tsx");
-  assert.match(shell, /projectTab === "punchlist" \? \(?\s*<IssueBatchScreen /);
+  assert.match(shell, /projectTab === "punchlist" \? \(?\s*<IssueBatchScreen\s/);
   assert.doesNotMatch(shell, /import \{ ResourceTaskWorkspace \}/);
   const screen = await source("app/system/production/IssueBatchScreen.tsx");
   // The old single-issue tab is gone (owner 2026-11-19); old is_issue tasks still list with the team's other tasks.
@@ -183,6 +183,16 @@ test("the Punchlist is the issue batch page alone, Pegasus-styled on this page o
     for (const part of selector.split(",")) assert.match(part.trim(), /^\.pg\b/, `unscoped selector: ${part.trim()}`);
   }
   assert.doesNotMatch(css.replace(/--pg-[\w-]+/g, ""), /var\(--(?!pg-)/, "only --pg-* tokens");
+});
+
+test("the project tab reuses Punchlist under the requested project scope, including completed batches", async () => {
+  const [screen, endpoint] = await Promise.all([source("app/system/production/IssueBatchScreen.tsx"), source("backend-node/src/routes/issue-batches.ts")]);
+  assert.match(screen, /projectId === null \? "open" : "all"/);
+  assert.match(screen, /loadIssueBatches\(\{ tab, search, projectId, page, pageSize: PAGE_SIZE \}\)/);
+  assert.match(endpoint, /WHERE \$\{ISSUE_BATCH_VISIBLE\} AND \(@project IS NULL OR b\.project_id=@project\)/);
+  assert.match(screen, /draftKey\(bootstrap\.user\.id, project\?\.id\)/);
+  assert.match(screen, /<HeaderFields header=\{header\} onChange=\{setHeader\} wide fixedProject=\{project\}/);
+  assert.match(screen, /setHeader\(headerOf\(null, today, project\)\)/);
 });
 
 test("issues show in My Work and on the team's load", async () => {

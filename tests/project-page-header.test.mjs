@@ -18,7 +18,7 @@ test("the page head is the @tomas-tc/ui ProjectPageHeader, loaded with the page,
   assert.match(header, /<TomasUi className="project-page-head">/);
   for (const mark of ["projectPage.header", "projectPage.stage", "projectPage.edit", "projectPage.more"]) assert.ok(header.includes(`data-guide="${mark}"`), mark);
   // Each tab keeps its data-tab, which links and guides open.
-  assert.match(header, /<TabsTrigger key=\{tab\.id\} value=\{tab\.id\} data-tab=\{tab\.id\}>/);
+  assert.match(header, /<TabsTrigger key=\{tab\.id\} value=\{tab\.id\} data-tab=\{tab\.id\} data-guide=\{tab\.guide\}>/);
   // Closing asks for the actual delivery in the app's dialog; other stages save at once.
   assert.match(core, /onSelect: \(\) => \(value === "Closed" \? setClosing\(true\) : void saveStage\(item, value\)\)/);
 });
