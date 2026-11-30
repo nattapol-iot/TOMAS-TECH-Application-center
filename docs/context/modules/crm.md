@@ -4,7 +4,7 @@
 
 ลูกค้า Contact Opportunity กิจกรรมและการติดตาม เชื่อม Inquiry และ My Work
 
-Evidence: snapshot `e6e7a138`; source map, not a live availability claim. Test candidates use filename matching and are not exhaustive coverage.
+Evidence: snapshot `aeaf4641`; source map, not a live availability claim. Test candidates use filename matching and are not exhaustive coverage.
 
 ## Read only the operation you change
 
@@ -18,9 +18,9 @@ Shared screens contain other modules: use the symbol and line range instead of r
 
 | Symbol | Source | Lines |
 |---|---|---|
-| `Notice` | [app/system/production/CrmScreens.tsx](<../../../app/system/production/CrmScreens.tsx>) | 35–46 |
-| `CrmScreen` | [app/system/production/CrmScreens.tsx](<../../../app/system/production/CrmScreens.tsx>) | 48–56 |
-| `CrmMyWork` | [app/system/production/CrmScreens.tsx](<../../../app/system/production/CrmScreens.tsx>) | 58–104 |
+| `Notice` | [app/system/production/CrmScreens.tsx](<../../../app/system/production/CrmScreens.tsx>) | 36–47 |
+| `CrmScreen` | [app/system/production/CrmScreens.tsx](<../../../app/system/production/CrmScreens.tsx>) | 49–57 |
+| `CrmMyWork` | [app/system/production/CrmScreens.tsx](<../../../app/system/production/CrmScreens.tsx>) | 59–106 |
 
 ## Domain helpers / direct dependencies
 
@@ -33,6 +33,7 @@ Shared screens contain other modules: use the symbol and line range instead of r
 - [app/system/api-client.ts](<../../../app/system/api-client.ts>)
 - [app/system/i18n.ts](<../../../app/system/i18n.ts>)
 - [app/system/ui.tsx](<../../../app/system/ui.tsx>)
+- [app/system/production/MyWorkTable.tsx](<../../../app/system/production/MyWorkTable.tsx>)
 - [app/system/production/crm.css](<../../../app/system/production/crm.css>)
 - [app/system/production/crm-records.ts](<../../../app/system/production/crm-records.ts>)
 

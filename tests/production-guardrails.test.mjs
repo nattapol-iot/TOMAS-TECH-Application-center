@@ -209,7 +209,7 @@ test("production My Work keeps the Demo workflow on live API contracts", async (
   // My week opens first since 2026-11-23: the calendar that replaces planning the week in Outlook.
   assert.match(screen, /useState<MyWorkTab>\("week"\)/);
   assert.match(screen, /initialFilter="Acknowledgment"/);
-  assert.match(screen, /onViewActive=\{\(\) => setTab\("active"\)\}/);
+  assert.match(screen, /onViewActive=\{\(\) => pickTab\("active"\)\}/);
   assert.match(screen, /taskFilter !== "blocked"/);
   assert.match(screen, /taskFilter !== "waiting"/);
   assert.match(screen, /onChanged=\{\(\) => \{\s*void load\(\);\s*onNewAssignmentChanged\?\.\(\);\s*\}\}/);

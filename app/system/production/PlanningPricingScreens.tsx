@@ -12,6 +12,7 @@ import { SearchMultiPicker } from "./SearchMultiPicker";
 import { buildScheduleWorkbook, scheduleWorkbookName } from "../../../lib/schedule-workbook";
 import { PLAN_DISCIPLINES, disciplineLabel, isPlanDiscipline, type PlanDiscipline } from "../../../lib/plan-discipline";
 import { MyIssuesPanel } from "./MyIssues";
+import { MyWorkTable } from "./MyWorkTable";
 import { downloadErpEstimateWorkbookBytes } from "../../../lib/erp-estimate-workbook";
 import { estimateBusinessDate } from "../../../lib/estimate-ux";
 import { useActivitySubView } from "../use-activity-presence";
@@ -902,18 +903,10 @@ const historyValue = (field: string, value: string | null) => (historyNoteFields
 const historyShown = (entry: { field: string; fromValue: string | null; toValue: string | null }) =>
   !historyNoteFields.includes(entry.field) || historyValue(entry.field, entry.fromValue) !== historyValue(entry.field, entry.toValue);
 const daysFromToday = (value: string | null) => (value ? Math.round((Date.parse(`${value.slice(0, 10)}T00:00:00Z`) - Date.parse(`${isoToday()}T00:00:00Z`)) / 86_400_000) : null);
-const myWorkInitials = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("") || "U";
 const quietDays = (updatedAt: string) => {
   const updated = Date.parse(updatedAt);
   return Number.isNaN(updated) ? 0 : Math.max(0, Math.floor((Date.now() - updated) / 86_400_000));
 };
-
 /** One plan change in words, in the screen's language (schedule-change-text.ts); members by name where the team knows them. */
 function useChangeWords(team: readonly { id: number; name: string }[]) {
   const { lang } = useLanguage();
@@ -942,11 +935,11 @@ type MyWorkProgressInput = {
 
 type MyWorkFilter = "attention" | "open" | "late" | "blocked" | "week" | "waiting";
 type MyWorkSort = "priority" | "due" | "project";
-type MyWorkTab = "week" | "new" | "active" | "queue" | "updates" | "vendor";
+type MyWorkTab = "week" | "new" | "active" | "queue" | "followup" | "issues" | "unassigned" | "inquiry" | "updates" | "vendor";
 /** My Work's three tabs (owner design 2026-11-23); new, active work and the work order sit under "Assigned to me". */
 type MyWorkTop = "week" | "assigned" | "updates" | "vendor";
-const ASSIGNED_TABS: readonly MyWorkTab[] = ["active", "new", "queue"];
-type MyWorkSource = "all" | "crm" | "estimate" | "project" | "service" | "personal";
+const ASSIGNED_TABS: readonly MyWorkTab[] = ["active", "new", "queue", "followup", "issues", "unassigned", "inquiry"];
+type MyWorkSource = "all" | "estimate" | "project" | "service" | "personal";
 type ScheduleWorkGroup = {
   key: string;
   source: Exclude<MyWorkSource, "all" | "estimate" | "service">;
@@ -989,7 +982,6 @@ type EstimateWorkGroup = {
 
 const MY_WORK_SOURCE_OPTIONS: { id: MyWorkSource; label: string }[] = [
   { id: "all", label: "All" },
-  { id: "crm", label: "CRM" },
   { id: "estimate", label: "Inquiry / Estimate" },
   { id: "project", label: "Project" },
   { id: "service", label: "Service" },
@@ -999,7 +991,11 @@ const MY_WORK_SOURCE_OPTIONS: { id: MyWorkSource; label: string }[] = [
 const MY_WORK_SOURCE_AVAILABILITY: Record<MyWorkTab, MyWorkSource[]> = {
   week: ["all"],
   new: ["all", "estimate", "project", "service"],
-  active: ["all", "crm", "estimate", "project", "personal"],
+  active: ["all", "estimate", "project", "personal"],
+  unassigned: ["all"],
+  followup: ["all"],
+  issues: ["all"],
+  inquiry: ["all"],
   queue: ["all"],
   updates: ["all"],
   vendor: ["all"],
@@ -1482,6 +1478,7 @@ export function ProductionMyWork({
   const [sourceFilter, setSourceFilter] = useState<MyWorkSource>("all");
   const pickTab = (nextTab: MyWorkTab) => {
     setTab(nextTab);
+    setWorkDetailKey(null);
     if (!MY_WORK_SOURCE_AVAILABILITY[nextTab].includes(sourceFilter)) setSourceFilter("all");
   };
   const [expandedGroups, setExpandedGroups] = useState<MyWorkExpansion>({});
@@ -1505,6 +1502,7 @@ export function ProductionMyWork({
       /* The sort is a convenience when storage is blocked. */
     }
   };
+  const [workDetailKey, setWorkDetailKey] = useState<string | null>(null);
   const [taskSearch, setTaskSearch] = useState("");
   const [projectFilter, setProjectFilter] = useState("all");
   /* Estimate assignments are read on their own permission and their own request:
@@ -1613,7 +1611,7 @@ export function ProductionMyWork({
     const needle = taskSearch.trim().toLocaleLowerCase();
     return items.filter((item) => {
       if (item.status === "Done") return false;
-      if (sourceFilter === "estimate" || sourceFilter === "service" || sourceFilter === "crm") return false;
+      if (sourceFilter === "estimate" || sourceFilter === "service") return false;
       if (sourceFilter === "project" && item.isOwnDetail) return false;
       if (sourceFilter === "personal" && !item.isOwnDetail) return false;
       if (projectFilter !== "all" && String(item.projectId) !== projectFilter) return false;
@@ -1628,10 +1626,9 @@ export function ProductionMyWork({
     if (taskSort === "due") return [...groups].sort((left, right) => (left.nearestDue ?? "9999-12-31").localeCompare(right.nearestDue ?? "9999-12-31"));
     return groups;
   }, [taskFilter, taskSort, visibleScheduleItems]);
-  // Shown under "All open" only, so the Late / Blocked / Needs update drill-downs stay the reader's own.
   const unassignedGroups = useMemo(
-    () => (taskFilter !== "open" ? [] : groupScheduleWork(visibleScheduleItems.filter((item) => item.unassigned)).map((group) => ({ ...group, key: `unassigned:${group.key}` }))),
-    [taskFilter, visibleScheduleItems],
+    () => groupScheduleWork(visibleScheduleItems.filter((item) => item.unassigned)).map((group) => ({ ...group, key: `unassigned:${group.key}` })),
+    [visibleScheduleItems],
   );
   const visibleEstimateGroups = useMemo(() => {
     if (sourceFilter !== "all" && sourceFilter !== "estimate") return [];
@@ -1776,10 +1773,43 @@ export function ProductionMyWork({
     { id: "waiting", label: "Awaiting the PM", value: waiting.length, tone: "violet" },
   ];
   const sourceOptions = MY_WORK_SOURCE_OPTIONS.filter((option) => MY_WORK_SOURCE_AVAILABILITY[tab].includes(option.id));
-  const activeList = tab === "active" && sourceFilter !== "crm";
+  const activeList = tab === "active";
+  const scheduleList = activeList || tab === "unassigned";
+  const canFollowUp = bootstrap.permissions.includes("crm.read");
+  const groupRows = tab === "unassigned" ? unassignedGroups.map((group) => ({ kind: "schedule" as const, group })) : activeWorkGroups;
+  const selectedGroup = groupRows.find((entry) => entry.group.key === workDetailKey);
+  const selectedInquiry = inquiryWork.find((task) => `inquiry:${task.id}` === workDetailKey);
+  const tableKey = JSON.stringify([tab, taskFilter, sourceFilter, projectFilter, taskSearch, taskSort]);
+  const closeWorkDetail = () => setWorkDetailKey(null);
+  const openWorkDetail = (key: string, title: string, reference: string) => (
+    <button type="button" className="my-work-table-link" data-guide="work.group" onClick={() => setWorkDetailKey(key)}>
+      <strong>{title}</strong>
+      <small>{reference}</small>
+    </button>
+  );
+  const deletePersonalTask = async (item: MyWorkItem) => {
+    if (!(await confirmDialog(`${localizeCopy("Delete your task")} “${item.name}”?`, { danger: true }))) return;
+    setSaving((current) => new Set(current).add(item.taskId));
+    try {
+      await apiRequest(`/api/v1/schedule/tasks/${item.taskId}/details`, {
+        method: "DELETE",
+        body: JSON.stringify({ scheduleVersion: item.scheduleVersion, rowVersion: item.rowVersion }),
+      });
+      notify(`${item.wbs} ${localizeCopy("deleted")}`);
+      await load();
+    } catch (requestError) {
+      setError(toError(requestError));
+    } finally {
+      setSaving((current) => {
+        const next = new Set(current);
+        next.delete(item.taskId);
+        return next;
+      });
+    }
+  };
 
   return (
-    <div className="pg-skin my-work-pg">
+    <div className="pg-skin my-work-pg my-work-workspace" data-work-tab={tab}>
       {/* One header row (owner 2026-11-23): title, a line on what the tab is for, related links, and the tab's own actions. */}
       <PageHeader
         title={uiText("My Work")}
@@ -1788,7 +1818,19 @@ export function ProductionMyWork({
         }
         actions={
           <>
-            {relatedLinks}
+            {newAssignmentCount > 0 && tab !== "new" ? (
+              <button className="btn default" type="button" data-guide="work.newCard" onClick={() => pickTab("new")}>
+                <Icon name="bell" /> {uiText("MyWork.newBadge").replace("{n}", String(newAssignmentCount))}
+              </button>
+            ) : null}
+            {relatedLinks ? (
+              <details className="my-work-links">
+                <summary className="btn ghost">
+                  {uiText("MyWork.related")} <Icon name="chevronDown" />
+                </summary>
+                <div className="my-work-links-menu">{relatedLinks}</div>
+              </details>
+            ) : null}
             {ASSIGNED_TABS.includes(tab) ? (
               <>
                 <button
@@ -1829,22 +1871,8 @@ export function ProductionMyWork({
           { id: "vendor", label: "Vendor.tab" },
         ]}
       />
-      {/* Task doc 3.4: new work waiting to be acknowledged shows on every tab, one press from its cards. */}
-      {newAssignmentCount > 0 && tab !== "new" ? (
-        <div className="my-work-newcard" role="status" data-guide="work.newCard">
-          <Icon name="bell" />
-          <span>
-            <strong>{uiText("MyWork.newCardTitle").replace("{n}", String(newAssignmentCount))}</strong>
-            <small>{uiText("MyWork.newCardBody")}</small>
-          </span>
-          <button className="btn primary" type="button" onClick={() => pickTab("new")}>
-            {uiText("MyWork.newCardOpen")}
-            <Icon name="arrowRight" />
-          </button>
-        </div>
-      ) : null}
       {ASSIGNED_TABS.includes(tab) ? (
-        <div className="my-work-subtabs">
+        <div className="my-work-subtabs" data-guide="work.views">
           <Tabs<MyWorkTab>
             active={tab}
             onChange={pickTab}
@@ -1852,12 +1880,15 @@ export function ProductionMyWork({
               { id: "active", label: "My Active Work", count: open.length + actionableEstimateAssignments.length },
               { id: "new", label: "New Assignments", count: newAssignmentCount },
               { id: "queue", label: "WorkQueue.myTab" },
+              { id: "unassigned", label: "No PIC" },
+              { id: "inquiry", label: "MyWork.inquiryWork", count: inquiryWork.length },
+              ...(canFollowUp ? [{ id: "followup" as const, label: "Follow-up" }] : []),
+              { id: "issues", label: "Issues.myTitle" },
             ]}
           />
         </div>
       ) : null}
-      {/* The task counts filter the assigned work, so they show with it only (a hidden attribute lost to the bar's own display rule). */}
-      {ASSIGNED_TABS.includes(tab) ? (
+      {activeList ? (
         <div className="pg-summary my-work-summary" role="group" aria-label={localizeCopy("Task overview")} data-guide="work.summary">
           {summaryCells.map((cell) => (
             <button
@@ -1879,30 +1910,32 @@ export function ProductionMyWork({
           ))}
         </div>
       ) : null}
-      {sourceOptions.length > 1 ? (
+      {sourceOptions.length > 1 || scheduleList ? (
         <div className="toolbar my-work-toolbar">
-          <label className="select-field my-work-source">
-            <span className="sr-only">
-              <LocalizedText text={"Filter by source"} />
-            </span>
-            <select
-              value={sourceFilter}
-              aria-label={localizeCopy("Filter by source")}
-              onChange={(event) => {
-                const next = event.target.value as MyWorkSource;
-                setSourceFilter(next);
-                if (next === "estimate") setProjectFilter("all");
-              }}
-            >
-              {sourceOptions.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {localizeCopy(option.id === "all" ? "MyWork.allSources" : option.label)}
-                </option>
-              ))}
-            </select>
-            <Icon name="chevronDown" />
-          </label>
-          {activeList && sourceFilter !== "estimate" ? (
+          {sourceOptions.length > 1 ? (
+            <label className="select-field my-work-source">
+              <span className="sr-only">
+                <LocalizedText text={"Filter by source"} />
+              </span>
+              <select
+                value={sourceFilter}
+                aria-label={localizeCopy("Filter by source")}
+                onChange={(event) => {
+                  const next = event.target.value as MyWorkSource;
+                  setSourceFilter(next);
+                  if (next === "estimate") setProjectFilter("all");
+                }}
+              >
+                {sourceOptions.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {localizeCopy(option.id === "all" ? "MyWork.allSources" : option.label)}
+                  </option>
+                ))}
+              </select>
+              <Icon name="chevronDown" />
+            </label>
+          ) : null}
+          {scheduleList && sourceFilter !== "estimate" ? (
             <label className="select-field my-work-project-filter">
               <span className="sr-only">
                 <LocalizedText text={"Project"} />
@@ -1931,7 +1964,21 @@ export function ProductionMyWork({
               <Icon name="chevronDown" />
             </label>
           ) : null}
-          {activeList ? <SearchInput link="q" value={taskSearch} onChange={setTaskSearch} placeholder="Search project, WBS or task…" /> : null}
+          {scheduleList ? <SearchInput link="q" value={taskSearch} onChange={setTaskSearch} placeholder="Search project, WBS or task…" /> : null}
+          {scheduleList && (taskSearch || projectFilter !== "all" || sourceFilter !== "all" || (activeList && taskFilter !== "open")) ? (
+            <button
+              type="button"
+              className="btn ghost sm"
+              onClick={() => {
+                setTaskSearch("");
+                setProjectFilter("all");
+                setSourceFilter("all");
+                setTaskFilter("open");
+              }}
+            >
+              {uiText("Clear filters")}
+            </button>
+          ) : null}
         </div>
       ) : null}
       {error ? (
@@ -1943,260 +1990,184 @@ export function ProductionMyWork({
         />
       ) : null}
 
-      {tab === "week" ? <MyWeek notify={notify} /> : null}
-      {tab === "vendor" ? <VendorWork notify={notify} /> : null}
-      {tab === "new" ? (
-        <ResourceTaskWorkspace
-          bootstrap={bootstrap}
-          notify={notify}
-          mine
-          initialFilter="Acknowledgment"
-          variant="new-assignments"
-          sourceFilter={sourceFilter === "crm" ? "all" : sourceFilter}
-          isGroupExpanded={isGroupExpanded}
-          onToggleGroup={toggleGroup}
-          openProjectSchedule={openProjectSchedule}
-          onViewActive={() => setTab("active")}
-          onChanged={() => {
-            void load();
-            onNewAssignmentChanged?.();
-          }}
-        />
+      <div className="my-work-workspace-body">
+        {tab === "week" ? <MyWeek notify={notify} /> : null}
+        {tab === "vendor" ? <VendorWork notify={notify} /> : null}
+        {tab === "new" ? (
+          <ResourceTaskWorkspace
+            bootstrap={bootstrap}
+            notify={notify}
+            mine
+            initialFilter="Acknowledgment"
+            variant="new-assignments"
+            sourceFilter={sourceFilter}
+            isGroupExpanded={isGroupExpanded}
+            onToggleGroup={toggleGroup}
+            openProjectSchedule={openProjectSchedule}
+            onViewActive={() => pickTab("active")}
+            onChanged={() => {
+              void load();
+              onNewAssignmentChanged?.();
+            }}
+          />
+        ) : null}
+
+        {tab === "followup" && canFollowUp ? <CrmMyWork openOpportunity={openCrmOpportunity} /> : null}
+        {tab === "issues" ? <MyIssuesPanel notify={notify} openIssueBatch={openIssueBatch} /> : null}
+        {tab === "active" || tab === "unassigned" ? (
+          <Panel
+            title={tab === "active" ? (taskFilter === "attention" ? "Needs your update" : "My Active Work") : "MyWork.unassignedTitle"}
+            subtitle={tab === "unassigned" ? "MyWork.unassignedHint" : undefined}
+            flush
+          >
+            {tab === "active" && activeEstimateError ? <LoadError message={activeEstimateError} retry={estimateQueue.reload} /> : null}
+            <MyWorkTable
+              key={tableKey}
+              label={tab === "active" ? "My Active Work" : "MyWork.unassignedTitle"}
+              columns={["Task", "Type", "Status", "Due date", "Progress"]}
+              empty={tab === "active" ? "No work groups match these filters" : "MyWork.noUnassigned"}
+              loading={tab === "active" ? activeLoading : loading}
+              rows={groupRows.map((entry) => {
+                const { group } = entry;
+                const status = group.blockedCount ? "Blocked" : group.lateCount ? "Late" : group.needsUpdateCount ? "Needs update" : "MyWork.openGroup";
+                const tone = group.blockedCount ? "amber" : group.lateCount ? "red" : group.needsUpdateCount ? "blue" : "slate";
+                const type = entry.kind === "estimate" ? "Inquiry / Estimate" : entry.group.source === "personal" ? "Personal" : "Project";
+                const reference =
+                  entry.kind === "estimate"
+                    ? `${entry.group.estimateNumber} · ${entry.group.customerName}`
+                    : [entry.group.projectNo, entry.group.projectName, entry.group.phaseWbs && `WBS ${entry.group.phaseWbs}`].filter(Boolean).join(" · ");
+                return {
+                  key: group.key,
+                  cells: [
+                    openWorkDetail(group.key, entry.kind === "estimate" ? entry.group.projectName : uiText(entry.group.phaseName), reference),
+                    <Badge key="type" tone="slate">
+                      {uiText(type)}
+                    </Badge>,
+                    <Badge key="status" tone={tone}>
+                      {uiText(status)}
+                    </Badge>,
+                    date(group.nearestDue),
+                    <ProgressCell key="progress" value={group.progress} />,
+                  ],
+                };
+              })}
+            />
+          </Panel>
+        ) : null}
+        {tab === "inquiry" ? (
+          <Panel title="MyWork.inquiryWork" flush>
+            <MyWorkTable
+              label="MyWork.inquiryWork"
+              columns={["Task", "Status", "Due date", "Progress"]}
+              empty="MyWork.noInquiryWork"
+              loading={loading}
+              rows={inquiryWork.map((task) => ({
+                key: String(task.id),
+                cells: [
+                  openWorkDetail(`inquiry:${task.id}`, task.title, `${task.reference} · ${task.sourceTitle}`),
+                  <Badge key="status" tone={task.status === "Blocked" ? "amber" : "slate"}>
+                    {uiText(task.status)}
+                  </Badge>,
+                  date(task.end),
+                  <ProgressCell key="progress" value={Number(task.percentComplete)} />,
+                ],
+              }))}
+            />
+          </Panel>
+        ) : null}
+
+        {tab === "queue" ? <MyWorkQueue bootstrap={bootstrap} notify={notify} openProjectSchedule={openProjectSchedule} openEstimate={openEstimate} openIssueBatch={openIssueBatch} /> : null}
+        {tab === "updates" ? (
+          <Panel title={uiText("My Updates")} subtitle={uiText("What you reported, in order")} flush>
+            <MyWorkTable
+              label="My Updates"
+              columns={["Task", "MyWork.updateDetail", "Last update"]}
+              empty="No update yet."
+              loading={loading}
+              rows={visibleUpdates.map((entry) => {
+                const change = changeWords(entry);
+                return {
+                  key: String(entry.id),
+                  cells: [
+                    <div key="task" className="my-work-table-name">
+                      <strong>{entry.taskName ?? entry.projectName}</strong>
+                      <small>
+                        {entry.projectNo}
+                        {entry.wbs ? ` · WBS ${entry.wbs}` : ""}
+                      </small>
+                    </div>,
+                    <div key="detail">
+                      {entry.field === "request" || entry.requestDays > 0 ? (
+                        <>
+                          <LocalizedText text={"Requested"} /> {entry.requestDays} <LocalizedText text={"more days"} /> · <LocalizedText text={entry.answer ?? "waiting"} />
+                        </>
+                      ) : (
+                        <>
+                          {change.label}
+                          {change.detail ? `: ${change.detail}` : ""}
+                        </>
+                      )}
+                      {historyReason(entry)}
+                      {entry.answerNote ? ` · PM: “${entry.answerNote}”` : ""}
+                    </div>,
+                    dateTime(entry.occurredAt),
+                  ],
+                };
+              })}
+            />
+          </Panel>
+        ) : null}
+      </div>
+
+      {selectedGroup ? (
+        <Drawer title={selectedGroup.kind === "estimate" ? selectedGroup.group.projectName : selectedGroup.group.phaseName} onClose={closeWorkDetail} width={760}>
+          {selectedGroup.kind === "estimate" ? (
+            <EstimateWorkGroupCard group={selectedGroup.group} todayIso={todayIso} expanded onToggle={closeWorkDetail} onOpenEstimate={openEstimate} />
+          ) : (
+            <ProductionScheduleWorkGroup
+              group={selectedGroup.group}
+              expanded
+              onToggle={closeWorkDetail}
+              saving={saving}
+              notify={notify}
+              patchProgress={patchProgress}
+              openProjectSchedule={openProjectSchedule}
+              onEdit={setEditingFor}
+              onRequest={setRequestFor}
+              onAdd={(item) => setPersonalTaskFor({ parentId: item.taskId })}
+              onDelete={deletePersonalTask}
+            />
+          )}
+        </Drawer>
       ) : null}
-
-      {tab === "active" ? (
-        <>
-          {(sourceFilter === "all" || sourceFilter === "crm") && bootstrap.permissions.includes("crm.read") ? <CrmMyWork openOpportunity={openCrmOpportunity} /> : null}
-          {sourceFilter === "all" || sourceFilter === "project" ? <MyIssuesPanel notify={notify} openIssueBatch={openIssueBatch} /> : null}
-          {sourceFilter !== "crm" ? (
-            <>
-              <Panel
-                title={taskFilter === "attention" ? uiText("Needs your update") : `${activeWorkGroups.length} ${uiText("work groups")}`}
-                subtitle={taskFilter === "attention" ? uiText("Late, blocked or quiet for too long — clear these first") : undefined}
-                flush
-              >
-                {activeEstimateError ? <LoadError message={activeEstimateError} retry={estimateQueue.reload} /> : null}
-
-                <div className="my-work-task-list work-group-list">
-                  {activeWorkGroups.map((entry) =>
-                    entry.kind === "estimate" ? (
-                      <EstimateWorkGroupCard
-                        key={entry.group.key}
-                        group={entry.group}
-                        todayIso={todayIso}
-                        expanded={isGroupExpanded(entry.group.key, entry.group.urgency <= 2)}
-                        onToggle={() => toggleGroup(entry.group.key, isGroupExpanded(entry.group.key, entry.group.urgency <= 2))}
-                        onOpenEstimate={openEstimate}
-                      />
-                    ) : (
-                      <ProductionScheduleWorkGroup
-                        key={entry.group.key}
-                        group={entry.group}
-                        expanded={isGroupExpanded(entry.group.key, entry.group.urgency <= 2)}
-                        onToggle={() => toggleGroup(entry.group.key, isGroupExpanded(entry.group.key, entry.group.urgency <= 2))}
-                        saving={saving}
-                        notify={notify}
-                        patchProgress={patchProgress}
-                        openProjectSchedule={openProjectSchedule}
-                        onEdit={setEditingFor}
-                        onRequest={setRequestFor}
-                        onAdd={(item) => setPersonalTaskFor({ parentId: item.taskId })}
-                        onDelete={async (item) => {
-                          if (!(await confirmDialog(`${localizeCopy("Delete your task")} “${item.name}”?`, { danger: true }))) return;
-                          setSaving((current) => new Set(current).add(item.taskId));
-                          try {
-                            await apiRequest(`/api/v1/schedule/tasks/${item.taskId}/details`, {
-                              method: "DELETE",
-                              body: JSON.stringify({ scheduleVersion: item.scheduleVersion, rowVersion: item.rowVersion }),
-                            });
-                            notify(`${item.wbs} ${localizeCopy("deleted")}`);
-                            await load();
-                          } catch (requestError) {
-                            setError(toError(requestError));
-                          } finally {
-                            setSaving((current) => {
-                              const next = new Set(current);
-                              next.delete(item.taskId);
-                              return next;
-                            });
-                          }
-                        }}
-                      />
-                    ),
-                  )}
-                  {!activeWorkGroups.length && !activeLoading && !activeEstimateError ? (
-                    <EmptyState
-                      icon="search"
-                      title={uiText("No work groups match these filters")}
-                      message={uiText("Try another source, project, status or search term.")}
-                      action={
-                        <button
-                          className="btn default"
-                          type="button"
-                          onClick={() => {
-                            setTaskSearch("");
-                            setProjectFilter("all");
-                            setSourceFilter("all");
-                            setTaskFilter("open");
-                          }}
-                        >
-                          <LocalizedText text={"Clear filters"} />
-                        </button>
-                      }
-                    />
-                  ) : null}
-                  {activeLoading && !activeWorkGroups.length ? (
-                    <div className="empty">
-                      <span className="spinner" />
-                      <LocalizedText text={"Loading your work…"} />
-                    </div>
-                  ) : null}
-                </div>
-              </Panel>
-
-              {unassignedGroups.length ? (
-                <Panel title="MyWork.unassignedTitle" subtitle="MyWork.unassignedHint" flush>
-                  <div className="my-work-task-list work-group-list">
-                    {/* Nobody owns these rows, so there is no day request, personal task or delete here (the server sends those flags false). */}
-                    {unassignedGroups.map((group) => (
-                      <ProductionScheduleWorkGroup
-                        key={group.key}
-                        group={group}
-                        expanded={isGroupExpanded(group.key, false)}
-                        onToggle={() => toggleGroup(group.key, isGroupExpanded(group.key, false))}
-                        saving={saving}
-                        notify={notify}
-                        patchProgress={patchProgress}
-                        openProjectSchedule={openProjectSchedule}
-                        onEdit={setEditingFor}
-                        onRequest={setRequestFor}
-                        onAdd={() => undefined}
-                        onDelete={async () => undefined}
-                      />
-                    ))}
-                  </div>
-                </Panel>
-              ) : null}
-
-              {(sourceFilter === "all" || sourceFilter === "estimate") && inquiryWork.length ? (
-                <Panel title="MyWork.inquiryWork" subtitle="MyWork.inquiryWorkHint" flush>
-                  <div className="my-work-task-list">
-                    {inquiryWork.map((task) => (
-                      <article
-                        key={task.id}
-                        className={`my-task-card${isLateAgainstPlan({ status: task.status, planFinish: task.end }, todayIso) ? " late" : ""}${task.status === "Blocked" ? " blocked" : ""}`}
-                      >
-                        <div className="my-task-card-main">
-                          <div className="my-task-identity">
-                            <div className="my-task-kicker">
-                              <Badge tone="blue">
-                                <LocalizedText text={"Inquiry / Estimate"} />
-                              </Badge>
-                              <span className="mono">{task.reference}</span>
-                            </div>
-                            <h3>{task.title}</h3>
-                            <div className="my-task-meta">
-                              <span>{task.sourceTitle}</span>
-                              <span>
-                                <Icon name="calendar" />
-                                {date(task.start)} → {date(task.end)}
-                              </span>
-                              {task.manDays !== null ? (
-                                <span>
-                                  <Icon name="users" />
-                                  {task.manDays} <LocalizedText text={"estimated man-days"} />
-                                </span>
-                              ) : null}
-                            </div>
-                          </div>
-                          <div className="my-task-progress">
-                            <ProgressCell value={Number(task.percentComplete)} />
-                          </div>
-                        </div>
-                        <QuickProgressControls
-                          target={{
-                            key: `rt:${task.id}`,
-                            wbs: task.reference,
-                            percentComplete: Number(task.percentComplete),
-                            status: task.status,
-                            actualStart: task.actualStart,
-                            actualFinish: task.actualFinish,
-                            forecastFinish: null,
-                            planFinish: task.end,
-                            remark: null,
-                            updatedAt: task.updatedAt,
-                          }}
-                          editable={inquirySaving === null}
-                          taskNotes={false}
-                          notify={notify}
-                          onPatch={(patch, message) => {
-                            void saveInquiryProgress(task, patch, message);
-                          }}
-                        />
-                      </article>
-                    ))}
-                  </div>
-                </Panel>
-              ) : null}
-              {(sourceFilter === "all" || sourceFilter === "project" || sourceFilter === "personal") && !assignedItems.length && !loading ? (
-                <Panel title={uiText("My tasks")} flush>
-                  <EmptyState icon="checkCircle" title={uiText("Nothing assigned to you yet")} message={uiText("When the project manager assigns you a task it appears here.")} />
-                </Panel>
-              ) : null}
-              {loading && !items.length ? (
-                <div className="empty">
-                  <span className="spinner" />
-                  <LocalizedText text={"Loading your live schedule…"} />
-                </div>
-              ) : null}
-            </>
-          ) : null}
-        </>
+      {selectedInquiry ? (
+        <Drawer title={selectedInquiry.title} subtitle={`${selectedInquiry.reference} · ${selectedInquiry.sourceTitle}`} onClose={closeWorkDetail}>
+          <p className="muted">
+            {date(selectedInquiry.start)} → {date(selectedInquiry.end)}
+            {selectedInquiry.manDays === null ? "" : ` · ${selectedInquiry.manDays} ${uiText("estimated man-days")}`}
+          </p>
+          <QuickProgressControls
+            target={{
+              key: `rt:${selectedInquiry.id}`,
+              wbs: selectedInquiry.reference,
+              percentComplete: Number(selectedInquiry.percentComplete),
+              status: selectedInquiry.status,
+              actualStart: selectedInquiry.actualStart,
+              actualFinish: selectedInquiry.actualFinish,
+              forecastFinish: null,
+              planFinish: selectedInquiry.end,
+              remark: null,
+              updatedAt: selectedInquiry.updatedAt,
+            }}
+            editable={inquirySaving === null}
+            taskNotes={false}
+            notify={notify}
+            onPatch={(patch, message) => {
+              void saveInquiryProgress(selectedInquiry, patch, message);
+            }}
+          />
+        </Drawer>
       ) : null}
-
-      {tab === "queue" ? <MyWorkQueue bootstrap={bootstrap} notify={notify} openProjectSchedule={openProjectSchedule} openEstimate={openEstimate} openIssueBatch={openIssueBatch} /> : null}
-      {tab === "updates" ? (
-        <Panel title={uiText("My Updates")} subtitle={uiText("What you reported, in order")} flush>
-          <div className="panel-body feed">
-            {visibleUpdates.slice(0, 40).map((entry) => (
-              <div className="feed-row" key={entry.id}>
-                <span className="avatar sm">{myWorkInitials(bootstrap.user.name)}</span>
-                <div>
-                  <p>
-                    <strong>
-                      {entry.projectNo}
-                      {entry.wbs ? ` · ${entry.wbs}` : ""} {entry.taskName ?? entry.projectName}
-                    </strong>
-                  </p>
-                  <p className="muted">
-                    {entry.field === "request" || entry.requestDays > 0 ? (
-                      <>
-                        <LocalizedText text={"Requested"} /> {entry.requestDays} <LocalizedText text={"more days"} /> · <LocalizedText text={entry.answer ?? "waiting"} />
-                      </>
-                    ) : (
-                      <>
-                        {changeWords(entry).label}
-                        {changeWords(entry).detail ? `: ${changeWords(entry).detail}` : ""}
-                      </>
-                    )}
-                    {historyReason(entry)}
-                    {entry.answerNote ? ` · PM: “${entry.answerNote}”` : ""}
-                  </p>
-                </div>
-                <span className="muted mono" style={{ fontSize: 11 }}>
-                  {dateTime(entry.occurredAt)}
-                </span>
-              </div>
-            ))}
-            {!visibleUpdates.length && !loading ? (
-              <p className="muted">
-                <LocalizedText text={"No update yet."} />
-              </p>
-            ) : null}
-          </div>
-        </Panel>
-      ) : null}
-
       {requestFor ? (
         <ProductionRequestDaysModal
           item={requestFor}

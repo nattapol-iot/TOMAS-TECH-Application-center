@@ -9,7 +9,8 @@
 import { lazy, Suspense, useState } from "react";
 import type { BootstrapData } from "../api-client";
 import { useLanguage, useT } from "../i18n";
-import { EmptyState, Panel } from "../ui";
+import { Panel } from "../ui";
+import { MyWorkTable } from "./MyWorkTable";
 import "./crm.css";
 import { crmRequest, formatDay, text, useCrmData, type CrmRecord } from "./crm-records";
 
@@ -61,44 +62,45 @@ export function CrmMyWork({ openOpportunity }: { openOpportunity?: (id: number) 
     state = useCrmData<{ actions: CrmRecord[]; attention: CrmRecord[] }>("/api/v1/crm/my-work"),
     [error, setError] = useState(false),
     [busy, setBusy] = useState(false);
+  const complete = (record: CrmRecord) => {
+    setBusy(true);
+    setError(false);
+    void crmRequest(`/api/v1/crm/opportunities/${record.opportunityId}/followups/${record.id}`, "PUT", { rowVersion: record.rowVersion, status: "Done" })
+      .then(state.refresh)
+      .catch(() => setError(true))
+      .finally(() => setBusy(false));
+  };
+  const rows = [
+    ...(state.data?.actions ?? []).map((record) => ({
+      key: `action:${record.id}`,
+      cells: [
+        <button key="task" type="button" className="my-work-table-link" disabled={!openOpportunity} onClick={() => openOpportunity?.(Number(record.opportunityId))}>
+          <strong>{text(record.action)}</strong>
+          <small>{text(record.opportunityName)}</small>
+        </button>,
+        t(`CRM.${record.status}`),
+        formatDay(record.dueDate, lang),
+        <button key="done" type="button" className="btn default sm" disabled={busy} onClick={() => complete(record)}>
+          {t("CRM.Done")}
+        </button>,
+      ],
+    })),
+    ...(state.data?.attention ?? []).map((record) => ({
+      key: `attention:${record.id}`,
+      cells: [
+        <button key="task" type="button" className="my-work-table-link" disabled={!openOpportunity} onClick={() => openOpportunity?.(Number(record.id))}>
+          <strong>{text(record.name)}</strong>
+        </button>,
+        (record.attention as string[]).map((reason) => t(`CRM.${reason}`)).join(" · "),
+        "—",
+        null,
+      ],
+    })),
+  ];
   return (
-    <Panel title={t("CRM.followups")}>
-      <Notice error={state.error || error} loading={state.loading} />
-      {state.data && !state.data.actions.length && !state.data.attention.length ? <EmptyState icon="checkCircle" title="CRM.noFollowups" message="CRM.myWorkClear" /> : null}
-      {state.data?.actions.map((r) => (
-        <div className="crm-action" key={text(r.id)}>
-          <div>
-            <button className="crm-link" onClick={() => openOpportunity?.(Number(r.opportunityId))}>
-              {text(r.action)}
-            </button>
-            <p>
-              {text(r.opportunityName)} · {formatDay(r.dueDate, lang)} · {t(`CRM.${r.status}`)}
-            </p>
-          </div>
-          <button
-            className="btn default"
-            disabled={busy}
-            onClick={() => {
-              setBusy(true);
-              setError(false);
-              void crmRequest(`/api/v1/crm/opportunities/${r.opportunityId}/followups/${r.id}`, "PUT", { rowVersion: r.rowVersion, status: "Done" })
-                .then(state.refresh)
-                .catch(() => setError(true))
-                .finally(() => setBusy(false));
-            }}
-          >
-            {t("CRM.Done")}
-          </button>
-        </div>
-      ))}
-      {state.data?.attention.map((r) => (
-        <div className="crm-action" key={`attention-${r.id}`}>
-          <button className="crm-link" onClick={() => openOpportunity?.(Number(r.id))}>
-            {text(r.name)}
-          </button>
-          <span>{(r.attention as string[]).map((a) => t(`CRM.${a}`)).join(" · ")}</span>
-        </div>
-      ))}
+    <Panel title={t("CRM.followups")} flush>
+      <Notice error={state.error || error} />
+      {!state.error || rows.length ? <MyWorkTable label="CRM.followups" columns={["Task", "Status", "Due date", "Actions"]} empty="CRM.noFollowups" loading={state.loading} rows={rows} /> : null}
     </Panel>
   );
 }

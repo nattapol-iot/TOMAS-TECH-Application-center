@@ -11,15 +11,14 @@ const group = screen.slice(screen.indexOf("function ProductionScheduleWorkGroup"
 
 test("the page sits in the Pegasus scope, with the guidance as its subtitle instead of a strip", () => {
   assert.match(screen, /import "\.\/pegasus-skin\.css";\nimport "\.\/my-work\.css";/);
-  assert.match(page, /return \(?\s*<div className="pg-skin my-work-pg">/);
+  assert.match(page, /return \(?\s*<div className="pg-skin my-work-pg my-work-workspace"/);
   assert.match(page, /: uiText\("You update the tasks assigned to you\./);
   assert.doesNotMatch(page, /my-work-guidance/);
 });
 
 test("one summary bar replaces the five stat cards and the All open row; each cell is the filter it counts", () => {
   assert.doesNotMatch(screen, /MyWorkStat|my-work-kpis|my-work-filter-row" role="group"/);
-  // The counts show with the assigned work only (2026-11-23): a hidden attribute lost to the bar's own display rule.
-  assert.match(page, /\{ASSIGNED_TABS\.includes\(tab\) \? \(\s*<div className="pg-summary my-work-summary" role="group" aria-label=\{localizeCopy\("Task overview"\)\} data-guide="work\.summary">/);
+  assert.match(page, /\{activeList \? \(\s*<div className="pg-summary my-work-summary" role="group" aria-label=\{localizeCopy\("Task overview"\)\} data-guide="work\.summary">/);
   for (const id of ["open", "late", "blocked", "attention", "week", "waiting"]) assert.match(page, new RegExp(`\\{ id: "${id}", label: "`));
   assert.match(page, /aria-pressed=\{tab === "active" && taskFilter === cell\.id\}/);
   assert.match(page, /onClick=\{\(\) => \{\s*setTab\("active"\);\s*setSourceFilter\("all"\);\s*setTaskFilter\(cell\.id\);\s*\}\}/);
@@ -43,6 +42,19 @@ test("a work group's header is its toggle, the focus task opens its update, and 
   assert.doesNotMatch(group, /"Expand"|"Collapse"/);
   assert.match(group, /<WorkGroupMeta\s/);
   assert.match(screen, /function WorkGroupMeta\(/);
+});
+
+test("assigned work opens one list at a time, with group actions behind the table row", () => {
+  for (const id of ["active", "new", "queue", "inquiry", "followup", "issues", "unassigned"]) {
+    assert.match(page, new RegExp(`id: "${id}"`));
+  }
+  assert.match(page, /tab === "followup" && canFollowUp \? <CrmMyWork/);
+  assert.match(page, /tab === "issues" \? <MyIssuesPanel/);
+  assert.match(page, /onClick=\{\(\) => setWorkDetailKey\(key\)\}/);
+  assert.match(page, /<Drawer[\s\S]*<ProductionScheduleWorkGroup/);
+  const table = read("app/system/production/MyWorkTable.tsx");
+  assert.match(table, /Math\.min\(requestedPage, Math\.max\(1, pageCount\)\)/);
+  assert.match(table, /rows\.slice\(offset, offset \+ pageSize\)/);
 });
 
 test("the guide explains the summary bar, and the card rules use the Pegasus tokens", () => {

@@ -79,9 +79,9 @@ test("Team overview opens on Team planner, with the allocation queue beside it a
   assert.match(await source("backend-node/src/app.ts"), /registerTeamWeekRoutes\(app, database, users\);/);
 });
 
-test("My Work has three tabs; active work, new assignments and the work order sit under Assigned to me", async () => {
+test("My Work keeps the calendar and activity tabs, with work lists under Assigned to me", async () => {
   const myWork = await source("app/system/production/PlanningPricingScreens.tsx");
-  assert.match(myWork, /const ASSIGNED_TABS: readonly MyWorkTab\[\] = \["active", "new", "queue"\];/);
+  assert.match(myWork, /const ASSIGNED_TABS: readonly MyWorkTab\[\] = \["active", "new", "queue", "followup", "issues", "unassigned", "inquiry"\];/);
   assert.match(
     myWork,
     /\{ id: "week", label: "MyWeek\.tab" \},\n\s*\{ id: "assigned", label: "MyWork\.assignedTab", count: newAssignmentCount \+ open\.length \+ actionableEstimateAssignments\.length \},\n\s*\{ id: "updates", label: "My Updates", count: updates\.length \},/,

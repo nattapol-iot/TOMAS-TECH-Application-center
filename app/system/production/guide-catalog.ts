@@ -6121,9 +6121,9 @@ export const GUIDES: readonly Guide[] = [
         view: "my-work",
         title: { th: "งานที่ได้รับ", en: "Assigned to me", jp: "担当作業" },
         body: {
-          th: "กดแท็บ 'งานที่ได้รับ' ข้างในมีงานที่กำลังทำ งานมอบหมายใหม่ และลำดับงานของคุณ",
-          en: "Press the Assigned to me tab. It holds your active work, new assignments and your work order.",
-          jp: "「担当作業」タブを押します。進行中の作業・新しい割り当て・作業順が入っています。",
+          th: "กดแท็บ งานที่ได้รับ เพื่อเปิดรายการงานและเลือกหมวดจากแถวด้านบน",
+          en: "Open Assigned to me, then choose a work category from the row above the list.",
+          jp: "「担当作業」を開き、一覧上部から作業の種類を選びます。",
         },
       },
       {
@@ -6143,9 +6143,20 @@ export const GUIDES: readonly Guide[] = [
         view: "my-work",
         title: { th: "งานที่กำลังรับผิดชอบ", en: "My active work", jp: "進行中の自分の作業" },
         body: {
-          th: "งานที่รับแล้วจัดกลุ่มตามโครงการ งานที่เลยกำหนดขึ้นก่อน",
-          en: "Work you have taken on, grouped by project, the late ones first.",
-          jp: "受領済みの作業が案件ごとに並び、遅れているものが先に表示されます。",
+          th: "ตารางแสดงกลุ่มงาน ประเภท สถานะ กำหนดส่ง และความคืบหน้า โดยเริ่มจากกลุ่มที่ต้องจัดการก่อน",
+          en: "The table shows each work group, its type, status, due date and progress, with urgent groups first.",
+          jp: "一覧で作業グループ、種類、ステータス、期限、進捗を確認できます。優先度が高いグループから表示します。",
+        },
+      },
+      {
+        target: "work.views",
+        action: "next",
+        view: "my-work",
+        title: { th: "เลือกดูงานทีละหมวด", en: "Choose a work category", jp: "作業の種類を選ぶ" },
+        body: {
+          th: "ใช้แถวนี้สลับไปดูรายการติดตาม งานที่ยังไม่มีผู้รับผิดชอบ งานประเมินราคา หรือ Issue ลูกค้า",
+          en: "Switch here to follow-ups, tasks without an owner, inquiry estimate work or customer issues.",
+          jp: "フォローアップ、担当者未設定の作業、引合・見積作業、顧客課題に切り替えられます。",
         },
       },
       {
@@ -6154,9 +6165,9 @@ export const GUIDES: readonly Guide[] = [
         view: "my-work",
         title: { th: "งานใหม่รอรับทราบ", en: "New work to acknowledge", jp: "了承待ちの新しい作業" },
         body: {
-          th: "เมื่อหัวหน้ามอบงานใหม่ แถบนี้ขึ้นเหนือทุกแท็บ กด 'ดูและรับทราบ' เพื่อดูวันและชั่วโมงของแต่ละงานแล้วกด รับทราบ บนมือถือแท็บหลักอยู่ด้านล่าง และปุ่มยืนยันชั่วโมงของวันอยู่ติดล่างจอ",
-          en: "When your lead assigns new work, this bar shows above every tab. Press See and acknowledge to check each task's dates and hours, then press Acknowledge. On a phone the main tabs sit at the bottom and the day's Confirm button stays at the foot of the screen.",
-          jp: "リーダーが新しい作業を割り当てると、このバーがすべてのタブの上に表示されます。「確認して了承」を押して各作業の日付と時間を確認し、「了承」を押します。スマートフォンではメインタブが下にあり、その日の確定ボタンは画面下に固定されます。",
+          th: "กดปุ่มรูปกระดิ่งด้านบนเพื่อดูงานที่รอรับทราบ เปิดงานเพื่อตรวจวันและชั่วโมงก่อนกด รับทราบ",
+          en: "Use the bell button at the top to see new assignments. Open an assignment to check its dates and hours before acknowledging it.",
+          jp: "上部のベルボタンから了承待ちの作業を表示します。日付と時間を確認してから了承します。",
         },
         missing: { th: "ตอนนี้ไม่มีงานใหม่รอรับทราบ กด 'ถัดไป'", en: "No new work waits right now. Press Next.", jp: "今は了承待ちの作業がありません。「次へ」を押します。" },
       },
@@ -6172,14 +6183,25 @@ export const GUIDES: readonly Guide[] = [
         },
       },
       {
-        target: "work.group",
+        target: "work.page",
         action: "next",
+        view: "my-work",
+        title: { th: "เปลี่ยนหน้าตาราง", en: "Page through the table", jp: "一覧のページを切り替える" },
+        body: {
+          th: "ถ้ารายการมีหลายหน้า ใช้ปุ่มใต้ตารางเพื่อไปหน้าถัดไปหรือย้อนกลับ",
+          en: "If the list spans several pages, use the controls below the table to go forward or back.",
+          jp: "一覧が複数ページある場合、表の下の操作で前後のページへ移動できます。",
+        },
+      },
+      {
+        target: "work.group",
+        action: "click",
         view: "my-work",
         title: { th: "กลุ่มงานของโครงการ", en: "A project's work", jp: "案件ごとの作業" },
         body: {
-          th: "แต่ละกล่องคือหนึ่งโครงการ ถ้ายังไม่เห็นงานย่อย กดที่หัวกล่องเพื่อกาง",
-          en: "Each box is one project. If its tasks are not showing, press the box's header to open it.",
-          jp: "各ボックスが1案件です。作業が表示されていなければ見出しを押して開きます。",
+          th: "กดชื่อในตารางเพื่อเปิดแผงด้านข้าง ดูงานย่อย อัปเดตความคืบหน้า หรือเปิดแผนงานเดิมได้จากที่นี่",
+          en: "Select a name in the table to open the side panel. Here you can review tasks, update progress or open the original plan.",
+          jp: "一覧の名前を押してサイドパネルを開きます。作業の確認、進捗の更新、元の工程表を開く操作ができます。",
         },
         missing: {
           th: "ยังไม่มีงานในแท็บนี้ เมื่อได้รับมอบหมายงานจะรายงานความคืบหน้าได้ที่นี่ กด 'ข้ามขั้นนี้' เพื่อดูขั้นที่เหลือ",
@@ -6198,9 +6220,9 @@ export const GUIDES: readonly Guide[] = [
           jp: "0・25・50・75・100を押すとすぐ保存されます。100は完了です。",
         },
         missing: {
-          th: "กางกลุ่มงานก่อน (กดที่หัวกล่องโครงการ) แล้วจะเห็นแถบเปอร์เซ็นต์",
-          en: "Open a project box first (press its header) to see the percent buttons.",
-          jp: "まず案件ボックスの見出しを押して開くと進捗ボタンが表示されます。",
+          th: "กดชื่อกลุ่มงานในตาราง แล้วดูปุ่มเปอร์เซ็นต์ในแผงด้านข้าง",
+          en: "Select a work group in the table to see its percent buttons in the side panel.",
+          jp: "一覧から作業グループを選ぶと、サイドパネルに進捗ボタンが表示されます。",
         },
       },
       {

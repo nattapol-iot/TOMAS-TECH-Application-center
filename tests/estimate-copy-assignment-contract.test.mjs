@@ -96,7 +96,8 @@ test("My Work lists the estimate sections assigned to the signed-in engineer", a
   assert.match(screens, /useMyEstimateAssignments\(bootstrap\.permissions\.includes\("estimate\.read"\)\)/);
   // The dedicated panel remains available without Schedule access; the full workspace uses the unified urgency queue.
   assert.equal(screens.match(/\{estimateAssignmentsPanel\}/g)?.length, 1);
-  assert.match(screens, /activeWorkGroups\.map/);
+  assert.match(screens, /const groupRows = tab === "unassigned" \? .+ : activeWorkGroups;/);
+  assert.match(screens, /rows=\{groupRows\.map/);
   // My Work can open the estimate directly, using the app's existing navigation.
   assert.match(app, /openEstimate,\r?\n {4}onMyWorkUrgentCountChange: setMyWorkUrgentCount,/);
   assert.match(screens, /onOpenEstimate=\{openEstimate\}/);
