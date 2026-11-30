@@ -4295,10 +4295,15 @@ const MENU_ACCESS: Guide = {
     },
     {
       target: "access.menu",
-      action: "next",
+      action: "click",
+      clickOn: "button",
       view: "user-accounts",
-      title: { th: "เลือกเมนู", en: "Choose the menu", jp: "メニューを選ぶ" },
-      body: { th: "เลือกเมนูที่ต้องการจำกัดการเข้าถึง", en: "Select the menu whose audience you want to limit.", jp: "利用者を制限するメニューを選びます。" },
+      title: { th: "เลือกแถวในตารางเมนู", en: "Choose a row in the menu table", jp: "メニュー一覧から行を選ぶ" },
+      body: {
+        th: "ดูทีมและ Level ที่เข้าถึงได้ในแต่ละแถว ค้นหาด้วยชื่อหรือหมวดเมนู แล้วกดแก้ไขที่แถวที่ต้องการ",
+        en: "Each row shows the allowed teams and levels. Search by menu name or group, then press Edit on the row you want.",
+        jp: "各行で許可するチームとレベルを確認できます。メニュー名またはグループで検索し、対象行の「編集」を押します。",
+      },
     },
     {
       target: "access.teams",

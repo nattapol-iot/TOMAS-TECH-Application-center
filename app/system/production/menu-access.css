@@ -1,3 +1,24 @@
+.menu-access-table {
+  table-layout: fixed;
+}
+
+.menu-access-table thead th,
+.menu-access-table td.wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.menu-access-edit-column {
+  width: 5rem;
+}
+
+@media (max-width: 620px) {
+  .menu-access-table thead th,
+  .menu-access-table tbody td {
+    padding-inline: 6px;
+  }
+}
+
 .menu-access-form {
   display: grid;
   gap: var(--gap-3, 12px);
