@@ -365,8 +365,10 @@ export function GanttChart({
   onMoveRow,
   canMoveRow,
   deliveryTarget = null,
+  revealRow,
 }: {
   rows: GanttRowSpec[];
+  revealRow?: string;
   range: GanttWindow;
   today: string;
   /**
@@ -404,6 +406,12 @@ export function GanttChart({
   const todayAt = ganttPoint(today, range);
   const deliveryAt = ganttPoint(deliveryTarget, range);
   const chartRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!revealRow) return;
+    const row = chartRef.current?.querySelector<HTMLElement>(`[data-gantt-row="${CSS.escape(revealRow)}"]`);
+    row?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    row?.querySelector<HTMLButtonElement>("button.gantt-label")?.focus({ preventScroll: true });
+  }, [revealRow]);
   const linkSvg = useRef<SVGSVGElement>(null),
     linkLayer = useRef<SVGGElement>(null);
   const markerId = `gantt-arrow-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
