@@ -3426,6 +3426,13 @@ export const DICTIONARY: Record<string, Entry> = {
   },
   "MyWork.allSources": { en: "All sources", th: "ทุกแหล่งงาน", jp: "すべての種類" },
   "MyWork.unassignedTitle": { en: "Project tasks without a PIC", th: "งานในโครงการที่ยังไม่มี PIC", jp: "PIC未設定のプロジェクトタスク" },
+  "MyWork.noUnassigned": { en: "No open project tasks without a PIC", th: "ไม่มีงานค้างที่ยังไม่ได้ระบุผู้รับผิดชอบ", jp: "担当者未設定の未完了タスクはありません" },
+  "MyWork.noIssues": { en: "No customer issues assigned to you", th: "ไม่มีปัญหาจากลูกค้าที่มอบหมายให้คุณ", jp: "担当する顧客課題はありません" },
+  "MyWork.noInquiryWork": { en: "No open tasks from Inquiry or Estimate", th: "ไม่มีงานค้างจาก Inquiry หรือ Estimate", jp: "未完了の引合・見積タスクはありません" },
+  "MyWork.openGroup": { en: "Open", th: "ยังเปิดอยู่", jp: "未完了" },
+  "MyWork.updateDetail": { en: "Update", th: "สิ่งที่อัปเดต", jp: "更新内容" },
+  "MyWork.newBadge": { en: "New work ({n})", th: "งานใหม่ ({n})", jp: "新着作業（{n}）" },
+  "MyWork.related": { en: "Related work", th: "เมนูที่เกี่ยวข้อง", jp: "関連メニュー" },
   "MyWork.unassignedHint": {
     en: "Open tasks on your projects that nobody owns yet. Any project member can update their progress; the project manager sets the PIC and the dates.",
     th: "งานที่ยังเปิดอยู่ในโครงการของคุณและยังไม่มีใครเป็นเจ้าของ สมาชิกโครงการทุกคนอัปเดตความคืบหน้าได้ ส่วน PIC และวันที่ให้ PM เป็นคนตั้ง",
