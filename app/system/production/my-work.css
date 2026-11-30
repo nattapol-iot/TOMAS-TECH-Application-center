@@ -825,6 +825,12 @@
   font-size: var(--fs-3xs);
   letter-spacing: -0.03em;
 }
+.people-table .people-row.revealed :is(.people-wbs, .people-name) {
+  background: var(--blue-soft);
+}
+.people-table td.people-day.reveal-day {
+  box-shadow: inset 0 0 0 2px var(--blue-hover);
+}
 .people-table td.people-day.sel {
   box-shadow: inset 0 0 0 1px var(--blue-hover);
 }

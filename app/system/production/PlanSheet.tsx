@@ -156,7 +156,7 @@ const readWidths = (): Record<string, number> => {
   }
 };
 type Drop = { id: number; where: "before" | "after" | "into" };
-type Menu = { id: number; x: number; y: number };
+type Menu = { id: number; x: number; y: number; column?: number; day?: string; trigger?: HTMLButtonElement };
 const DISCIPLINES = ["Electrical", "Mechanical", "Software", "Installation"] as const;
 /** The To follow up groups the project list and Overview count as rows to chase (project-overview.ts followUpCount). */
 const CHASE_GROUPS = new Set(["late", "blocked", "due", "noMember", "noPr"]);
@@ -287,6 +287,7 @@ export function PlanSheet({
   notify,
   onReload,
   onOpenTask,
+  onOpenRowView,
   removeFor,
   ensureMembers,
   canAddSub,
@@ -302,6 +303,7 @@ export function PlanSheet({
   /** Reads the plan again and hands it back (null when it could not be read). */
   onReload: () => Promise<ProjectSchedule | null>;
   onOpenTask: (taskId: number) => void;
+  onOpenRowView: (taskId: number, day: string | null, memberId: number | null) => void;
   /** The plan's own delete rules and confirmation (the bin on a Gantt row). */
   removeFor: (task: ScheduleTask) => Removal;
   /** A person named on a row joins the project first, because a PIC must be a member. */
@@ -364,6 +366,7 @@ export function PlanSheet({
   const [widths, setWidths] = useState<Record<string, number>>(readWidths);
   const [drop, setDrop] = useState<Drop | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
+  const rowMenu = useRef<HTMLDivElement>(null);
   const [folded, setFolded] = useState(readFolded);
   const isFolded = (col: number) => folded && col > COLUMN_AT.name;
   const lastColumn = folded ? COLUMN_AT.name : LAST_COLUMN;
@@ -1541,7 +1544,13 @@ export function PlanSheet({
     const arrow = arrows[event.key],
       control = event.ctrlKey || event.metaKey,
       col = active?.col ?? 1;
-    if (control && event.key.toLowerCase() === "z") {
+    if (activeRow && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) {
+      event.preventDefault();
+      const line = frame.current?.querySelector(`tr[data-id="${activeRow.task.id}"]`);
+      const cell = line?.querySelector(`[data-c="${col}"]`) ?? line;
+      const bounds = cell?.getBoundingClientRect();
+      if (bounds) setMenu({ id: activeRow.task.id, x: bounds.left, y: bounds.bottom, column: col });
+    } else if (control && event.key.toLowerCase() === "z") {
       event.preventDefault();
       if (event.shiftKey) redoLast();
       else undoLast();
@@ -1857,6 +1866,7 @@ export function PlanSheet({
       window.addEventListener("mouseup", up);
     };
     const down = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest(".ps-row-menu")) return;
       const handle = event.button === 0 && event.target instanceof Element ? event.target.closest<HTMLElement>(".rsz") : null;
       if (handle) {
         event.preventDefault();
@@ -1875,8 +1885,11 @@ export function PlanSheet({
       if (id <= 0) return;
       event.preventDefault();
       const cell = cellOf(event.target);
-      place({ id, col: cell?.col ?? cursor.current.active?.col ?? COLUMN_AT.name }, null);
-      setMenu({ id, x: event.clientX, y: event.clientY });
+      const track = event.target instanceof Element ? event.target.closest(".tli") : null;
+      const offset = track ? Math.floor((event.clientX - track.getBoundingClientRect().left) / DW) : -1;
+      const day = offset >= 0 && offset < timeline.days ? shiftDay(timeline.from, offset) : undefined;
+      place({ id, col: cell?.col ?? COLUMN_AT.name }, null);
+      setMenu({ id, x: event.clientX, y: event.clientY, column: cell?.col, day });
     };
     const double = (event: MouseEvent) => {
       const bar = event.target instanceof Element ? event.target.closest<HTMLElement>(".gb[data-id]") : null;
@@ -1892,7 +1905,7 @@ export function PlanSheet({
       box.removeEventListener("dblclick", double);
       box.removeEventListener("contextmenu", context);
     };
-  }, [place]);
+  }, [place, timeline.days, timeline.from]);
   // The follow-up list closes on a click outside it or Escape, like the row menu.
   useEffect(() => {
     if (!followOpen) return;
@@ -1908,20 +1921,25 @@ export function PlanSheet({
       window.removeEventListener("keydown", close);
     };
   }, [followOpen]);
-  useEffect(() => {
-    if (!menu) return;
+  useLayoutEffect(() => {
+    const element = rowMenu.current;
+    if (!menu || !element) return;
+    const viewport = document.documentElement;
+    element.style.left = `${Math.max(8, Math.min(menu.x, viewport.clientWidth - element.offsetWidth - 8))}px`;
+    element.style.top = `${Math.max(8, Math.min(menu.y, viewport.clientHeight - element.offsetHeight - 8))}px`;
+    element.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true });
     const close = (event: Event) => {
-      if (event instanceof MouseEvent && event.target instanceof Element && event.target.closest(".ps-menu")) return;
-      if (event instanceof KeyboardEvent && event.key !== "Escape") return;
+      if (event instanceof KeyboardEvent) {
+        if (event.key !== "Escape") return;
+        (menu.trigger ?? frame.current)?.focus({ preventScroll: true });
+      } else if (event.target instanceof Element && event.target.closest(".ps-menu")) return;
       setMenu(null);
     };
     window.addEventListener("mousedown", close);
     window.addEventListener("keydown", close);
-    window.addEventListener("scroll", close, true);
     return () => {
       window.removeEventListener("mousedown", close);
       window.removeEventListener("keydown", close);
-      window.removeEventListener("scroll", close, true);
     };
   }, [menu]);
   // How wide the sheet is: with room for 360 px of Gantt, every column up to status stays frozen; else WBS and TASK.
@@ -2226,6 +2244,27 @@ export function PlanSheet({
           ) : (
             <span className="sp" />
           )}
+          <span className="nt">{row.fields.name}</span>
+          {task.kind !== "phase" ? (
+            <button
+              type="button"
+              className="ps-row-menu"
+              tabIndex={-1}
+              data-guide="plan.sheetRowMenu"
+              aria-label={`${t("Sheet.menuLabel")} · ${task.wbs} ${row.fields.name}`}
+              aria-haspopup="menu"
+              aria-expanded={menu?.id === task.id}
+              title={t("Sheet.menuLabel")}
+              onClick={(event) => {
+                const trigger = event.currentTarget;
+                const bounds = trigger.getBoundingClientRect();
+                place({ id: task.id, col: COLUMN_AT.name }, null);
+                setMenu({ id: task.id, x: bounds.left, y: bounds.bottom, trigger });
+              }}
+            >
+              ⋯
+            </button>
+          ) : null}
           <span className="nt">{row.fields.name}</span>
           {sub && !headingsOnly ? (
             <button type="button" className="subadd" tabIndex={-1} title={t("Sheet.addSubTitle")} onClick={() => openDraft(sub)}>
@@ -2723,8 +2762,12 @@ export function PlanSheet({
   };
   const menuRow = menu ? (model.byId.get(menu.id) ?? null) : null;
   const runMenu = (key: string) => {
-    if (!menuRow) return;
-    if (key === "above" || key === "below" || key === "sub") openDraft(menuPlaces[key] ?? null);
+    if (!menu || !menuRow) return;
+    if (key === "staffing" || key.startsWith("workload:")) {
+      const date = menu.day ?? (menu.column === COLUMN_AT.end ? menuRow.finish : menuRow.start);
+      const day = date && (!menuRow.start || date >= menuRow.start) && (!menuRow.finish || date <= menuRow.finish) ? date : menuRow.start;
+      onOpenRowView(menuRow.task.id, day ?? menuRow.finish, key === "staffing" ? null : Number(key.slice("workload:".length)));
+    } else if (key === "above" || key === "below" || key === "sub") openDraft(menuPlaces[key] ?? null);
     else if (key === "in" || key === "out" || key === "up" || key === "down") moveRow(key);
     else if (key === "open") onOpenTask(menuRow.task.id);
     else if (key === "pr") void linkRequest(menuRow);
@@ -2785,6 +2828,13 @@ export function PlanSheet({
       { key: "delete", label: t("Plan.deleteRow"), disabled: !removal || busy },
     );
     if (task.laborSource === "Outsourced" && canPlan) menuItems.splice(menuItems.length - 1, 0, { key: "pr", label: t("Sheet.prLink") });
+    if (task.kind !== "phase") {
+      const members = task.pics.filter((pic) => pic.active !== false);
+      menuItems.unshift(...members.map((pic) => ({ key: `workload:${pic.id}`, label: members.length > 1 ? `${t("Sheet.openMemberWorkload")} · ${pic.name}` : t("Sheet.openMemberWorkload") })), {
+        key: "staffing",
+        label: t("Sheet.openDailyStaffing"),
+      });
+    }
   }
 
   const importView = importing && imported ? importChanges(imported.plan.rows, planForImport()) : null;
@@ -3242,10 +3292,28 @@ export function PlanSheet({
       ) : null}
       {menu && menuRow ? (
         <div
+          ref={rowMenu}
           className="ps-menu"
           role="menu"
+          tabIndex={-1}
           aria-label={t("Sheet.menuLabel")}
-          style={{ left: Math.min(menu.x, (typeof window === "undefined" ? 1200 : window.innerWidth) - 280), top: Math.min(menu.y, (typeof window === "undefined" ? 800 : window.innerHeight) - 330) }}
+          onKeyDown={(event) => {
+            const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+            const current = items.indexOf(document.activeElement as HTMLButtonElement);
+            const next =
+              event.key === "Home"
+                ? 0
+                : event.key === "End"
+                  ? items.length - 1
+                  : event.key === "ArrowDown"
+                    ? (current + 1) % items.length
+                    : event.key === "ArrowUp"
+                      ? (current + items.length - 1) % items.length
+                      : null;
+            if (next === null) return;
+            event.preventDefault();
+            items[next]?.focus();
+          }}
         >
           <div className="ps-menu-head">{`${menuRow.task.wbs} ${menuRow.fields.name}`}</div>
           {menuItems.map((item) => (

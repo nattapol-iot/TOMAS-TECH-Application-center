@@ -77,6 +77,15 @@ const figure = (value: number) => new Intl.NumberFormat(currentLocale(), { maxim
 /** A day's figure as the cell shows it: nothing for nobody, one decimal place at most. */
 const shown = (value: number | null) => (value ? String(tenth(value)) : "");
 
+function keepDayVisible(frame: HTMLElement, cell: HTMLElement) {
+  const frozen = cell.parentElement?.querySelector<HTMLElement>(".people-md");
+  const bounds = frame.getBoundingClientRect();
+  const edge = frozen && getComputedStyle(frozen).position === "sticky" ? frozen.getBoundingClientRect().right : bounds.left;
+  const area = cell.getBoundingClientRect();
+  if (area.left < edge) frame.scrollLeft -= edge - area.left + 4;
+  else if (area.right > bounds.right) frame.scrollLeft += area.right - bounds.right + 4;
+}
+
 export function PlanPeopleGrid({
   projectId,
   scheduleVersion,
@@ -88,6 +97,7 @@ export function PlanPeopleGrid({
   notify,
   onReload,
   onOpenTask,
+  reveal = null,
   planManDays = null,
 }: {
   projectId: number;
@@ -103,6 +113,7 @@ export function PlanPeopleGrid({
   notify: (message: string) => void;
   onReload: () => Promise<void>;
   onOpenTask: (taskId: number) => void;
+  reveal?: { taskId: number; day: string | null } | null;
 }) {
   const t = useT();
   const holidaySet = useMemo(() => new Set(holidays), [holidays]);
@@ -120,7 +131,7 @@ export function PlanPeopleGrid({
     return first as string | null;
   }, [tasks]);
   // Opens on last week when the plan is already running, on the plan's first week when it lies ahead.
-  const [anchor, setAnchor] = useState(() => mondayOf(planStart && planStart > today ? planStart : addDays(today, -7)));
+  const [anchor, setAnchor] = useState(() => mondayOf(reveal?.day ?? (planStart && planStart > today ? planStart : addDays(today, -7))));
   const days = useMemo(() => Array.from({ length: DAYS }, (_, index) => addDays(anchor, index)), [anchor]);
   const dayClass = useMemo(
     () => days.map((day) => `${weekDay(day) === 0 || weekDay(day) === 6 ? " we" : ""}${holidaySet.has(day) ? " hol" : ""}${day === today ? " today" : ""}${weekDay(day) === 0 ? " sun" : ""}`),
@@ -476,14 +487,18 @@ export function PlanPeopleGrid({
   useEffect(() => {
     const frame = scroller.current,
       cell = selection && frame ? frame.querySelector<HTMLElement>(`td[data-row="${selection.fr}"][data-column="${selection.fc}"]`) : null;
-    if (!frame || !cell) return;
-    const frozen = cell.parentElement?.querySelector<HTMLElement>(".people-md"),
-      edge = frozen && getComputedStyle(frozen).position === "sticky" ? frozen.getBoundingClientRect().right : frame.getBoundingClientRect().left;
-    const area = cell.getBoundingClientRect(),
-      bounds = frame.getBoundingClientRect();
-    if (area.left < edge) frame.scrollLeft -= edge - area.left + 4;
-    else if (area.right > bounds.right) frame.scrollLeft += area.right - bounds.right + 4;
+    if (frame && cell) keepDayVisible(frame, cell);
   }, [selection]);
+  useLayoutEffect(() => {
+    const frame = scroller.current;
+    if (!frame || !reveal) return;
+    const row = frame.querySelector<HTMLElement>(`tr[data-plan-task="${reveal.taskId}"]`);
+    const name = row?.querySelector<HTMLButtonElement>(".people-task");
+    name?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    name?.focus({ preventScroll: true });
+    const cell = row?.querySelector<HTMLElement>(".people-day.reveal-day");
+    if (cell) keepDayVisible(frame, cell);
+  }, [reveal]);
 
   const setSource = useCallback(
     (taskId: number, laborSource: string) => change(taskId, (draft, task) => ((draft.laborSource ?? task.laborSource ?? "Own") === laborSource ? null : { ...draft, laborSource })),
@@ -693,6 +708,8 @@ export function PlanPeopleGrid({
                   from={inside ? area.c0 : -1}
                   to={inside ? area.c1 : -1}
                   active={selection && selection.ar === row.editIndex ? selection.ac : -1}
+                  revealed={row.task.id === reveal?.taskId}
+                  revealDay={row.task.id === reveal?.taskId ? (reveal?.day ?? null) : null}
                   input={input}
                   onKeyDown={onKeyDown}
                   onInput={onInput}
@@ -721,6 +738,8 @@ const PeopleRow = memo(function PeopleRow({
   from,
   to,
   active,
+  revealed,
+  revealDay,
   input,
   onKeyDown,
   onInput,
@@ -739,6 +758,8 @@ const PeopleRow = memo(function PeopleRow({
   from: number;
   to: number;
   active: number;
+  revealed: boolean;
+  revealDay: string | null;
   input: React.MutableRefObject<HTMLInputElement | null>;
   onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void;
   onInput: (event: React.FormEvent<HTMLInputElement>) => void;
@@ -755,7 +776,7 @@ const PeopleRow = memo(function PeopleRow({
     editable = row.editIndex >= 0;
   const sourceEditable = canEdit && work && !task.isMilestone;
   return (
-    <tr className={`people-row ${row.type}${row.outsourced ? " outsourced" : ""}`}>
+    <tr data-plan-task={task.id} className={`people-row ${row.type}${row.outsourced ? " outsourced" : ""}${revealed ? " revealed" : ""}`}>
       <td className="people-wbs">{task.wbs}</td>
       <td className="people-name">
         <button type="button" className="people-task" style={{ paddingLeft: Math.max(0, task.depth - 1) * 12 }} onClick={() => onOpenTask(task.id)}>
@@ -830,7 +851,7 @@ const PeopleRow = memo(function PeopleRow({
         return (
           <td
             key={index}
-            className={`people-day${dayClass[index]}${state}${selected ? " sel" : ""}${editable ? " edit" : ""}${over ? " clash" : ""}${text.length > 3 ? " long" : ""}`}
+            className={`people-day${dayClass[index]}${state}${selected ? " sel" : ""}${editable ? " edit" : ""}${over ? " clash" : ""}${text.length > 3 ? " long" : ""}${revealDay === days[index] ? " reveal-day" : ""}`}
             title={
               over
                 ? t("People.clashHint")

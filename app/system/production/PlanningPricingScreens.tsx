@@ -3693,6 +3693,7 @@ function saveLegendOpen(open: boolean) {
  * old link to the Team or Master Plan view names a level this list no longer has, so it opens the Sheet.
  */
 type PlanLevel = "sheet" | "member" | "people";
+type PlanViewFocus = { projectId: number; taskId: number; day: string | null; memberId: number | null };
 const PLAN_LEVEL_LINK = choiceLink<PlanLevel>(["sheet", "member", "people"]);
 const PLAN_LEVEL_LABEL: Record<PlanLevel, string> = { sheet: "Sheet.view", member: "Plan.levelMember", people: "People.view" };
 
@@ -3737,10 +3738,14 @@ function planCommitments(schedule: ProjectSchedule): Commitment[] {
     });
 }
 /** The dates the by-member view reads everyone's other work for: the plan's own, at most the 400 days the board allows. */
-function memberWindowOf(schedule: ProjectSchedule, today: string) {
+function memberWindowOf(schedule: ProjectSchedule, today: string, focusDay?: string | null) {
   const from = schedule.summary.planStart ?? today,
     finish = schedule.summary.planFinish ?? from;
   const to = finish < from ? from : finish > ganttShift(from, 399) ? ganttShift(from, 399) : finish;
+  if (focusDay && (focusDay < from || focusDay > to)) {
+    const week = ganttWindow("week", focusDay);
+    return { from: week.start, to: week.end };
+  }
   return { from, to };
 }
 /** Project numbers in natural order: PJ26009 before PJ26010. */
@@ -3760,6 +3765,7 @@ function memberGanttRows({
   today,
   closed,
   selectedTaskId,
+  selectedMemberId,
   t,
   onOpenTask,
   onToggle,
@@ -3770,6 +3776,7 @@ function memberGanttRows({
   today: string;
   closed: ReadonlySet<string>;
   selectedTaskId: number | null;
+  selectedMemberId: number | null;
   t: (key: string) => string;
   onOpenTask: (taskId: number) => void;
   onToggle: (key: string) => void;
@@ -3806,7 +3813,7 @@ function memberGanttRows({
         finish: task.planFinish,
         progress: Number(task.percentComplete),
         tone: scheduleTone(task, today),
-        selected: selectedTaskId === task.id,
+        selected: selectedTaskId === task.id && (selectedMemberId === null || String(selectedMemberId) === person),
         title: `${task.wbs} ${task.name} · ${task.planStart ?? "—"} → ${task.planFinish ?? "—"} · ${Math.round(Number(task.percentComplete))}%`,
       };
     });
@@ -3976,6 +3983,12 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
   // The plan is edited in one place, the Sheet, typed like the team's Excel Gantt (PlanSheet.tsx, owner 2026-11-24); its
   // Headings only view is the Master Plan.
   const [level, setLevel] = useLinkedState<PlanLevel>("level", "sheet", PLAN_LEVEL_LINK);
+  const [viewFocus, setViewFocus] = useState<PlanViewFocus | null>(null);
+  const focus = viewFocus?.projectId === selectedId ? viewFocus : null;
+  const changeLevel = (next: PlanLevel) => {
+    setViewFocus(null);
+    setLevel(next);
+  };
   const sheetView = level === "sheet";
   // The People table: the same rows against the days, people per day typed like a spreadsheet (PlanPeopleGrid.tsx).
   const peopleView = level === "people";
@@ -4080,7 +4093,8 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
   // By member: everyone's other work over the plan's dates comes from the team board, read when the view opens.
   const [memberWork, setMemberWork] = useState<{ key: string; data: TeamBoardData | null; error: string } | null>(null);
   const [memberClosed, setMemberClosed] = useState<Set<string>>(() => new Set());
-  const memberSpan = schedule && level === "member" ? memberWindowOf(schedule, today) : null;
+  const memberFocus = level === "member" && focus?.memberId != null ? focus : null;
+  const memberSpan = schedule && level === "member" ? memberWindowOf(schedule, today, memberFocus?.day) : null;
   const memberKey = schedule && memberSpan ? `${schedule.projectId}|${memberSpan.from}|${memberSpan.to}` : "";
   useEffect(() => {
     if (!memberKey) return;
@@ -4102,6 +4116,7 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
   }, [memberKey]);
   const selectProject = (nextId: number | null) => {
     scheduleRequestId.current += 1;
+    setViewFocus(null);
     setSchedule(null);
     setDrawerTaskId(null);
     setZoom("fit");
@@ -4130,6 +4145,24 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
   const selectedProject = projects.find((project) => project.id === selectedId) ?? null;
   const rows = activeSchedule ? flattenTasks(activeSchedule.tasks) : [];
   const taskById = new Map(rows.map((task) => [task.id, task] as const));
+  const openRowView = (taskId: number, day: string | null, memberId: number | null) => {
+    const task = taskById.get(taskId);
+    if (!activeSchedule || !task || task.kind === "phase") return;
+    if (memberId !== null && !task.pics.some((pic) => pic.id === memberId && pic.active !== false)) return;
+    setViewFocus({ projectId: activeSchedule.projectId, taskId, day, memberId });
+    if (memberId !== null) {
+      setMemberClosed((current) => {
+        const next = new Set(current);
+        next.delete(String(memberId));
+        return next;
+      });
+      if (day) {
+        setAnchor(day);
+        setZoom("week");
+      }
+    }
+    setLevel(memberId === null ? "people" : "member");
+  };
   const canPlan = Boolean(activeSchedule?.canPlan);
   const canAnswerRequests = activeSchedule ? canAnswerDayRequests(activeSchedule, bootstrap.permissions.includes("schedule.plan")) : false;
   const pendingDayRequests = activeSchedule?.recentUpdates.filter((update) => update.field === "request" && update.requestDays > 0 && !update.answer) ?? [];
@@ -4206,7 +4239,8 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
           span: memberSpan,
           today,
           closed: memberClosed,
-          selectedTaskId: drawerTaskId,
+          selectedTaskId: drawerTaskId ?? memberFocus?.taskId ?? null,
+          selectedMemberId: drawerTaskId ? null : (memberFocus?.memberId ?? null),
           t: uiText,
           onOpenTask: setDrawerTaskId,
           onToggle: (key) =>
@@ -4435,7 +4469,7 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
                 <div className="plan-gantt-controls">
                   <div className="seg-control" role="group" aria-label={uiText("Plan.levelLabel")} data-guide="plan.level">
                     {(["sheet", "member", "people"] as const).map((value) => (
-                      <button key={value} type="button" className={level === value ? "on" : ""} aria-pressed={level === value} onClick={() => setLevel(value)}>
+                      <button key={value} type="button" className={level === value ? "on" : ""} aria-pressed={level === value} onClick={() => changeLevel(value)}>
                         {uiText(PLAN_LEVEL_LABEL[value])}
                       </button>
                     ))}
@@ -4510,6 +4544,7 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
                       return lastLoaded.current;
                     }}
                     onOpenTask={setDrawerTaskId}
+                    onOpenRowView={openRowView}
                     removeFor={binFor}
                     ensureMembers={(userIds) => ensureScheduleMembers(activeSchedule.projectId, activeSchedule.managerId, userIds)}
                     canAddSub={(task) => canTakeSubTasks(task, rows)}
@@ -4537,16 +4572,25 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
                     notify={notify}
                     onReload={loadSchedule}
                     onOpenTask={setDrawerTaskId}
+                    reveal={focus?.memberId === null ? focus : null}
                   />
                 ) : memberRows.length ? (
-                  <GanttChart rows={memberRows} range={range} today={today} sideHeader="Plan.memberColumn" label="Gantt.planLabel" deliveryTarget={target} />
+                  <GanttChart
+                    rows={memberRows}
+                    range={range}
+                    today={today}
+                    sideHeader="Plan.memberColumn"
+                    label="Gantt.planLabel"
+                    deliveryTarget={target}
+                    revealRow={memberFocus ? `member:${memberFocus.memberId}:task:${memberFocus.taskId}` : undefined}
+                  />
                 ) : (
                   <EmptyState
                     icon="users"
                     title="Plan.notBrokenDown"
                     message="Plan.startWithHeading"
                     action={
-                      <button className="btn ghost sm" type="button" onClick={() => setLevel("sheet")}>
+                      <button className="btn ghost sm" type="button" onClick={() => changeLevel("sheet")}>
                         <Icon name="table" />
                         {uiText("Sheet.view")}
                       </button>
@@ -4566,7 +4610,7 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
                 message={canPlan ? "Plan.startWithHeading" : "Project Manager, Leader หรือ Engineering Manager เป็นผู้สร้างแผน"}
                 action={
                   canPlan ? (
-                    <button className="btn primary sm" type="button" onClick={() => setLevel("sheet")}>
+                    <button className="btn primary sm" type="button" onClick={() => changeLevel("sheet")}>
                       <Icon name="plus" />
                       {uiText("Plan.addHeading")}
                     </button>

@@ -903,7 +903,7 @@ export const CRM_COPY: Record<string, { en: string; th: string; jp: string }> = 
       "マイワークで確定した、このプロジェクトの作業時間です。未確定の日は含みません。",
     ],
     ["Plan.mhFromPeople", "Counted from the People table", "คิดจากตารางคน", "人員表から計算"],
-    ["People.view", "People table", "ตารางคน", "人員表"],
+    ["People.view", "Daily staffing", "กำลังคนรายวัน", "日別人員計画"],
     ["People.total", "People per day", "รวมคนต่อวัน", "1日の合計人数"],
     ["People.own", "Our own staff", "คนของเรา", "自社の人員"],
     ["People.out", "Outsourced manpower", "จ้างภายนอก", "外注人員"],

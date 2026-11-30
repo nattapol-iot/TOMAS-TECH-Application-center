@@ -3281,7 +3281,7 @@ export const DICTIONARY: Record<string, Entry> = {
   "Plan.pastMasterPlan": { en: "Past the Master Plan dates", th: "เลยวัน Master Plan", jp: "マスタープランの日程を超過" },
   "Plan.levelLabel": { en: "Plan level", th: "ระดับแผนที่แสดง", jp: "表示する計画" },
   "Plan.levelTeam": { en: "Team Plan", th: "Team Plan", jp: "チームプラン" },
-  "Plan.levelMember": { en: "By member", th: "ตามสมาชิก", jp: "メンバー別" },
+  "Plan.levelMember": { en: "Workload by person", th: "ภาระงานรายคน", jp: "担当者別の負荷" },
   "Plan.memberColumn": { en: "Member and their work", th: "สมาชิกและงานของเขา", jp: "メンバーと作業" },
   "Plan.memberNow": { en: "Now:", th: "ตอนนี้:", jp: "現在:" },
   "Plan.memberNext": { en: "Next:", th: "ถัดไป:", jp: "次:" },

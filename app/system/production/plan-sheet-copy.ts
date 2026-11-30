@@ -1,7 +1,9 @@
 /** Copy for Projects > Plan, the Sheet view (PlanSheet.tsx); merged into DICTIONARY (i18n.ts). */
 export const PLAN_SHEET_COPY: Record<string, { en: string; th: string; jp: string }> = Object.fromEntries(
   [
-    ["Sheet.view", "Sheet", "ตาราง", "表"],
+    ["Sheet.view", "Plan sheet", "แผนงาน", "計画表"],
+    ["Sheet.openMemberWorkload", "View assignee workload", "ดูภาระงานของผู้รับผิดชอบ", "担当者の負荷を表示"],
+    ["Sheet.openDailyStaffing", "Open daily staffing for this task", "เปิดกำลังคนของงานนี้", "この作業の日別人員計画を開く"],
     ["Sheet.label", "The plan as a sheet with its Gantt", "ตารางแผนงานและ Gantt", "計画表とガント"],
     ["Sheet.colTask", "TASK", "TASK", "TASK"],
     ["Sheet.colPic", "PIC", "PIC", "PIC"],
