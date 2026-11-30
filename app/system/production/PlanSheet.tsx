@@ -2265,7 +2265,6 @@ export function PlanSheet({
               ⋯
             </button>
           ) : null}
-          <span className="nt">{row.fields.name}</span>
           {sub && !headingsOnly ? (
             <button type="button" className="subadd" tabIndex={-1} title={t("Sheet.addSubTitle")} onClick={() => openDraft(sub)}>
               {t("Sheet.subAdd")}

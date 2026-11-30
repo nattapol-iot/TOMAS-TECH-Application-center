@@ -1,12 +1,34 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PlanSheet } from "../app/system/production/PlanSheet.tsx";
 import { linkedStart, workLagBetween } from "../lib/gantt.ts";
 import { linkText, mondayOn, parseDays, parseLink, parsePercent, parseSheetDate, sheetOrder, shiftDay, spanDays } from "../lib/plan-sheet.ts";
 
 const root = new URL("../", import.meta.url);
 const source = async (path) => (await readFile(new URL(path, root), "utf8")).replace(/\r\n/g, "\n");
 const today = "2026-11-24";
+
+test("the plan sheet shows one name for each heading and task and keeps the task menu", () => {
+  const dates = { planStart: today, planFinish: today, planDays: 1, workDays: 1 };
+  const base = { ...dates, startMode: "manual", pics: [], percentComplete: 0, status: "NotStarted" };
+  const task = { ...base, id: 2, parentId: 1, depth: 1, wbs: "1.1", kind: "task", name: "Fixture task", children: [] };
+  const phase = { ...base, id: 1, parentId: null, depth: 0, wbs: "1", kind: "phase", name: "Fixture phase", children: [task] };
+  const markup = renderToStaticMarkup(
+    createElement(PlanSheet, {
+      schedule: { projectId: 1, projectNo: "TEST", projectName: "Fixture project", canPlan: false, summary: dates, tasks: [phase] },
+      team: [],
+      today,
+      lockedIds: new Set(),
+      canAddSub: () => false,
+    }),
+  );
+  const names = Array.from(markup.matchAll(/<span class="nt">([^<]*)<\/span>/g), ([, name]) => name);
+  assert.deepEqual(names, ["Fixture phase", "Fixture task"]);
+  assert.equal((markup.match(/data-guide="plan\.sheetRowMenu"/g) ?? []).length, 1, "task menu");
+});
 
 test("dates typed in a cell: the team's day/month forms, ISO, Buddhist-era years, Excel day numbers and +N", () => {
   assert.equal(parseSheetDate("19/11/26", today), "2026-11-19");
