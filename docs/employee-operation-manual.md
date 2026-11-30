@@ -54,7 +54,7 @@ Images show accessible pages, not proof that every transaction was exercised.
 | 24 Goods Receiving: รับของเต็มและบางส่วน | receiving | `app/system/production/MaterialScreens.tsx`, `backend-node/src/routes/goods-receipts.ts` |
 | 25 Inventory: ยอดคงเหลือ ปรับยอด และ Quarantine | inventory | `app/system/production/CoreScreens.tsx`, `app/system/production/MaterialScreens.tsx`, `backend-node/src/routes/inventory.ts`, `backend-node/src/routes/stock-control.ts` |
 | 26 Material Issues: ขอเบิก จ่าย รับ และคืน | issues | `app/system/production/MaterialScreens.tsx`, `backend-node/src/routes/material-issues.ts` |
-| 27 Approvals: รวมคิวอนุมัติวัสดุ | approvals | `app/system/production/MaterialScreens.tsx` |
+| 27 Purchase approvals (อนุมัติจัดซื้อ): รวมคิวอนุมัติวัสดุ | approvals | `app/system/production/MaterialScreens.tsx` |
 | 28 Knowledge Hub: ค้นหาและควบคุมความรู้ทีม | knowledge | `app/system/production/KnowledgeScreens.tsx`, `app/system/SolutionLibrary.tsx`, `docs/knowledge-sales-library.md`, `backend-node/src/routes/knowledge-workflow.ts` |
 | 29 Download Center: โปรแกรม Repository โค้ด และ Skill Hub | downloads | `app/system/production/DownloadCenterScreen.tsx`, `app/system/production/SourceRepositories.tsx`, `app/system/production/SkillHub.tsx`, `app/system/production/download-center-copy.ts` |
 | 30 Site Monitor: เฝ้าระวังโปรแกรมที่ Site ลูกค้า | site-monitor | `app/system/production/SiteMonitorScreen.tsx`, `app/system/production/site-monitor-copy.ts`, `backend-node/src/routes/site-monitor.ts` |

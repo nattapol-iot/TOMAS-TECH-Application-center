@@ -13,7 +13,7 @@ Make daily work and decision status scannable, keep actions close to the relevan
 Sales users manage customers, opportunities, activities and follow-ups. Engineers receive technical work converted from opportunities. Managers review pipeline health, ownership, inactivity and commercial status.
 
 ## Information architecture
-Global navigation owns module selection. Pages use a header and primary actions, filters, status summary, working content, then pagination or secondary actions. CRM uses Dashboard, Customers, Contacts, Opportunities, Activities and Pipeline.
+Global navigation owns module selection. Pages use a header and primary actions, filters, status summary, working content, then pagination or secondary actions. CRM uses Dashboard, Customers & Contacts (one directory with a single search and a Companies / Contacts switch with result counts), Opportunities, Activities and Pipeline.
 
 ## Design principles
 Reuse shared tokens and controls. Group related controls inside a visible surface. Show actionable state before history. Use cards for summaries and tables for comparable records. Empty states occupy the content region.
