@@ -3384,10 +3384,10 @@ export function PlanSheet({
           </button>
         </div>
         <div className="seg" role="group" aria-label={t("Sheet.viewLabel")}>
-          <button type="button" className={headingsOnly ? "" : "on"} aria-pressed={!headingsOnly} onClick={() => setHeadingsOnly(false)}>
+          <button type="button" className={headingsOnly ? "" : "on"} aria-pressed={!headingsOnly} title={t("Sheet.viewAllHint")} onClick={() => setHeadingsOnly(false)}>
             {t("Sheet.viewAll")}
           </button>
-          <button type="button" className={headingsOnly ? "on" : ""} aria-pressed={headingsOnly} onClick={() => setHeadingsOnly(true)}>
+          <button type="button" className={headingsOnly ? "on" : ""} aria-pressed={headingsOnly} title={t("Sheet.viewHeadingsHint")} onClick={() => setHeadingsOnly(true)}>
             {t("Sheet.viewHeadings")}
           </button>
         </div>

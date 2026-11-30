@@ -199,18 +199,20 @@ test("PM, team and status filters only apply values the controls can show", () =
 
 test("the project name opens the schedule only for users who can read it", () => {
   const shell = read("app/system/ProductionApp.tsx");
-  assert.match(
-    shell,
-    /<ProductionProjects\s+\{\.\.\.common\}\s+teamTestMode=\{IS_TEAM_TEST_MODE\}\s+openProjectSchedule=\{bootstrap\.permissions\.includes\("schedule\.read"\) \? openProjectSchedule : undefined\}\s+openProjectPage=\{openProjectPage\}\s+openCreatePage=\{\(\) => changeProjectTab\("create"\)\}\s+\{\.\.\.\(seesProjectCost \? \{ openCeoSummary: \(\) => openCeoSummary\(\) \} : \{\}\)\}\s*\/>/,
-  );
+  const workspace = shell.match(/<ProductionProjects\s+\{\.\.\.common\}[\s\S]*?\/>/)?.[0] ?? "";
+  assert.match(workspace, /openProjectSchedule=\{bootstrap\.permissions\.includes\("schedule\.read"\) \? openProjectSchedule : undefined\}/);
+  assert.match(workspace, /openProjectPage=\{openProjectPage\}/);
+  assert.match(workspace, /onOpenPunchlist=\{bootstrap\.permissions\.includes\("schedule\.read"\) \? \(\) => changeProjectTab\("punchlist"\) : undefined\}/);
   // Without a way to open it, the name is plain text.
   assert.match(kit, /\) : \(\s*<strong className="truncate font-medium">\{row\.name\}<\/strong>\s*\)\}/);
 });
 
-test("Overview has a List | Timeline toggle on the shared Gantt, remembered per user", () => {
+test("the four portfolio modes share the filters and remember the selected view per user", () => {
   const shell = read("app/system/ProductionApp.tsx");
   // The mode is on the link and remembered per person (screen-link.tsx useLinkedState).
   assert.match(portfolio, /const \[mode, changeMode\] = useLinkedState<PortfolioMode>\("view", initialMode \?\? "list", PORTFOLIO_MODE_LINK\)/);
+  assert.match(portfolio, /choiceLink\(\["overview", "list", "cards", "timeline"\] as const\)/);
+  assert.match(shell, /initialMode="overview"/);
   assert.match(portfolio, /value: mode,\s*onChange: changeMode,/);
   assert.match(read("app/system/tomas-ui/Segmented.tsx"), /role="radio"\s+aria-checked=\{option\.value === value\}/);
   // Timeline draws the same filtered, sorted rows as the list.

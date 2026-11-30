@@ -7,6 +7,7 @@ import { changeText, type ChangeContext } from "./schedule-change-text";
 import { LocalizedText } from "../LocalizedText";
 import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { ColumnFilterSpec, ProjectListRow } from "../tomas-ui/ProjectList";
+import type { ProjectListMode } from "../../../lib/project-workspace";
 import type { KitTone } from "../tomas-ui/tones";
 import type { OverviewBody, OverviewBox, OverviewCell } from "../tomas-ui/ProjectOverviewBoxes";
 import { menuAccessAllows } from "../../../backend-node/src/menu-access-model";
@@ -887,7 +888,7 @@ function CloseProjectModal({ project, busy, onClose, onConfirm }: { project: Pro
   );
 }
 
-type PortfolioMode = "list" | "timeline";
+type PortfolioMode = ProjectListMode;
 const PORTFOLIO_SORT_LABEL: Record<PortfolioSortKey, string> = {
   health: "Portfolio.colHealth",
   number: "Portfolio.colNumber",
@@ -899,7 +900,7 @@ const PORTFOLIO_SORT_LABEL: Record<PortfolioSortKey, string> = {
   lastUpdate: "Portfolio.colLastUpdate",
 };
 // The overview's filters are on its link and remembered for each person (screen-link.tsx); codecs are made once.
-const PORTFOLIO_MODE_LINK = choiceLink(["list", "timeline"] as const);
+const PORTFOLIO_MODE_LINK = choiceLink(["overview", "list", "cards", "timeline"] as const);
 const PORTFOLIO_HEALTH_LINK = optionalChoiceLink(PORTFOLIO_HEALTH_ORDER);
 const PORTFOLIO_CHIP_LINK = optionalChoiceLink(PORTFOLIO_CHIPS);
 const PORTFOLIO_STATUS_LINK = choiceLink(PROJECT_STAGE_FILTERS);
@@ -907,6 +908,8 @@ const PORTFOLIO_STATUS_LINK = choiceLink(PROJECT_STAGE_FILTERS);
 // The list on @tomas-tc/ui (owner 2026-11-25), loaded with the screen so the kit stays out of the first load.
 const ProjectListHead = lazy(() => import("../tomas-ui/ProjectList").then((module) => ({ default: module.ProjectListHead })));
 const ProjectListTable = lazy(() => import("../tomas-ui/ProjectList").then((module) => ({ default: module.ProjectListTable })));
+const ProjectListCards = lazy(() => import("../tomas-ui/ProjectList").then((module) => ({ default: module.ProjectListCards })));
+const ProjectWorkspaceOverview = lazy(() => import("../tomas-ui/ProjectWorkspaceOverview").then((module) => ({ default: module.ProjectWorkspaceOverview })));
 
 export function ProductionProjects({
   bootstrap,
@@ -918,6 +921,10 @@ export function ProductionProjects({
   openCreatePage,
   openCeoSummary,
   initialMode,
+  onOpenTeam,
+  onOpenActivity,
+  onOpenPunchlist,
+  onOpenIssue,
 }: CommonProps & {
   teamTestMode: boolean;
   openProjectSchedule?: (id: number, taskId?: number) => void;
@@ -929,6 +936,10 @@ export function ProductionProjects({
   openCeoSummary?: () => void;
   /** The old Project Timeline menu opens the portfolio straight in Timeline mode. */
   initialMode?: PortfolioMode;
+  onOpenTeam?: () => void;
+  onOpenActivity?: () => void;
+  onOpenPunchlist?: () => void;
+  onOpenIssue?: (id: number) => void;
 }) {
   const uiText = useUiText();
   const copy = useProjectCopy();
@@ -1204,9 +1215,11 @@ export function ProductionProjects({
   };
   return (
     <>
-      <Suspense fallback={<PageHeader eyebrow="APPROVED WORK" title={`${uiText("Projects")} (${sorted.length})`} />}>
+      <Suspense fallback={<PageHeader title={uiText("ProjectWorkspace.title")} />}>
         <ProjectListHead
-          title={`${uiText("Projects")} (${sorted.length})`}
+          title={uiText("ProjectWorkspace.title")}
+          count={sorted.length}
+          team={onOpenTeam ? { label: uiText("ProjectWorkspace.team"), onSelect: onOpenTeam } : null}
           search={{
             value: search,
             placeholder: uiText("Portfolio.search"),
@@ -1230,7 +1243,9 @@ export function ProductionProjects({
           mode={{
             label: uiText("Portfolio.view"),
             options: [
+              { value: "overview", label: uiText("ProjectWorkspace.overview") },
               { value: "list", label: uiText("Portfolio.viewList") },
+              { value: "cards", label: uiText("ProjectWorkspace.cards") },
               { value: "timeline", label: uiText("Portfolio.viewTimeline") },
             ],
             value: mode,
@@ -1244,6 +1259,7 @@ export function ProductionProjects({
                 label: includeClosed ? copy("ซ่อนโครงการที่ปิดแล้ว", "Hide closed projects", "完了したプロジェクトを隠す") : uiText("Portfolio.showClosed"),
                 onSelect: () => toggleClosed(!includeClosed),
               },
+              ...(onOpenActivity ? [{ key: "activity", label: uiText("ProjectWorkspace.activity"), onSelect: onOpenActivity }] : []),
               { key: "refresh", label: uiText("Refresh"), onSelect: () => void load() },
             ],
           }}
@@ -1325,7 +1341,46 @@ export function ProductionProjects({
           </ul>
         </details>
       ) : null}
-      {sorted.length && mode === "list" ? (
+      {mode === "overview" && overview ? (
+        <Suspense
+          fallback={
+            <div className="empty" role="status">
+              <span className="spinner" />
+            </div>
+          }
+        >
+          <ProjectWorkspaceOverview
+            projects={sorted}
+            today={today()}
+            onOpenProject={(project) => (openProjectPage ? openProjectPage(projectPageKey(project)) : openProjectSchedule?.(project.id))}
+            onOpenTimeline={() => changeMode("timeline")}
+            onOpenPunchlist={onOpenPunchlist}
+            onOpenIssue={onOpenIssue}
+          />
+        </Suspense>
+      ) : sorted.length > 0 && mode === "cards" ? (
+        <Suspense
+          fallback={
+            <div className="empty" role="status">
+              <span className="spinner" />
+            </div>
+          }
+        >
+          <ProjectListCards
+            rows={listRows}
+            managerLabel={uiText("ProjectWorkspace.manager")}
+            dateLabel={uiText("ProjectWorkspace.cardDate")}
+            page={currentPage}
+            perPage={pageSize}
+            total={sorted.length}
+            onPage={setPage}
+            onPerPage={(value) => {
+              setPageSize(value);
+              setPage(1);
+            }}
+          />
+        </Suspense>
+      ) : sorted.length && mode === "list" ? (
         <Suspense
           fallback={
             <div className="empty">

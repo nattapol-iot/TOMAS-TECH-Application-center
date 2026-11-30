@@ -44,7 +44,7 @@ These project rules guide both agents; they do not override host/system policies
 <!-- PROJECT-CONTEXT:START -->
 ## Project Context — Engineering Center
 
-จุดเริ่มต้นเดียวสำหรับ AI · Source snapshot: `2d675114` · เอกสารอ้างโค้ด ไม่ใช่สถานะ live
+จุดเริ่มต้นเดียวสำหรับ AI · Source snapshot: `6dbbbddc` · เอกสารอ้างโค้ด ไม่ใช่สถานะ live
 
 ## อ่านแบบประหยัด Context
 
@@ -69,7 +69,7 @@ These project rules guide both agents; they do not override host/system policies
 | [Labor Package / Rate Master](docs/context/modules/labor.md) | เซฟและใช้ชุดค่าแรง version rate และนำกลับมาใช้ |
 | [Module Templates](docs/context/modules/templates.md) | สร้าง template โมดูลและนำเข้า estimate |
 | [Price Library / Supplier Quotation](docs/context/modules/pricing.md) | ราคาย้อนหลัง ใบเสนอราคา PDF parser และติดตามราคาที่ขาด |
-| [Projects / Project Documents](docs/context/modules/projects.md) | ทะเบียนโครงการ end user เลขโครงการค้นจาก Pegasus ERP และรับส่งเอกสารจาก inquiry/site visit |
+| [Projects / Project Documents](docs/context/modules/projects.md) | ภาพรวมกำหนดส่ง ทะเบียนโครงการ end user เลขโครงการจาก Pegasus ERP และเอกสารจาก inquiry/site visit |
 | [Schedule / Resource / My Work](docs/context/modules/planning.md) | แผนงาน timeline กำลังคน lifecycle งานและคำขอปรับวัน |
 | [BOM / PR / PO / Approvals](docs/context/modules/procurement.md) | ขอซื้อจาก BOM อนุมัติตามงบ Module ส่ง PR เข้า Pegasus ERP และประวัติ PR |
 | [Inventory / Receiving / Issues](docs/context/modules/inventory.md) | รับของ เบิกของ stock ledger และการควบคุมยอด |
