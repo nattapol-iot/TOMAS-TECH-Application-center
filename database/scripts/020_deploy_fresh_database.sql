@@ -201,6 +201,7 @@ GO
 :r database/migrations/137_leader_team_work.sql
 :r database/migrations/138_leader_project_manager.sql
 :r database/migrations/139_access_admin.sql
+:r database/migrations/140_menu_access_rules.sql
 
 USE [$(DatabaseName)];
 GO

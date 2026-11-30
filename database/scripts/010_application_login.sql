@@ -915,4 +915,8 @@ GO
 -- database/migrations/134_estimate_historical_import.sql
 GRANT UPDATE (estimate_id, inquiry_id) ON OBJECT::dbo.projects TO [iot_team_app_role];
 GO
+
+-- database/migrations/140_menu_access_rules.sql
+GRANT SELECT, INSERT, UPDATE ON OBJECT::dbo.menu_access_rules TO [iot_team_app_role];
+GO
 -- END GENERATED MIGRATION GRANTS

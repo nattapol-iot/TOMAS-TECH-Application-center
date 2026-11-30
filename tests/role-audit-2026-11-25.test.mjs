@@ -173,7 +173,10 @@ test("named approvers see the Approvals menu, its count, the dashboard queue and
   assert.match(shell, /duties=\{guideDuties\}/);
   // The dashboard's approval entry is the unified Approvals inbox since 2026-11-28: the shell shows it to whoever sees the
   // menu entry (approvers.ts seesApprovalInbox, which reads approvesPurchases and approvesEstimates) with the inbox's count.
-  assert.match(shell, /const approvalEntry = seesApprovalInbox\(bootstrap\) \? \{ count: approvalSummary\?\.total \?\? null, overdue: approvalSummary\?\.overdue \?\? 0 \} : null;/);
+  assert.match(
+    shell,
+    /const approvalEntry =\s*seesApprovalInbox\(bootstrap\) && menuAccessAllows\("approval-inbox", bootstrap\.restrictedMenuViews\)\s*\? \{ count: approvalSummary\?\.total \?\? null, overdue: approvalSummary\?\.overdue \?\? 0 \}\s*: null;/,
+  );
   assert.match(core, /visible: approvals !== null,/);
   assert.match(material, /useEndpoint<PurchaseRequisition\[\]>\(approvesPurchases\(bootstrap\) \? "\/api\/v1\/purchase-requisitions\/\?waitingForMe=true" : null, EMPTY\)/);
   assert.match(executive, /href="#\/approval-inbox" data-guide="exec\.approvals"/);
@@ -575,7 +578,7 @@ test("User Accounts & Permissions is the Access Admin's alone, a role the owner 
   assert.match(shell, /\{ view: "user-accounts", label: "User Accounts & Permissions", icon: "users", permission: "admin\.manage_roles" \}/);
   const core = await source("app/system/production/CoreScreens.tsx");
   assert.match(core, /\.\.\.\(canManageRoles \? \[\{ id: "team" as const, label: "User accounts", count: bootstrap\.team\.length \}\] : \[\]\)/);
-  assert.match(core, /\{tab === "team" && canManageRoles \? <TeamReferenceTab /);
+  assert.match(core, /\{tab === "team" && canManageRoles \? \(\s*accessTab === "menu-access" && menuAccessOptions \? \(\s*<MenuAccessSettings[^\n]*\s*\) : \(\s*<TeamReferenceTab /);
   // Every role change in the API already demands it.
   const admin = await source("backend-node/src/routes/admin.ts");
   assert.equal(admin.match(/demandPermission\(request, "admin\.manage_roles"\)/g)?.length, 5);

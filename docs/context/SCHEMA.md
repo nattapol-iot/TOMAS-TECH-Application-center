@@ -2,7 +2,7 @@
 
 [Context index](../../AGENTS.md)
 
-Evidence: repository migrations at `e6e7a138`. Highest file number is not proof of the live DB version. No credentials or connection strings are stored here.
+Evidence: repository migrations at `2d675114`. Highest file number is not proof of the live DB version. No credentials or connection strings are stored here.
 
 | Migration | Objects mentioned (literal CREATE TABLE / VIEW only) |
 |---|---|
@@ -145,5 +145,6 @@ Evidence: repository migrations at `e6e7a138`. Highest file number is not proof 
 | [137_leader_team_work.sql](<../../database/migrations/137_leader_team_work.sql>) | Inspect migration SQL |
 | [138_leader_project_manager.sql](<../../database/migrations/138_leader_project_manager.sql>) | Inspect migration SQL |
 | [139_access_admin.sql](<../../database/migrations/139_access_admin.sql>) | Inspect migration SQL |
+| [140_menu_access_rules.sql](<../../database/migrations/140_menu_access_rules.sql>) | `dbo.menu_access_rules` |
 
 Read [backend-node/src/migration-validation.ts](<../../backend-node/src/migration-validation.ts>), [backend-node/src/startup-migrations.ts](<../../backend-node/src/startup-migrations.ts>) and [backend-node/src/migrate.ts](<../../backend-node/src/migrate.ts>) before planning a migration. Applied migration identities and environment flags matter; never rewrite an already applied migration.
