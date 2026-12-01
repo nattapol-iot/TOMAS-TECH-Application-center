@@ -214,9 +214,9 @@ test("directory shows titles while choosing a contact keeps the canonical Inquir
     },
     [[], { customerId: 42, value: { sites: [], contacts: [contact], primaryContact: null } }],
   );
-  const picker = form.nodes().find((node) => node.type === "select" && node.props["aria-label"] === "เลือกผู้ติดต่อที่บันทึกไว้");
-  const option = form.nodes().find((node) => node.type === "option" && node.props.value === "7");
-  assert.match(option.props.children, /Dr\. Alex \/ 山田 様/);
-  picker.props.onChange({ target: { value: "7" } });
+  const picker = form.nodes().find((node) => Array.isArray(node.props.contactOptions));
+  const option = picker.props.contactOptions.find((row) => row.value === "7");
+  assert.match(option.label, /Dr\. Alex \/ 山田 様/);
+  picker.props.onContact("7");
   assert.deepEqual(updates, [[42, "Alex"]]);
 });

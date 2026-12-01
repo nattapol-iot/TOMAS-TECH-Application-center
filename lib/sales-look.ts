@@ -10,7 +10,7 @@ export type SalesLook = "v1" | "v2";
  * The menu screens of the Sales group that carry the V1 / V2 switch. The CRM screens left it on 2026-11-26: they are built
  * on @tomas-tc/ui, the Pegasus look, for everyone (owner's choice).
  */
-export const SALES_LOOK_VIEWS = ["inquiries", "site-visits", "my-assignments", "visit-master", "customers"] as const;
+export const SALES_LOOK_VIEWS = ["site-visits", "my-assignments", "visit-master", "customers"] as const;
 
 export const SALES_LOOK_DEFAULT: SalesLook = "v1";
 

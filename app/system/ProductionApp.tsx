@@ -1770,22 +1770,20 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                 />
               ) : null}
               {view === "inquiries" ? (
-                <SalesLookScope userId={bootstrap.user.id}>
-                  <ProductionInquiries
-                    key={preferredInquiryId ?? (startInquiryCreate ? "create" : "list")}
-                    {...common}
-                    openProject={openProjectSchedule}
-                    openOpportunity={openCrmOpportunity}
-                    openEstimate={openEstimate}
-                    openVisit={openSiteVisit}
-                    startWithCreate={startInquiryCreate}
-                    preferredInquiryId={preferredInquiryId}
-                    onSelectInquiry={(id) => {
-                      setStartInquiryCreate(false);
-                      setPreferredInquiryId(id);
-                    }}
-                  />
-                </SalesLookScope>
+                <ProductionInquiries
+                  key={preferredInquiryId ?? (startInquiryCreate ? "create" : "list")}
+                  {...common}
+                  openProject={openProjectSchedule}
+                  openOpportunity={openCrmOpportunity}
+                  openEstimate={openEstimate}
+                  openVisit={openSiteVisit}
+                  startWithCreate={startInquiryCreate}
+                  preferredInquiryId={preferredInquiryId}
+                  onSelectInquiry={(id) => {
+                    setStartInquiryCreate(false);
+                    setPreferredInquiryId(id);
+                  }}
+                />
               ) : null}
               {view === "estimates" ? (
                 <EstimateLookScope>

@@ -17,19 +17,20 @@ test("everyone starts on V1 and the choice is kept per person, apart from the Es
   assert.notEqual(salesLookKey(42), "tomas-tech-estimate-look:42");
 });
 
-test("every screen of the Sales menu group wears the switch", async () => {
+test("Sales screens outside CRM and Inquiry retain the switch", async () => {
   const shell = await read("app/system/ProductionApp.tsx");
   const group = /\{\s*group: "NavGroup\.sales",\s*items: \[([\s\S]*?)\],?\s*\},/.exec(shell)?.[1] ?? "";
   const views = [...group.matchAll(/"?view"?:\s*"([^"]+)"/g)].map((match) => match[1]);
   // Nine since Customers and Contacts became one entry (2026-11-27).
   assert.equal(views.length, 9, "the Sales group was read");
   // CRM is built on @tomas-tc/ui for everyone (owner 2026-11-26): its screens left the switch; the rest of the group keeps it.
-  for (const view of views) assert.equal(SALES_LOOK_VIEWS.includes(view), !view.startsWith("crm-"), `${view}`);
+  for (const view of views) assert.equal(SALES_LOOK_VIEWS.includes(view), !view.startsWith("crm-") && view !== "inquiries", `${view}`);
   assert.ok(!SALES_LOOK_VIEWS.includes("crm-pipeline"), "nor the board tab of CRM Opportunities");
   assert.match(shell, /view\.startsWith\("crm-"\) && bootstrap\.permissions\.includes\("crm\.read"\) \? \(?\s*<CrmScreen\s/);
-  for (const view of ["inquiries", "site-visits", "my-assignments", "visit-master", "customers"]) {
+  for (const view of SALES_LOOK_VIEWS) {
     assert.match(shell, new RegExp(`\\{view === "${view}" \\? \\(?\\s*<SalesLookScope userId=\\{bootstrap\\.user\\.id\\}>`), view);
   }
+  assert.match(shell, /view === "inquiries" \? \(?\s*<ProductionInquiries\s/);
   // Customers in the System menu (master) keeps its own look.
   assert.match(shell, /\(\["master", "suppliers", "employees", "material-master", "user-accounts"\] as View\[\]\)\.includes\(view\) \? \(?\s*<ProductionMasterData\s/);
 });

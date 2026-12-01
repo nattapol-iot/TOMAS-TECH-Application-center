@@ -2,7 +2,7 @@
 
 [Module](../modules/inquiry.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `e6e7a138`; generated, do not edit. [backend-node/src/routes/inquiries.ts](<../../../backend-node/src/routes/inquiries.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `01765d19`; generated, do not edit. [backend-node/src/routes/inquiries.ts](<../../../backend-node/src/routes/inquiries.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 
@@ -13,8 +13,9 @@ Evidence: source snapshot `e6e7a138`; generated, do not edit. [backend-node/src/
 | GET | `/api/v1/inquiry-duplicates` | 549–562 |
 | POST | `/api/v1/inquiries` | 564–774 |
 | PUT | `/api/v1/inquiries/:id/assignment` | 776–878 |
-| PUT | `/api/v1/inquiries/:id/qualification` | 880–929 |
-| POST | `/api/v1/inquiries/:id/meetings` | 931–993 |
+| PUT | `/api/v1/inquiries/:id/project-type` | 880–911 |
+| PUT | `/api/v1/inquiries/:id/qualification` | 913–962 |
+| POST | `/api/v1/inquiries/:id/meetings` | 964–1026 |
 
 ## Named functions
 
@@ -26,7 +27,7 @@ Evidence: source snapshot `e6e7a138`; generated, do not edit. [backend-node/src/
 | `addYears` | [backend-node/src/routes/inquiries.ts](<../../../backend-node/src/routes/inquiries.ts>) | 190–194 |
 | `queueAssignmentNotice` | [backend-node/src/routes/inquiries.ts](<../../../backend-node/src/routes/inquiries.ts>) | 215–238 |
 | `deliverAssignmentEmail` | [backend-node/src/routes/inquiries.ts](<../../../backend-node/src/routes/inquiries.ts>) | 240–242 |
-| `registerInquiryRoutes` | [backend-node/src/routes/inquiries.ts](<../../../backend-node/src/routes/inquiries.ts>) | 244–994 |
+| `registerInquiryRoutes` | [backend-node/src/routes/inquiries.ts](<../../../backend-node/src/routes/inquiries.ts>) | 244–1027 |
 
 ## Direct local dependencies
 

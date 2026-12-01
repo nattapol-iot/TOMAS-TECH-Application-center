@@ -55,7 +55,19 @@ function harness() {
     assignmentDeliveryNote: () => "",
     toError: String,
     ...Object.fromEntries(
-      ["DateInput", "Icon", "LocalizedText", "PageHeader", "LoadError", "ExistingRfqWork", "Panel", "InquiryCustomerFields", "EndUserCompanyField", "Field"].map((name) => [name, name]),
+      [
+        "Suspense",
+        "InquiryCreateHeader",
+        "InquiryCreateActions",
+        "InquiryCreateProjectFields",
+        "InquiryCreateBasics",
+        "InquiryCreateDetails",
+        "InquiryCreateSource",
+        "InquiryCreateAttachments",
+        "ExistingRfqWork",
+        "InquiryCustomerFields",
+        "EndUserCompanyField",
+      ].map((name) => [name, name]),
     ),
   };
   new Function(...Object.keys(globals), compiled)(...Object.values(globals));
@@ -73,9 +85,8 @@ function harness() {
   const find = (type, predicate = () => true) => nodes(render()).find((node) => node.type === type && predicate(node.props));
   const fill = () => {
     find("InquiryCustomerFields").props.onChange(5, "Customer contact");
-    nodes(find("Field", (p) => p.label === "Project Name"))
-      .find((n) => n.type === "input")
-      .props.onChange({ target: { value: "Factory monitoring" } });
+    find("InquiryCreateProjectFields").props.onName("Factory monitoring");
+    find("InquiryCreateProjectFields").props.onType("IoT");
   };
   const submit = async () => {
     render().props.onSubmit({ preventDefault() {} });
@@ -104,6 +115,7 @@ test("RFQ intake creates one Inquiry with the selected opportunity identity", as
   assert.equal(app.writes.length, 1);
   assert.equal(app.writes[0].opportunityId, 42);
   assert.equal(app.writes[0].opportunityRowVersion, "version42");
+  assert.equal(app.writes[0].projectType, "IoT");
   assert.equal(app.writes[0].requirement, "Track machines");
   assert.deepEqual(app.opened, [91]);
 });
@@ -112,7 +124,7 @@ test("clearing a selected opportunity keeps the intake but submits no CRM relati
   const app = harness();
   app.fill();
   app.find("ExistingRfqWork").props.onSelect(opportunity);
-  app.find("button", (p) => p.children === "CRM.unlinkOpportunity").props.onClick();
+  app.find("InquiryCreateSource").props.unlink();
   await app.submit();
   assert.equal(app.writes.length, 1);
   assert.equal(app.writes[0].projectName, opportunity.name);

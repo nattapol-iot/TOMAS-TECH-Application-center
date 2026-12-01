@@ -877,6 +877,39 @@ export function registerInquiryRoutes(app: FastifyInstance, config: AppConfig, d
     return { ...response.payload, notification };
   });
 
+  app.put("/api/v1/inquiries/:id/project-type", async (request, reply) => {
+    await users.demandPermission(request, "inquiry.write");
+    const actor = await users.required(request);
+    const id = positiveLong((request.params as { id?: string }).id, "Inquiry id");
+    const body = bodyObject(request.body);
+    const projectType = requiredText(body.projectType, 100, "Project type");
+    const rowVersion = parseRowVersion(body.rowVersion);
+    const changed = await database.transaction(async (transaction) => {
+      const current = (
+        await new sql.Request(transaction).input("id", sql.BigInt, id).query<{ inquiry_no: string; project_type: string; row_version: Buffer }>(`
+          SELECT inquiry_no,project_type,row_version FROM dbo.inquiries WITH (UPDLOCK,HOLDLOCK)
+          WHERE id=@id AND deleted_at IS NULL AND archived_at IS NULL AND status<>N'Cancelled';
+        `)
+      ).recordset[0];
+      if (!current) return null;
+      if (!current.row_version.equals(rowVersion)) throw new ApiError(409, "concurrency_conflict", "This inquiry was updated by another user. Reload and try again.");
+      if (current.project_type === projectType) return { projectType, rowVersion: current.row_version.toString("base64") };
+      const update = new sql.Request(transaction);
+      update.input("id", sql.BigInt, id).input("actor", sql.BigInt, actor.id).input("project_type", sql.NVarChar(100), projectType).input("row_version", sql.VarBinary(8), rowVersion);
+      const saved = (
+        await update.query<{ row_version: Buffer }>(`
+          UPDATE dbo.inquiries SET project_type=@project_type,updated_by=@actor,updated_at=SYSUTCDATETIME()
+          OUTPUT inserted.row_version WHERE id=@id AND row_version=@row_version;
+        `)
+      ).recordset[0];
+      if (!saved) throw new ApiError(409, "concurrency_conflict", "This inquiry was updated by another user. Reload and try again.");
+      await insertAudit(transaction, actor.id, "Inquiry", id, current.inquiry_no, "Project type updated", { projectType: current.project_type }, { projectType });
+      return { projectType, rowVersion: saved.row_version.toString("base64") };
+    }, sql.ISOLATION_LEVEL.READ_COMMITTED);
+    if (!changed) return reply.status(404).send();
+    return changed;
+  });
+
   app.put("/api/v1/inquiries/:id/qualification", async (request, reply) => {
     await users.demandPermission(request, "inquiry.write");
     const actor = await users.required(request);
