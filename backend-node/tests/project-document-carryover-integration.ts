@@ -326,6 +326,18 @@ try {
   await upload("sales", `/api/v1/inquiries/${unrelated.inquiry.id}/attachments`, "unrelated-secret.txt", Buffer.from("TEST ONLY unrelated confidential bytes\n"), { category: "Drawing" });
 
   const estimate = await approveEstimate(Number(main.inquiry.id), main.dueDate);
+  const inquiryUrl = `/api/v1/inquiries/${main.inquiry.id}`;
+  const inquiryBefore = await api("sales", "GET", inquiryUrl);
+  const newType = inquiryBefore.projectType === "Software" ? "IoT" : "Software";
+  const typeEdit = { projectType: newType, rowVersion: inquiryBefore.rowVersion };
+  const typeAfter = await api("sales", "PUT", `${inquiryUrl}/project-type`, typeEdit);
+  assert.equal(typeAfter.projectType, newType);
+  assert.notEqual(typeAfter.rowVersion, inquiryBefore.rowVersion);
+  assert.equal((await api("sales", "PUT", `${inquiryUrl}/project-type`, typeEdit, 409)).code, "concurrency_conflict");
+  assert.deepEqual(await api("sales", "PUT", `${inquiryUrl}/project-type`, { projectType: newType, rowVersion: typeAfter.rowVersion }), typeAfter);
+  assert.equal((await api("sales", "GET", inquiryUrl)).projectType, newType);
+  const approvedType = (await database.query<{ project_type: string; status: string }>(`SELECT project_type,status FROM dbo.estimates WHERE id=${Number(estimate.id)}`)).recordset[0]!;
+  assert.deepEqual(approvedType, { project_type: inquiryBefore.projectType, status: "Approved" });
   // Created with its plan, the way the Create project form sends it: the Master Plan headings, the team's tasks and their functions under them.
   const planDay = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
   const sales = actors["handover-sales"]!,
@@ -359,7 +371,10 @@ try {
     201,
   );
   assert.equal(created.number, `PJ-CARRY-${estimate.id}`);
-  const header = (await database.query<{ start_date: Date; target_delivery: Date }>(`SELECT start_date,target_delivery FROM dbo.projects WHERE id=${Number(created.id)}`)).recordset[0]!;
+  const header = (
+    await database.query<{ start_date: Date; target_delivery: Date; project_type: string }>(`SELECT start_date,target_delivery,project_type FROM dbo.projects WHERE id=${Number(created.id)}`)
+  ).recordset[0]!;
+  assert.equal(header.project_type, newType);
   assert.deepEqual([header.start_date.toISOString().slice(0, 10), header.target_delivery.toISOString().slice(0, 10)], [planDay(3), planDay(45)]);
   assert.equal(
     (await database.query(`SELECT user_id FROM dbo.project_members WHERE project_id=${Number(created.id)} AND user_id IN(${sales},${engineer})`)).recordset.length,

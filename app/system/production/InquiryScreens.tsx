@@ -38,6 +38,7 @@ import {
 } from "../api-client";
 import { Badge, Drawer, EmptyState, Field, Icon, PageHeader, Panel, Person, Pill, ProgressCell, Tabs, toneOf } from "../ui";
 import { DateInput } from "../DateInput";
+import "./inquiry-create.css";
 import { ESTIMATE_OWNER_ROLES, hasRole, rolesOf } from "../../../backend-node/src/user-roles";
 
 type Props = {
@@ -197,6 +198,16 @@ function InquiryList({ bootstrap, notify, refreshBootstrap, onCreate, onOpen, op
   );
 }
 
+const InquiryCreateHeader = lazy(() => import("../tomas-ui/InquiryCreate").then((module) => ({ default: module.InquiryCreateHeader })));
+const InquiryCreateActions = lazy(() => import("../tomas-ui/InquiryCreate").then((module) => ({ default: module.InquiryCreateActions })));
+const InquiryCreateProjectFields = lazy(() => import("../tomas-ui/InquiryCreate").then((module) => ({ default: module.InquiryCreateProjectFields })));
+const InquiryCreateSource = lazy(() => import("../tomas-ui/InquiryCreate").then((module) => ({ default: module.InquiryCreateSource })));
+const InquiryCreateBasics = lazy(() => import("../tomas-ui/InquiryCreate").then((module) => ({ default: module.InquiryCreateBasics })));
+const InquiryCreateDetails = lazy(() => import("../tomas-ui/InquiryCreate").then((module) => ({ default: module.InquiryCreateDetails })));
+const InquiryCreateAttachments = lazy(() => import("../tomas-ui/InquiryCreate").then((module) => ({ default: module.InquiryCreateAttachments })));
+
+const InquiryProjectTypeModal = lazy(() => import("../tomas-ui/InquiryCreate").then((module) => ({ default: module.InquiryProjectTypeModal })));
+
 type QueuedFile = { file: File; category: string };
 
 function InquiryCreate({ bootstrap, notify, refreshBootstrap, onBack, onCreated }: Props & { onBack: () => void; onCreated: (id: number) => void }) {
@@ -243,6 +254,8 @@ function InquiryCreate({ bootstrap, notify, refreshBootstrap, onBack, onCreated 
   };
   const [files, setFiles] = useState<QueuedFile[]>([]);
   const [busy, setBusy] = useState(false);
+  const [uploadNumber, setUploadNumber] = useState(0);
+  const canSave = Boolean(form.customerId && form.estimateOwnerId && form.projectName.trim() && form.dueDate);
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const set = <K extends keyof CreateInquiryInput>(key: K, value: CreateInquiryInput[K]) => setForm((current) => ({ ...current, [key]: value }));
@@ -256,12 +269,16 @@ function InquiryCreate({ bootstrap, notify, refreshBootstrap, onBack, onCreated 
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (busy || !canSave) return;
+    setUploadNumber(0);
     setBusy(true);
     setError("");
     let createdInquiry: Awaited<ReturnType<typeof createInquiry>> | null = null;
     try {
       const similar = await apiRequest<Array<{ referenceNo: string; projectName: string; status: string; source: string }>>(
         `/api/v1/inquiry-duplicates?customerId=${form.customerId}&projectName=${encodeURIComponent(form.projectName.trim())}`,
+        undefined,
+        12000,
       );
       if (
         similar.length &&
@@ -279,14 +296,15 @@ function InquiryCreate({ bootstrap, notify, refreshBootstrap, onBack, onCreated 
       });
       // One file the server refuses must not stop the others; the person sees which ones and why.
       const failed: string[] = [];
-      for (const queued of files) {
+      for (const [index, queued] of files.entries()) {
+        setUploadNumber(index + 1);
         try {
           await uploadInquiryAttachment(createdInquiry.id, queued);
         } catch (uploadError) {
           failed.push(`${queued.file.name} (${toError(uploadError)})`);
         }
       }
-      await refreshBootstrap();
+      void refreshBootstrap().catch(() => undefined);
       notify(
         failed.length
           ? `${createdInquiry.number} registered · uploaded ${files.length - failed.length} of ${files.length} file(s). Attach the rest from the Attachments tab: ${failed.join("; ")}`
@@ -295,7 +313,7 @@ function InquiryCreate({ bootstrap, notify, refreshBootstrap, onBack, onCreated 
       onCreated(createdInquiry.id);
     } catch (requestError) {
       if (createdInquiry) {
-        await refreshBootstrap().catch(() => undefined);
+        void refreshBootstrap().catch(() => undefined);
         notify(`${createdInquiry.number} was registered · ${toError(requestError)}`);
         onCreated(createdInquiry.id);
       } else setError(toError(requestError));
@@ -305,239 +323,96 @@ function InquiryCreate({ bootstrap, notify, refreshBootstrap, onBack, onCreated 
   };
 
   return (
-    <form
-      onSubmit={(event) => {
-        void submit(event);
-      }}
-    >
-      <button className="back-link" type="button" onClick={onBack}>
-        <Icon name="arrowLeft" />
-        <LocalizedText text="CRM.rfqTitle" />
-      </button>
-      <PageHeader
-        eyebrow="INQUIRY"
-        title="CRM.receiveRfq"
-        subtitle="CRM.receiveRfqHint"
-        actions={
-          <>
-            <button className="btn default" type="button" disabled={busy} onClick={onBack}>
-              <LocalizedText text={"Cancel"} />
-            </button>
-            <button className="btn primary" type="submit" data-guide="inquiry.save" disabled={busy || !form.customerId || !form.estimateOwnerId || !form.projectName.trim()}>
-              <Icon name="check" />
-              {t(busy ? "CRM.savingInquiry" : "CRM.saveInquiry")}
-            </button>
-          </>
-        }
-      />
-      {error ? <LoadError message={error} retry={() => undefined} /> : null}
-      <Panel title="CRM.intakeBasics">
-        <div className="form-grid">
-          <InquiryCustomerFields
-            customers={bootstrap.customers}
-            permissions={bootstrap.permissions}
-            customerId={form.customerId}
-            contact={form.contact}
-            disabled={busy || Boolean(selectedSource)}
-            onChange={(customerId, contact) => setForm((current) => ({ ...current, customerId, contact }))}
-            refreshBootstrap={refreshBootstrap}
-            notify={notify}
-          />
-          <EndUserCompanyField
-            bootstrap={bootstrap}
-            customerId={form.customerId}
-            value={form.endUserCustomerId ?? null}
-            disabled={busy || Boolean(selectedSource)}
-            onChange={(endUserCustomerId) => setForm((current) => ({ ...current, endUserCustomerId }))}
-            refreshBootstrap={refreshBootstrap}
-            notify={notify}
-          />
-          <Field label="Project Name" span={2} guide="inquiry.projectName">
-            <input required maxLength={300} value={form.projectName} readOnly={Boolean(selectedSource)} onChange={(event) => set("projectName", event.target.value)} />
-          </Field>
-          <Field label="CRM.customerRfq" hint="CRM.customerRfqHint" span={2}>
-            <input maxLength={100} value={form.rfqNo} onChange={(event) => set("rfqNo", event.target.value)} />
-          </Field>
-          <Field label="Sales Owner">
-            <select value={form.salesOwner} disabled={Boolean(selectedSource)} onChange={(event) => set("salesOwner", event.target.value)}>
-              {bootstrap.team.map((member) => (
-                <option key={member.id}>{member.name}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="กำหนดตอบกลับ / Estimate due" guide="inquiry.due">
-            <DateInput required min={today()} value={form.dueDate} onChange={(event) => set("dueDate", event.target.value)} />
-          </Field>
-          <Field label="Customer Requirement" span={2} guide="inquiry.requirement">
-            <textarea maxLength={20000} value={form.requirement} readOnly={Boolean(selectedSource)} onChange={(event) => set("requirement", event.target.value)} />
-          </Field>
-        </div>
-      </Panel>
-      <div className="alert info" role="status" data-guide="inquiry.crm">
-        <strong>{t(selectedSource ? "CRM.pendingOpportunity" : "CRM.noOpportunitySelected")}</strong>
-        {selectedSource ? (
-          <>
-            <p>
-              {String(selectedSource.opportunityNo)} · {String(selectedSource.name)}
-            </p>
-            <p>{t("CRM.linkedIntakeHint")}</p>
-            <button type="button" className="btn default" disabled={busy} onClick={() => setSource(null)}>
-              {t("CRM.unlinkOpportunity")}
-            </button>
-          </>
-        ) : (
-          <p>{t("CRM.directSaveHint")}</p>
-        )}
-      </div>
-      {!selectedSource ? (
-        <ExistingRfqWork
-          bootstrap={bootstrap}
-          customerId={form.customerId}
-          name={form.projectName}
-          onSelect={selectSource}
-          onOpen={async (id) => {
-            if (await confirmDialog(t("CRM.leaveIntake"))) onCreated(id);
-          }}
-          disabled={busy}
-        />
-      ) : null}
-      <details className="panel" style={{ marginTop: 14, padding: 18 }} data-guide="inquiry.more">
-        <summary>
-          <LocalizedText text={"รายละเอียดเพิ่มเติม · ผู้ประเมิน ประเภทงาน และข้อมูลทางเทคนิค"} />
-        </summary>
-        <p className="muted">
-          <LocalizedText text={"ผู้ประเมินเริ่มต้น:"} /> {engineers.find((member) => member.id === form.estimateOwnerId)?.name ?? "กรุณาเลือกผู้ประเมิน"} <LocalizedText text={"· เปลี่ยนได้ในส่วนนี้"} />
-        </p>
-        <div className="form-grid">
-          <Field label="Project Type">
-            <select value={form.projectType} onChange={(event) => set("projectType", event.target.value)}>
-              {PROJECT_TYPES.map((type) => (
-                <option key={type}>{type}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Estimate Owner">
-            <select value={form.estimateOwnerId} onChange={(event) => set("estimateOwnerId", Number(event.target.value))}>
-              {engineers.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.name} — {member.department}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Priority">
-            <select value={form.priority} onChange={(event) => set("priority", event.target.value)}>
-              {["Low", "Normal", "High", "Urgent"].map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Project Probability" hint="0% = unlikely, 100% = highly likely">
-            <div className="input-suffix">
-              <input type="number" min="0" max="100" step="5" value={form.projectProbability} onChange={(event) => set("projectProbability", Number(event.target.value))} />
-              <span>%</span>
-            </div>
-          </Field>
-          <Field label="Customer Interest Grade">
-            <select value={form.customerInterestGrade} onChange={(event) => set("customerInterestGrade", event.target.value)}>
-              {INTEREST_GRADES.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Qualification Note" hint="Record the evidence behind the grade and probability" span={2}>
-            <textarea maxLength={2000} rows={2} value={form.qualificationNote} onChange={(event) => set("qualificationNote", event.target.value)} />
-          </Field>
-          <Field label="Project Background" span={2}>
-            <textarea maxLength={20000} value={form.background} onChange={(event) => set("background", event.target.value)} />
-          </Field>
-          <Field label="Scope Summary" span={2}>
-            <textarea maxLength={20000} value={form.scopeSummary} readOnly={Boolean(selectedSource)} onChange={(event) => set("scopeSummary", event.target.value)} />
-          </Field>
-          <Field label="Technical Requirement" span={2}>
-            <textarea maxLength={20000} value={form.technical} onChange={(event) => set("technical", event.target.value)} />
-          </Field>
-          <Field label="Target Delivery">
-            <DateInput min={today()} value={form.targetDelivery} onChange={(event) => set("targetDelivery", event.target.value)} />
-          </Field>
-          <Field label="Site Location">
-            <input maxLength={300} value={form.siteLocation} readOnly={Boolean(selectedSource)} onChange={(event) => set("siteLocation", event.target.value)} />
-          </Field>
-          <Field label="Customer Standard">
-            <input value={form.standard} onChange={(event) => set("standard", event.target.value)} />
-          </Field>
-          <Field label="Special Requirement">
-            <input value={form.special} onChange={(event) => set("special", event.target.value)} />
-          </Field>
-          <Field label="Remark" span={4}>
-            <textarea value={form.remark} onChange={(event) => set("remark", event.target.value)} />
-          </Field>
-        </div>
-      </details>
-      <div style={{ height: 14 }} />
-      <Panel title="Inquiry Attachments" subtitle="Files are stored in the configured company document storage and linked to the inquiry" guide="inquiry.attach">
-        <input
-          ref={fileRef}
-          type="file"
-          multiple
-          hidden
-          onChange={(event) => {
-            if (event.target.files) addFiles(event.target.files);
-            event.target.value = "";
-          }}
-        />
-        <button
-          className="attachment-drop"
-          type="button"
-          onClick={() => fileRef.current?.click()}
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={(event) => {
-            event.preventDefault();
-            addFiles(event.dataTransfer.files);
-          }}
-        >
-          <Icon name="upload" />
-          <strong>
-            <LocalizedText text={"Drag and drop files here or click to browse"} />
-          </strong>
-          <span>
-            <LocalizedText text={ATTACHMENT_TYPES_HINT} />
-          </span>
-        </button>
-        {files.length ? (
-          <div style={{ marginTop: 12 }}>
-            {files.map((queued, index) => (
-              <div className="file-row" key={`${queued.file.name}-${index}`}>
-                <span className="file-icon">
-                  <Icon name="file" />
-                </span>
-                <div style={{ flex: 1 }}>
-                  <strong>{queued.file.name}</strong>
-                  <small>
-                    {formatFileSize(queued.file.size)} <LocalizedText text={"· queued for upload"} />
-                  </small>
-                </div>
-                <select value={queued.category} onChange={(event) => setFiles((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, category: event.target.value } : item)))}>
-                  {FILE_CATEGORIES.map((category) => (
-                    <option key={category}>{category}</option>
-                  ))}
-                </select>
-                <button type="button" className="row-action" onClick={() => setFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove ${queued.file.name}`}>
-                  <Icon name="trash" />
-                </button>
-              </div>
-            ))}
+    <form className="inquiry-create" data-guide="inquiry.createForm" onSubmit={(event) => void submit(event)}>
+      <Suspense fallback={<p role="status">{t("Loading…")}</p>}>
+        <InquiryCreateHeader busy={busy} onBack={onBack} />
+        <div className="inquiry-create-columns">
+          <div className="inquiry-create-column">
+            <InquiryCustomerFields
+              customers={bootstrap.customers}
+              permissions={bootstrap.permissions}
+              customerId={form.customerId}
+              contact={form.contact}
+              disabled={busy || Boolean(selectedSource)}
+              onChange={(customerId, contact) => setForm((current) => ({ ...current, customerId, contact }))}
+              refreshBootstrap={refreshBootstrap}
+              notify={notify}
+            />
+            <InquiryCreateProjectFields
+              name={form.projectName}
+              projectType={form.projectType}
+              requirement={form.requirement ?? ""}
+              types={PROJECT_TYPES}
+              linked={Boolean(selectedSource)}
+              busy={busy}
+              onName={(value) => set("projectName", value)}
+              onType={(value) => set("projectType", value)}
+              onRequirement={(value) => set("requirement", value)}
+            />
+            <InquiryCreateBasics
+              form={form}
+              minDate={today()}
+              team={bootstrap.team}
+              linked={Boolean(selectedSource)}
+              busy={busy}
+              set={set}
+              endUser={
+                <EndUserCompanyField
+                  tomas
+                  bootstrap={bootstrap}
+                  customerId={form.customerId}
+                  value={form.endUserCustomerId ?? null}
+                  disabled={busy || Boolean(selectedSource)}
+                  onChange={(endUserCustomerId) => setForm((current) => ({ ...current, endUserCustomerId }))}
+                  refreshBootstrap={refreshBootstrap}
+                  notify={notify}
+                />
+              }
+            />
+            <InquiryCreateDetails form={form} minDate={today()} engineers={engineers} grades={INTEREST_GRADES} linked={Boolean(selectedSource)} busy={busy} set={set} />
           </div>
-        ) : null}
-      </Panel>
+          <div className="inquiry-create-column">
+            <InquiryCreateSource source={selectedSource ? `${String(selectedSource.opportunityNo)} · ${String(selectedSource.name)}` : null} busy={busy} unlink={() => setSource(null)} />
+            {!selectedSource ? (
+              <ExistingRfqWork
+                bootstrap={bootstrap}
+                customerId={form.customerId}
+                name={form.projectName}
+                onSelect={selectSource}
+                onOpen={async (id) => {
+                  if (await confirmDialog(t("CRM.leaveIntake"))) onCreated(id);
+                }}
+                disabled={busy}
+              />
+            ) : null}
+            <InquiryCreateAttachments
+              fileRef={fileRef}
+              files={files}
+              categories={FILE_CATEGORIES}
+              busy={busy}
+              addFiles={addFiles}
+              changeCategory={(index, category) => setFiles((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, category } : item)))}
+              remove={(index) => setFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+            />
+          </div>
+        </div>
+        <div className="inquiry-create-actions">
+          <InquiryCreateActions
+            busy={busy}
+            canSave={canSave}
+            error={error}
+            uploadStatus={uploadNumber ? t("Inquiry.uploadProgress").replace("{current}", String(uploadNumber)).replace("{total}", String(files.length)) : ""}
+            onBack={onBack}
+          />
+        </div>
+      </Suspense>
     </form>
   );
 }
 
 function InquiryDetailScreen({ id, bootstrap, notify, refreshBootstrap, openEstimate, openVisit, openOpportunity, openProject, onBack }: Props & { id: number; onBack: () => void }) {
   const { lang } = useLanguage();
+  const uiText = useUiText();
   const [requestVisit, setRequestVisit] = useState(0);
   const [detail, setDetail] = useState<InquiryDetail | null>(null);
   const [tab, setTab] = useState<DetailTab>("overview");
@@ -546,6 +421,7 @@ function InquiryDetailScreen({ id, bootstrap, notify, refreshBootstrap, openEsti
   const [meetingOpen, setMeetingOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
   const [qualificationOpen, setQualificationOpen] = useState(false);
+  const [projectTypeOpen, setProjectTypeOpen] = useState(false);
   const [endUserOpen, setEndUserOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [createEstimateOpen, setCreateEstimateOpen] = useState(false);
@@ -690,7 +566,7 @@ function InquiryDetailScreen({ id, bootstrap, notify, refreshBootstrap, openEsti
   };
 
   return (
-    <>
+    <div className="pg-skin pg-screen sales-v2">
       <button className="back-link" type="button" onClick={onBack}>
         <Icon name="arrowLeft" />
         <LocalizedText text="CRM.rfqTitle" />
@@ -879,7 +755,7 @@ function InquiryDetailScreen({ id, bootstrap, notify, refreshBootstrap, openEsti
         ]}
       />
       <div style={{ height: 14 }} />
-      {tab === "overview" ? <InquiryOverview detail={detail} openEstimate={openEstimate} /> : null}
+      {tab === "overview" ? <InquiryOverview detail={detail} openEstimate={openEstimate} onEditProjectType={canWrite ? () => setProjectTypeOpen(true) : undefined} /> : null}
       {tab === "visits" ? (
         <ProductionSalesIntake
           key={`${detail.id}-${requestVisit}`}
@@ -896,6 +772,23 @@ function InquiryDetailScreen({ id, bootstrap, notify, refreshBootstrap, openEsti
       {tab === "estimate" ? <InquiryEstimateTab detail={detail} openEstimate={openEstimate} /> : null}
       {tab === "attachments" ? <InquiryAttachments detail={detail} canWrite={canWrite} onUpload={() => setUploadOpen(true)} notify={notify} /> : null}
       {tab === "activity" ? <InquiryActivityTab detail={detail} /> : null}
+      {projectTypeOpen && canWrite ? (
+        <Suspense fallback={null}>
+          <InquiryProjectTypeModal
+            key={detail.rowVersion}
+            detail={detail}
+            projectTypes={PROJECT_TYPES}
+            onClose={() => setProjectTypeOpen(false)}
+            onReload={load}
+            onSaved={(updated) => {
+              setProjectTypeOpen(false);
+              setDetail((current) => (current?.id === id ? { ...current, ...updated } : current));
+              notify(uiText("Inquiry.projectTypeSaved"));
+              void load();
+            }}
+          />
+        </Suspense>
+      ) : null}
       {endUserOpen ? (
         <EndUserEditModal
           kind="inquiries"
@@ -961,11 +854,11 @@ function InquiryDetailScreen({ id, bootstrap, notify, refreshBootstrap, openEsti
           }}
         />
       ) : null}
-    </>
+    </div>
   );
 }
 
-function InquiryOverview({ detail, openEstimate }: { detail: InquiryDetail; openEstimate?: (estimateId: number) => void }) {
+function InquiryOverview({ detail, openEstimate, onEditProjectType }: { detail: InquiryDetail; openEstimate?: (estimateId: number) => void; onEditProjectType?: () => void }) {
   const uiText = useUiText();
   return (
     <section className="grid-main">
@@ -1012,7 +905,15 @@ function InquiryOverview({ detail, openEstimate }: { detail: InquiryDetail; open
               <dt>
                 <LocalizedText text={"Project type"} />
               </dt>
-              <dd>{detail.projectType}</dd>
+              <dd className="row-actions">
+                <span>{detail.projectType}</span>
+                {onEditProjectType ? (
+                  <button type="button" className="btn ghost sm" aria-label={uiText("Inquiry.editProjectType")} data-guide="inquiry.editProjectType" onClick={onEditProjectType}>
+                    <Icon name="edit" />
+                    {uiText("Edit")}
+                  </button>
+                ) : null}
+              </dd>
             </div>
             <div>
               <dt>

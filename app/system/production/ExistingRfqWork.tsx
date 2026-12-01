@@ -1,42 +1,72 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { apiRequest, type BootstrapData, type InquirySummary, type PagedResult } from "../api-client";
 import { useT } from "../i18n";
-import { Panel } from "../ui";
 import type { CrmRecord } from "./CrmScreens";
+
+const InquiryRelatedWork = lazy(() => import("../tomas-ui/InquiryCreate").then((module) => ({ default: module.InquiryRelatedWork })));
 
 type Matches = { opportunities: CrmRecord[]; inquiries: InquirySummary[] };
 
-export function ExistingRfqWork({bootstrap,customerId,name,onSelect,onOpen,disabled}:{
-  bootstrap:BootstrapData;customerId:number;name:string;onSelect:(row:CrmRecord)=>void;onOpen:(id:number)=>void;disabled:boolean;
+export function ExistingRfqWork({
+  bootstrap,
+  customerId,
+  name,
+  onSelect,
+  onOpen,
+  disabled,
+}: {
+  bootstrap: BootstrapData;
+  customerId: number;
+  name: string;
+  onSelect: (row: CrmRecord) => void;
+  onOpen: (id: number) => void;
+  disabled: boolean;
 }) {
-  const t=useT(),[result,setResult]=useState<{key:string;matches:Matches}|null>(null),[error,setError]=useState(false);
-  const key=`${customerId}:${name.trim()}`;
-  const canRead=bootstrap.permissions.includes("crm.read"),canConvert=bootstrap.permissions.includes("crm.convert");
-  useEffect(()=>{
-    let cancelled=false;
-    if(!customerId)return;
-    const timer=setTimeout(()=>{
-      setError(false);
-      const query=new URLSearchParams({customerId:String(customerId),search:name.trim(),pageSize:"10"});
+  const t = useT();
+  const [result, setResult] = useState<{ key: string; matches: Matches | null } | null>(null);
+  const [revision, setRevision] = useState(0);
+  const search = name.trim();
+  const key = JSON.stringify([customerId, search, revision]);
+  const canRead = bootstrap.permissions.includes("crm.read");
+  const canConvert = bootstrap.permissions.includes("crm.convert");
+  useEffect(() => {
+    if (!customerId) return;
+    const request = new AbortController();
+    const timer = window.setTimeout(() => {
+      const query = new URLSearchParams({ customerId: String(customerId), search, pageSize: "10" });
+      const init = { signal: request.signal };
       void Promise.all([
-        canRead?apiRequest<{items:CrmRecord[]}>(`/api/v1/crm/opportunities?${query}`):Promise.resolve({items:[]}),
-        apiRequest<PagedResult<InquirySummary>>(`/api/v1/inquiries?${query}`),
-      ]).then(([opportunities,inquiries])=>{if(!cancelled)setResult({key,matches:{opportunities:opportunities.items,inquiries:inquiries.items}});})
-        .catch(()=>{if(!cancelled)setError(true);});
-    },250);
-    return()=>{cancelled=true;clearTimeout(timer);};
-  },[customerId,name,key,canRead]);
-  const matches=result?.key===key?result.matches:null;
-  return <Panel title="CRM.existingRfqWork" subtitle="CRM.existingRfqHint">
-    {!customerId?<p className="muted">{t("CRM.chooseCustomerForMatches")}</p>:error?<p role="alert" className="alert warn">{t("CRM.error")}</p>:!matches?<p role="status">{t("CRM.loading")}</p>:<>
-      {!matches.opportunities.length&&!matches.inquiries.length?<p className="muted">{t("CRM.noExistingRfqWork")}</p>:null}
-      {matches.inquiries.length?<h3>{t("CRM.existingInquiries")}</h3>:null}
-      {matches.inquiries.map(row=><div className="crm-action" key={`inq-${row.id}`}><span>{row.number} · {row.projectName} · {t(row.status)}</span><button type="button" className="btn default sm" disabled={disabled} onClick={()=>onOpen(row.id)}>{t("CRM.openExistingInquiry")}</button></div>)}
-      {matches.opportunities.length?<h3>{t("CRM.existingOpportunities")}</h3>:null}
-      {matches.opportunities.map(row=><div className="crm-action" key={`opp-${row.id}`}><span>{String(row.opportunityNo)} · {String(row.name)} · {t(`CRM.${row.stage}`)}</span>{row.inquiryId&&!["Approved","Cancelled"].includes(String(row.inquiryStatus))?<button type="button" className="btn default sm" disabled={disabled} onClick={()=>onOpen(Number(row.inquiryId))}>{t("CRM.openInquiry")}</button>:canConvert&&!["WON","LOST","ON_HOLD"].includes(String(row.stage))?<button type="button" className="btn default sm" disabled={disabled} onClick={()=>onSelect(row)}>{t("CRM.useOpportunity")}</button>:null}</div>)}
-      <p className="muted">{t("CRM.matchLimit")}</p>
-    </>}
-  </Panel>;
+        canRead ? apiRequest<{ items: CrmRecord[] }>(`/api/v1/crm/opportunities?${query}`, init, 12000) : Promise.resolve({ items: [] }),
+        apiRequest<PagedResult<InquirySummary>>(`/api/v1/inquiries?${query}`, init, 12000),
+      ])
+        .then(([opportunities, inquiries]) => {
+          if (!request.signal.aborted) setResult({ key, matches: { opportunities: opportunities.items, inquiries: inquiries.items } });
+        })
+        .catch(() => {
+          if (!request.signal.aborted) setResult({ key, matches: null });
+        });
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      request.abort();
+    };
+  }, [customerId, search, key, canRead]);
+  const current = result?.key === key ? result : null;
+  return (
+    <Suspense fallback={<p role="status">{t("Loading…")}</p>}>
+      <InquiryRelatedWork
+        customerId={customerId}
+        inquiries={current?.matches?.inquiries}
+        opportunities={current?.matches?.opportunities}
+        failed={current !== null && current.matches === null}
+        canConvert={canConvert}
+        disabled={disabled}
+        onSelect={onSelect}
+        onOpen={onOpen}
+        onRetry={() => setRevision((value) => value + 1)}
+      />
+    </Suspense>
+  );
 }

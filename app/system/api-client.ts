@@ -1382,6 +1382,9 @@ export const createInquiry = (input: CreateInquiryInput) =>
 
 export const loadInquiry = (id: number) => apiRequest<InquiryDetail>(`/api/v1/inquiries/${id}`);
 
+export const updateInquiryProjectType = (id: number, input: { projectType: string; rowVersion: string }) =>
+  apiRequest<{ projectType: string; rowVersion: string }>(`/api/v1/inquiries/${id}/project-type`, { method: "PUT", body: JSON.stringify(input) });
+
 export const assignInquiryOwner = (id: number, estimateOwnerId: number, rowVersion: string) =>
   apiRequest<{
     id: number;
