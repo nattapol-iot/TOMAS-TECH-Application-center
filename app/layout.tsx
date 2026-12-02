@@ -8,8 +8,7 @@ import { isTrustedWebProtocol } from "./system/network-origin";
 // font-family declaration that referenced it was dropped by the browser.
 // Loading the two families directly keeps dev and production identical.
 // Inter covers Latin; Noto Sans Thai covers the Thai glyphs Inter lacks.
-const GOOGLE_FONTS =
-  "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap";
+const GOOGLE_FONTS = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -45,7 +44,7 @@ export default function RootLayout({
   return (
     <html lang="th">
       <head>
-        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <link rel="icon" href="/icon.png" type="image/png" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link rel="stylesheet" href={GOOGLE_FONTS} />

@@ -1624,8 +1624,7 @@ a {
   }
 }
 
-/* Brand mark is inline SVG (app/system/Brand.tsx) */
-.brand > svg {
+.brand > img {
   flex: none;
 }
 
