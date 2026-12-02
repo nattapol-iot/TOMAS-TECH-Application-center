@@ -1624,8 +1624,15 @@ a {
   }
 }
 
-.brand > img {
+.brand-mark {
   flex: none;
+  object-fit: contain;
+}
+.brand-mark-disc {
+  padding: 12%;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
 }
 
 .brand-lockup {
