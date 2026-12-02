@@ -1897,6 +1897,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
               {view === "profile" ? (
                 <ProductionProfile
                   bootstrap={bootstrap}
+                  avatarUrl={IS_TMT_ID_MODE && IS_API_CONFIGURED ? `${API_BASE_URL}/api/v1/me/avatar` : undefined}
                   language={language}
                   onLanguageChange={setLanguage}
                   onOpenMyWork={async () => await setView("my-work")}

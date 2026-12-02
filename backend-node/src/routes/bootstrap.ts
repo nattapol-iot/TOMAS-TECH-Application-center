@@ -158,10 +158,8 @@ export function registerBootstrapRoutes(
         (sqlRequest) => sqlRequest.input("user_id", sql.BigInt, actor.id),
       )
     ).recordset[0];
-    const lineworksUserId = row?.master_lineworks_id?.trim() || actor.entraObjectId?.trim();
-    if (!lineworksUserId) return reply.code(404).send();
     try {
-      const photo = await masterData.employeePhoto(lineworksUserId);
+      const photo = await masterData.employeeAvatar.forUser(actor.email, row?.master_lineworks_id);
       if (!photo) return reply.code(404).send();
       return reply.header("Content-Type", photo.contentType).header("Cache-Control", "private, max-age=300").send(photo.bytes);
     } catch {
