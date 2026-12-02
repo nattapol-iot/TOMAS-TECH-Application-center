@@ -596,8 +596,7 @@ a { color: var(--blue); text-decoration: none; }
   .pager { justify-content: center; }
 }
 
-/* Brand mark is inline SVG (app/system/Brand.tsx) */
-.brand > svg { flex: none; }
+.brand > img { flex: none; }
 
 .brand-lockup { display: inline-flex; align-items: center; gap: 10px; }
 .brand-word {
