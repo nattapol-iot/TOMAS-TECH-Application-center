@@ -117,14 +117,18 @@ test("the top bar ? menu opens the manual, the guides, the issue list and the do
     /role="menuitem"\s+data-guide="nav\.support"\s+onClick=\{\(\) => \{\s*setHelpOpen\(false\);\s*void openSupport\(null\);\s*\}\}\s*>\s*<Icon name="inbox" \/>\s*\{t\("Report & Track Issues"\)\}/,
   );
   assert.match(shell, /role="menuitem"\s+onClick=\{async \(\) => \{\s*setHelpOpen\(false\);\s*\(?await setView\("downloads"\)\)?;\s*\}\}\s*>\s*<Icon name="download" \/>\s*\{t\("Download Center"\)\}/);
-  // It closes on Escape and on a press outside, and the three top-bar menus never stay open together.
+  // The ? menu closes on Escape and on a press outside.
   assert.match(shell, /if \(event\.key === "Escape"\) setHelpOpen\(false\);/);
   assert.match(shell, /!event\.target\.closest\('\[data-menu="help"\]'\)\) setHelpOpen\(false\);/);
-  assert.match(shell, /setUserOpen\(\(value\) => !value\);\s*setNotificationOpen\(false\);\s*setHelpOpen\(false\);/);
-  // The profile menu keeps its entries including How-to guides.
+  // The bottom-left profile menu uses @tomas-tc/ui SidebarUserMenu with profile, signature, manual, guides and logout inside.
+  const userIsland = await source("app/system/tomas-ui/SidebarUserIsland.tsx");
   assert.match(
     shell,
-    /\{userOpen \? \(?\s*<div className="menu" role="menu">[\s\S]{0,600}t\("My Profile"\)[\s\S]{0,600}t\("My signature"\)[\s\S]{0,600}employeeManualLabel\(language\)[\s\S]{0,600}t\("Guide\.open"\)[\s\S]{0,600}t\("Logout"\)/,
+    /<SidebarUserIsland[\s\S]{0,600}profileLabel=\{t\("My Profile"\)\}[\s\S]{0,600}signatureLabel=\{t\("My signature"\)\}[\s\S]{0,600}manualLabel=\{employeeManualLabel\(language\)\}[\s\S]{0,600}guidesLabel=\{t\("Guide\.open"\)\}/,
+  );
+  assert.match(
+    userIsland,
+    /<SidebarUserMenu[\s\S]{0,300}onLogOut=\{onLogOut\}[\s\S]{0,600}onSelect=\{onProfile\}[\s\S]{0,600}onSelect=\{onSignature\}[\s\S]{0,600}onSelect=\{onManual\}[\s\S]{0,600}onSelect=\{onGuides\}/,
   );
   assert.match(ui, /help: \(\s*<>\s*<circle cx="12" cy="12" r="10" \/>/);
 });
