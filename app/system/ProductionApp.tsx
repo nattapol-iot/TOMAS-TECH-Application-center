@@ -30,6 +30,7 @@ import { myWorkNeedsAttention as needsAttention } from "../../lib/my-work";
 import { noticeRows, supportRowText, type NoticeRow, type SupportNotice } from "../../lib/notification-rows";
 import { BrandLockup, BrandMark } from "./Brand";
 import { IS_ENTRA_CONFIGURED, restoreAccount, signInWithMicrosoft, signOutMicrosoft } from "./auth-client";
+import { API_BASE_URL } from "./api-origin";
 import { ApiClientError, apiRequest, IS_API_CONFIGURED, loadBootstrap, saveMenuFavorites, type BootstrapData } from "./api-client";
 import { approvesPurchases, seesApprovalInbox } from "./approvers";
 import { loadApprovalInbox, summarizeApprovals, type ApprovalSummary } from "./approval-inbox-client";
@@ -1412,6 +1413,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
             name={bootstrap.user.name}
             department={bootstrap.user.department}
             role={bootstrap.user.role}
+            avatarUrl={IS_TMT_ID_MODE && IS_API_CONFIGURED ? `${API_BASE_URL}/api/v1/me/avatar` : undefined}
             collapsed={sidebarCollapsed}
             profileLabel={t("My Profile")}
             signatureLabel={t("My signature")}
