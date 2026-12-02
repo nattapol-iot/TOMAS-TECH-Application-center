@@ -2,40 +2,44 @@
 
 [Module](../modules/master.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `52ffa4f1`; generated, do not edit. [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `e6e7a138`; generated, do not edit. [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 
 | Method | Path | Source lines |
 |---|---|---|
-| GET | `/api/v1/master/employees` | 169–222 |
-| POST | `/api/v1/master/employees` | 224–243 |
-| PUT | `/api/v1/master/employees/:id` | 245–275 |
-| POST | `/api/v1/master/customers` | 277–294 |
-| PUT | `/api/v1/master/customers/:id` | 296–342 |
-| POST | `/api/v1/master/suppliers` | 344–375 |
-| POST | `/api/v1/master/inventory-items` | 377–424 |
-| POST | `/api/v1/master/engineering-rates` | 426–484 |
-| POST | `/api/v1/master/suppliers/find-or-create` | 488–537 |
-| PUT | `/api/v1/master/suppliers/:id` | 539–575 |
-| DELETE | `/api/v1/master/suppliers/:id` | 577–603 |
+| GET | `/api/v1/master/employees` | 266–381 |
+| POST | `/api/v1/master/employees` | 383–406 |
+| PUT | `/api/v1/master/employees/:id` | 408–446 |
+| POST | `/api/v1/master/customers` | 448–497 |
+| PUT | `/api/v1/master/customers/:id` | 499–587 |
+| GET | `/api/v1/master/suppliers` | 591–644 |
+| POST | `/api/v1/master/suppliers` | 646–683 |
+| POST | `/api/v1/master/inventory-items` | 685–740 |
+| POST | `/api/v1/master/engineering-rates` | 742–808 |
+| POST | `/api/v1/master/suppliers/find-or-create` | 812–873 |
+| PUT | `/api/v1/master/suppliers/:id` | 875–916 |
+| DELETE | `/api/v1/master/suppliers/:id` | 918–945 |
 
 ## Named functions
 
 | Symbol | Source | Lines |
 |---|---|---|
-| `validation` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 41–43 |
-| `requiredCode` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 45–51 |
-| `email` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 53–59 |
-| `booleanBody` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 61–64 |
-| `nonnegativeDecimal` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 66–74 |
-| `normalizedBrands` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 76–87 |
-| `employeeInput` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 89–113 |
-| `bindEmployee` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 115–124 |
-| `syncEmployeeDirectoryUser` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 126–135 |
-| `customerInput` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 137–158 |
-| `bindCustomer` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 160–166 |
-| `registerMasterRoutes` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 168–604 |
+| `filterValues` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 43–49 |
+| `filterChoices` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 51–55 |
+| `facetsOf` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 58–59 |
+| `validation` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 114–116 |
+| `requiredCode` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 118–124 |
+| `email` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 126–132 |
+| `booleanBody` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 134–137 |
+| `nonnegativeDecimal` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 139–147 |
+| `normalizedBrands` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 149–163 |
+| `employeeInput` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 165–189 |
+| `bindEmployee` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 191–208 |
+| `syncEmployeeDirectoryUser` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 210–221 |
+| `customerInput` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 223–250 |
+| `bindCustomer` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 252–263 |
+| `registerMasterRoutes` | [backend-node/src/routes/master.ts](<../../../backend-node/src/routes/master.ts>) | 265–946 |
 
 ## Direct local dependencies
 

@@ -44,6 +44,21 @@ git push tmthub --tags
 
 หรือใช้เมนู **+ → New Migration** ในหน้าเว็บเพื่อดึงจาก GitHub ทั้ง issue และ PR
 
+## Mirror จาก GitHub (Tomas-TC) อัตโนมัติ
+
+ทุก repo ใน GitHub org `Tomas-TC` เป็น **pull mirror** ใน `TMT` (read-only บน TMTHub แก้ที่ GitHub แล้วรอ sync)
+
+- Workflow **TMTHub mirror** (`.github/workflows/tmthub-mirror.yml`) รันทุกวัน 02:30 บน runner ของ Mac mini
+  และกด **Run workflow** เองได้ — script `scripts/macos/tmthub-mirror.sh`
+  - repo ใหม่บน GitHub → สร้าง mirror (private, sync ทุก 1 ชม.)
+  - mirror เดิม → ใส่ token ปัจจุบันใน remote แล้ว sync ทันที (token หมดอายุ = ทุก mirror ขึ้น `Repository not found`)
+  - repo ใน TMT ชื่อเดียวกันที่ไม่ใช่ mirror (มีงานที่ push เข้า TMTHub เอง) → **ไม่แตะ ไม่ลบ** แสดงชื่อท้าย log
+  - ข้าม `cpf-pegasus` (บน TMT คือ `cpf`) และ `alpha-ht`
+- ต้องมี repository secret **`TMTHUB_MIRROR_GITHUB_TOKEN`**: fine-grained token, Resource owner = `Tomas-TC`,
+  All repositories, สิทธิ์ **Contents: Read** และ **Metadata: Read** — ตั้งด้วย
+  `gh secret set TMTHUB_MIRROR_GITHUB_TOKEN -R pattana1902/IoT-Team-Center` (วาง token ตอนที่ถาม) เมื่อหมดอายุให้ตั้งใหม่แล้วกด Run workflow
+- แทน script เดิมใน repo `TMT/tmthub-mirror-bridge` (ใช้ credential ในเครื่องคนรัน และลบ repo ที่ไม่ใช่ mirror)
+
 ## การทำงานเบื้องหลัง (สำหรับผู้ดูแล)
 
 - Service `tmthub` และ `tmthub-backup` อยู่ใน `docker-compose.tls.yml`; Caddy เปิด site
@@ -94,10 +109,11 @@ git push tmthub --tags
 3. ถ้า path ของ share ไม่ใช่ `/volume1/IoT Department` ให้ใส่ `TMTHUB_NFS_PATH=/volumeX/IoT Department/IoT Team Center/TMTHub`
    ใน `.env` บน Mac mini (ดู path ได้ที่หน้า NFS Permissions ด้านล่าง "Mount path")
 
-**NFSv4.1 กับ v3:** deploy ลอง v4.1 ก่อนแล้วถอยไป v3 เอง ใช้ได้ทั้งคู่ (ใช้เวลา probe ไม่ถึง 1 วินาที)
+**NFSv4.1 กับ v3:** deploy ลอง v4.1 ก่อนแล้วถอยไป v3 เอง ใช้ได้ทั้งคู่ แบบที่ใช้ได้จะจำไว้ใน `~/iot-team-center/deploy-state/tmthub-nfs`
+และ deploy รอบต่อไปลองแบบนั้นก่อน (probe ครบทุกแบบใช้ราว 14 วินาที) ลบไฟล์นี้เมื่ออยากให้ probe ใหม่
 - ถ้า log ขึ้น `NFSv4.1 is not offered by the NAS; using NFSv3` แปลว่า NAS ตอบ v4 ว่า `no such file or directory`
   ทุก path รวมถึง `/` (ตรวจจาก VM เมื่อ 2026-10-27) คือ NFSv4 ยังปิดอยู่ที่ DSM
-  → **File Services → NFS → Maximum NFS protocol = NFSv4.1** แล้ว deploy ใหม่ probe จะเลือก v4.1 เอง
+  → **File Services → NFS → Maximum NFS protocol = NFSv4.1** แล้วลบ `~/iot-team-center/deploy-state/tmthub-nfs` บน Mac mini ก่อน deploy ใหม่ probe จะเลือก v4.1 เอง
 - หลังย้ายไป v4.1 ให้ทดสอบ push ที่มี delta ใหญ่ก่อน และอย่าเอา `pack.threads=1` ออกโดยไม่ได้ทดสอบ
 
 ### "The Git data underlying this repository cannot be read"

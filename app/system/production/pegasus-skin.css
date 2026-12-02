@@ -1,0 +1,340 @@
+/*
+ * Procurement in the Pegasus ERP look (owner 2026-11-19, "หน้าจัดซื้อ / PR"): BOM, Purchase Requisition and Approvals, with their
+ * dialogs and the PR sheet, are what Purchasing compares with the ERP. Built from the pegasus-design spec (DESIGN.md B.1 tokens,
+ * B.2 type, C.1.7 page header, C.1.9 panels, C.2 summary bar, C.6 empty state, D.1 button, D.2 inputs, D.5 badge, D.7 data table
+ * and grid cells, D.8 dialogs) over the app's own components, so the screens keep their behaviour and guide marks.
+ * Every rule sits under .pg-skin with --pg-* tokens (the same values as the Punchlist's .pg), so nothing reaches another screen.
+ * The app is light only, so the dark tokens are left out.
+ */
+.pg-skin {
+  --pg-background: #ffffff; --pg-foreground: hsl(0 0% 3.9%);
+  --pg-primary: hsl(205 100% 38%); --pg-primary-fg: #ffffff;
+  --pg-muted: hsl(0 0% 96.1%); --pg-muted-fg: hsl(0 0% 45.1%);
+  --pg-accent: hsl(205 100% 96%); --pg-accent-fg: hsl(0 0% 9%);
+  --pg-destructive: hsl(1 77% 55%);
+  --pg-border: hsl(0 0% 92.8%); --pg-input: hsl(0 0% 89.8%); --pg-ring: hsl(205 100% 38%);
+  --pg-sidebar-border: hsl(0 0% 91%);
+  --pg-emerald-fg: #047857; --pg-red-fg: #b91c1c; --pg-amber-fg: #b45309; --pg-slate-fg: #334155; --pg-violet-fg: #6d28d9; --pg-pink-fg: #be185d;
+  --pg-success-bg: rgb(16 185 129 / 0.10); --pg-danger-bg: rgb(239 68 68 / 0.10); --pg-warning-bg: rgb(245 158 11 / 0.10);
+  --pg-neutral-bg: rgb(100 116 139 / 0.15); --pg-violet-bg: rgb(139 92 246 / 0.10); --pg-pink-bg: rgb(236 72 153 / 0.10);
+  --pg-scrim: rgb(0 0 0 / 0.6);
+  --pg-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --pg-divider: color-mix(in srgb, var(--pg-sidebar-border) 70%, transparent);
+  --pg-row-line: color-mix(in srgb, var(--pg-sidebar-border) 40%, transparent);
+  --pg-primary-10: color-mix(in srgb, var(--pg-primary) 10%, transparent);
+  --pg-row-hover: color-mix(in srgb, var(--pg-muted) 40%, var(--pg-background));
+  --pg-focus: 0 0 0 2px var(--pg-background), 0 0 0 4px var(--pg-ring);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  color: var(--pg-foreground);
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+}
+
+/* Page header (C.1.7): 18px title on a 36px line, actions right-aligned with the primary one right-most. */
+.pg-skin .page-header { align-items: center; gap: 12px; }
+.pg-skin .page-header .eyebrow { display: none; }
+.pg-skin .page-header h1 { font-size: 18px; font-weight: 600; line-height: 36px; letter-spacing: 0; }
+.pg-skin .page-sub { margin-top: 0; color: var(--pg-muted-fg); font-size: 14px; }
+.pg-skin .page-actions { margin-left: auto; gap: 8px; }
+
+/* Buttons (D.1). The app's ghost and default buttons are the ERP's outline; success is the one filled primary action of a row. */
+.pg-skin .btn { height: 36px; gap: 8px; padding: 0 16px; border: 1px solid transparent; border-radius: 6px; font-size: 14px; font-weight: 500; letter-spacing: inherit; transition: background-color 150ms var(--pg-ease), color 150ms var(--pg-ease); }
+.pg-skin .btn .icon { font-size: 16px; }
+.pg-skin .btn:disabled { opacity: 0.5; }
+.pg-skin .btn:focus-visible, .pg-skin .pg-act:focus-visible, .pg-skin .pg-doclink:focus-visible, .pg-skin .pg-cell:focus-visible { outline: none; box-shadow: var(--pg-focus); }
+.pg-skin .btn.primary, .pg-skin .btn.success { background: var(--pg-primary); color: var(--pg-primary-fg); box-shadow: 0 1px 3px rgb(0 0 0 / 0.1); }
+.pg-skin .btn.primary:hover:not(:disabled), .pg-skin .btn.success:hover:not(:disabled) { background: color-mix(in srgb, var(--pg-primary) 90%, var(--pg-background)); }
+.pg-skin .btn.ghost, .pg-skin .btn.default { border-color: var(--pg-input); background: var(--pg-background); color: var(--pg-foreground); box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); }
+.pg-skin .btn.ghost:hover:not(:disabled), .pg-skin .btn.default:hover:not(:disabled) { border-color: var(--pg-input); background: var(--pg-accent); color: var(--pg-accent-fg); }
+.pg-skin .btn.danger, .pg-skin .btn.warn { border-color: transparent; background: transparent; color: var(--pg-destructive); box-shadow: none; }
+.pg-skin .btn.danger:hover:not(:disabled), .pg-skin .btn.warn:hover:not(:disabled) { background: var(--pg-danger-bg); }
+.pg-skin .btn.sm { height: 32px; gap: 6px; padding: 0 12px; font-size: 12px; }
+.pg-skin .btn.sm .icon { font-size: 14px; }
+.pg-skin .table-actions { gap: 4px; }
+
+/* Row actions (D.7): quiet 32px icon buttons in the Actions column on the left; the name shows on hover. */
+.pg-skin .pg-acts { width: 1%; text-align: center; }
+.pg-skin .pg-acts .table-actions { justify-content: center; flex-wrap: nowrap; }
+.pg-skin .pg-act { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--pg-muted-fg); font-size: 16px; cursor: pointer; transition: background-color 150ms var(--pg-ease), color 150ms var(--pg-ease); }
+.pg-skin .pg-act:hover:not(:disabled) { background: var(--pg-accent); color: var(--pg-foreground); }
+.pg-skin .pg-act.danger:hover:not(:disabled) { background: none; color: var(--pg-destructive); }
+.pg-skin .pg-act:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* A document number opens its record (0.2). */
+.pg-skin .pg-doclink { padding: 0; border: 0; border-radius: 3px; background: none; color: var(--pg-primary); font: inherit; font-weight: 500; cursor: pointer; }
+.pg-skin .pg-doclink:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+/* Summary bar (C.2) used as the status filter: every cell counts its status and sets the filter. */
+.pg-skin .pg-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--pg-divider); border-radius: 8px; background: var(--pg-divider); }
+.pg-skin .pg-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 16px; border: 0; background: var(--pg-background); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color 150ms var(--pg-ease); }
+.pg-skin .pg-cell:hover, .pg-skin .pg-cell[aria-pressed="true"] { background: var(--pg-accent); }
+.pg-skin .pg-cell-label { font-size: 14px; font-weight: 600; }
+.pg-skin .pg-cell-value { margin-top: auto; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pg-skin .pg-cell[aria-pressed="true"] .pg-cell-value { color: var(--pg-primary); }
+/* KPI cards inside these screens read as the same summary bar. */
+.pg-skin .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--pg-divider); border-radius: 8px; background: var(--pg-divider); }
+.pg-skin .kpi { align-items: stretch; padding: 10px 16px; border: 0; border-radius: 0; background: var(--pg-background); box-shadow: none; }
+.pg-skin .kpi-icon { display: none; }
+.pg-skin .kpi-body { gap: 2px; width: 100%; }
+.pg-skin .kpi-label { color: var(--pg-foreground); font-size: 14px; font-weight: 600; }
+.pg-skin .kpi-value { margin-top: auto; font-size: 16px; font-weight: 600; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.pg-skin .kpi-note { color: var(--pg-muted-fg); font-size: 12px; }
+@media (min-width: 1024px) {
+  .pg-skin .pg-summary, .pg-skin .kpi-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+}
+
+/* Toolbar: one search box and the refresh, on the canvas rather than in a card (0.3). */
+.pg-skin .toolbar { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; gap: 8px; }
+.pg-skin .search-field { flex: 0 1 320px; min-width: 220px; height: 36px; gap: 8px; padding: 0 10px; border-color: var(--pg-input); border-radius: 6px; background: var(--pg-background); }
+.pg-skin .search-field:focus-within { border-color: var(--pg-input); background: var(--pg-background); box-shadow: var(--pg-focus); }
+.pg-skin .search-field > .icon { color: var(--pg-muted-fg); font-size: 16px; }
+.pg-skin .search-field input { font-size: 14px; }
+.pg-skin .search-field input::placeholder { color: var(--pg-muted-fg); }
+.pg-skin .toolbar > input { flex: 0 1 320px; min-width: 220px; height: 36px; padding: 0 12px; border: 1px solid var(--pg-input); border-radius: 6px; background: var(--pg-background); color: var(--pg-foreground); font-size: 14px; }
+.pg-skin .toolbar > input:focus { outline: none; box-shadow: var(--pg-focus); }
+.pg-skin .select-field select { height: 36px; padding: 0 30px 0 12px; border-color: var(--pg-input); border-radius: 6px; color: var(--pg-foreground); font-size: 14px; font-weight: 400; box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); }
+
+/* Filter chips (the PR sheet's budget by module) as the ERP's pill switcher: outline when idle, a primary tint when chosen. */
+.pg-skin .filter-chip { height: 28px; gap: 6px; padding: 0 10px; border-color: var(--pg-input); background: var(--pg-background); color: var(--pg-foreground); font-size: 12px; font-weight: 500; }
+.pg-skin .filter-chip:hover:not(:disabled) { border-color: var(--pg-input); background: var(--pg-accent); }
+.pg-skin .filter-chip:focus-visible { outline: none; box-shadow: var(--pg-focus); }
+.pg-skin .filter-chip.active { border-color: transparent; background: var(--pg-primary-10); color: var(--pg-primary); font-weight: 600; }
+.pg-skin .filter-chip.amber { color: var(--pg-amber-fg); }
+.pg-skin .filter-chip.red { color: var(--pg-red-fg); }
+.pg-skin .filter-chip.amber.active { background: var(--pg-warning-bg); color: var(--pg-amber-fg); }
+.pg-skin .filter-chip.red.active { background: var(--pg-danger-bg); color: var(--pg-red-fg); }
+
+/* Fields and grid inputs (D.2): label above, 36px controls, a blue focus ring and no red borders. */
+.pg-skin .field { gap: 6px; }
+.pg-skin .field label { color: var(--pg-foreground); font-size: 14px; font-weight: 500; }
+.pg-skin .field small { color: var(--pg-muted-fg); font-size: 12px; }
+.pg-skin .field :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+.pg-skin .overlay-body > select, .pg-skin .info-strip select {
+  min-height: 36px; padding: 6px 12px; border: 1px solid var(--pg-input); border-radius: 6px; background: var(--pg-background); color: var(--pg-foreground); font-size: 14px;
+}
+.pg-skin .field textarea { box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); }
+.pg-skin .field :is(input, select, textarea):focus, .pg-skin .info-strip select:focus { border-color: var(--pg-input); outline: none; box-shadow: var(--pg-focus); }
+.pg-skin .field input:read-only { background: color-mix(in srgb, var(--pg-muted) 50%, var(--pg-background)); color: var(--pg-foreground); }
+.pg-skin :is(input, select, textarea)::placeholder { color: var(--pg-muted-fg); }
+.pg-skin input[type="checkbox"] { accent-color: var(--pg-primary); width: 16px; height: 16px; }
+/* The PR sheet's lines as an ERP line grid (D.7 grid cells): fixed columns so nothing runs past the frame, hairlines between
+   cells, and a control that fills its cell with the focus ring inside it. Narrower than its columns, the frame scrolls sideways. */
+.pg-skin .pr-plan-table { table-layout: fixed; min-width: 1326px; border-collapse: collapse; }
+.pg-skin .pr-plan-table th { padding: 8px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pg-skin .pr-plan-table td { height: 40px; padding: 10px; vertical-align: top; white-space: normal; overflow-wrap: anywhere; line-height: 20px; }
+.pg-skin .pr-plan-table :is(th, td) + :is(th, td) { border-left: 1px solid var(--pg-row-line); }
+.pg-skin .pr-plan-table .pg-check { padding: 12px 0 0; text-align: center; }
+.pg-skin .pr-plan-table th.pg-check { padding-top: 8px; }
+/* A cell that takes typing carries a faint tint, so it reads apart from the BOM's own values. */
+.pg-skin .pr-plan-table td.pg-in { padding: 0; background: color-mix(in srgb, var(--pg-accent) 40%, var(--pg-background)); }
+.pg-skin .pr-plan-table tr.row-muted td.pg-in { background: none; }
+.pg-skin .pr-plan-table td.pg-in :is(input, select) { display: block; width: 100%; min-width: 0; height: 40px; margin: 0; padding: 0 10px; border: 0; border-radius: 0; background: transparent; color: var(--pg-foreground); font: inherit; font-size: 14px; outline: none; }
+.pg-skin .pr-plan-table td.pg-in select { padding: 0 6px; cursor: pointer; }
+.pg-skin .pr-plan-table td.pg-in :is(input, select):focus { background: var(--pg-background); box-shadow: inset 0 0 0 2px var(--pg-ring); }
+.pg-skin .pr-plan-table td.pg-in :is(input, select):disabled { color: var(--pg-muted-fg); cursor: not-allowed; }
+.pg-skin .pr-plan-table td.pg-in input[type="number"] { text-align: right; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+.pg-skin .pr-plan-table td.pg-in input[type="number"]::-webkit-outer-spin-button, .pg-skin .pr-plan-table td.pg-in input[type="number"]::-webkit-inner-spin-button { margin: 0; -webkit-appearance: none; }
+.pg-skin .pr-plan-table td.pg-in > small { padding: 0 10px 8px; }
+/* The quantity with what the BOM still needs beside it, on one line. */
+.pg-skin .pr-plan-table .pg-qty { display: flex; align-items: center; }
+.pg-skin .pr-plan-table .pg-qty input { flex: 1 1 auto; }
+.pg-skin .pr-plan-table .pg-qty small { display: inline; flex: none; padding: 0 10px 0 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pg-skin .pr-plan-table td.pg-acts { width: auto; padding: 4px 0 0 3px; text-align: left; white-space: nowrap; }
+.pg-skin .red-text { color: var(--pg-red-fg); }
+
+/* Panels hold the page tables (C.1.9, D.7): white, a soft divider edge, 12px corners. */
+.pg-skin .panel { border-color: var(--pg-divider); border-radius: 12px; background: var(--pg-background); box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); }
+.pg-skin .panel-head { align-items: center; padding: 12px 16px; border-bottom-color: var(--pg-divider); }
+.pg-skin .panel-head h2 { color: var(--pg-foreground); font-size: 14px; font-weight: 600; letter-spacing: 0; }
+.pg-skin .panel-head p { margin-top: 0; color: var(--pg-muted-fg); font-size: 13px; }
+.pg-skin .panel-body { padding: 16px; }
+.pg-skin .panel-body.flush { padding: 0; }
+
+/* Data table (D.7). */
+.pg-skin table { font-size: 14px; }
+.pg-skin thead th { padding: 8px 12px; border-bottom: 1px solid var(--pg-divider); background: var(--pg-background); color: var(--pg-muted-fg); font-size: 12px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
+.pg-skin tbody td { padding: 8px 12px; border-bottom: 1px solid var(--pg-row-line); color: var(--pg-foreground); }
+.pg-skin tbody tr:hover td { background: var(--pg-row-hover); }
+.pg-skin tbody tr.row-muted td { color: var(--pg-muted-fg); }
+.pg-skin td strong { color: var(--pg-foreground); font-weight: 500; }
+.pg-skin td small { display: block; color: var(--pg-muted-fg); font-size: 12px; }
+.pg-skin .cell-primary strong { font-size: 14px; font-weight: 500; }
+.pg-skin .cell-primary span { color: var(--pg-muted-fg); font-size: 12px; }
+.pg-skin td.num, .pg-skin th.num { font-variant-numeric: tabular-nums; }
+/* Tables inside a dialog are embedded ones: a framed box with a muted header in normal case. */
+.pg-skin .overlay-body > .table-wrap { border: 1px solid var(--pg-divider); border-radius: 6px; }
+.pg-skin .overlay-body thead th { background: var(--pg-muted); letter-spacing: 0.02em; text-transform: none; }
+.pg-skin .overlay-body .panel { box-shadow: none; border-radius: 8px; }
+
+/* Badges (D.5): pills with a 10% tint. The app's tones map onto the ERP's; .pg-* carry the ERP's status meanings. */
+.pg-skin .badge { gap: 4px; padding: 2px 8px; border: 1px solid transparent; font-size: 12px; font-weight: 500; line-height: 16px; }
+.pg-skin .badge.pg-outline { border-color: var(--pg-border); background: var(--pg-background); color: var(--pg-foreground); }
+.pg-skin .badge.blue, .pg-skin .badge.pg-soft { border-color: transparent; background: var(--pg-primary-10); color: var(--pg-primary); }
+.pg-skin .badge.amber, .pg-skin .badge.pg-warning { border-color: transparent; background: var(--pg-warning-bg); color: var(--pg-amber-fg); }
+.pg-skin .badge.violet, .pg-skin .badge.pg-violet { border-color: transparent; background: var(--pg-violet-bg); color: var(--pg-violet-fg); }
+.pg-skin .badge.pg-pink { border-color: transparent; background: var(--pg-pink-bg); color: var(--pg-pink-fg); }
+.pg-skin .badge.green, .pg-skin .badge.pg-success { border-color: transparent; background: var(--pg-success-bg); color: var(--pg-emerald-fg); }
+.pg-skin .badge.red, .pg-skin .badge.pg-danger { border-color: transparent; background: var(--pg-danger-bg); color: var(--pg-red-fg); }
+.pg-skin .badge.slate, .pg-skin .badge.pg-neutral { border-color: transparent; background: var(--pg-neutral-bg); color: var(--pg-slate-fg); }
+
+/* Empty state (C.6): a dashed box with one short line, no icon. */
+.pg-skin .empty { gap: 4px; margin: 12px; padding: 32px; border: 1px dashed var(--pg-divider); border-radius: 8px; color: var(--pg-muted-fg); font-size: 14px; }
+.pg-skin .empty-icon { display: none; }
+.pg-skin .empty strong { color: var(--pg-foreground); font-size: 14px; font-weight: 500; }
+.pg-skin .empty p { color: var(--pg-muted-fg); font-size: 14px; }
+
+/* Messages: an error reads like the ERP's error bubble, a note like its tinted strip. */
+.pg-skin .callout { border-radius: 8px; border-color: var(--pg-divider); background: var(--pg-background); color: var(--pg-foreground); font-size: 14px; }
+.pg-skin .callout.danger { border-color: color-mix(in srgb, var(--pg-destructive) 40%, transparent); background: var(--pg-background); color: var(--pg-foreground); box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); }
+.pg-skin .callout.danger > .icon { color: var(--pg-destructive); }
+.pg-skin .callout.warning { border-color: transparent; background: var(--pg-warning-bg); color: var(--pg-amber-fg); }
+.pg-skin .callout.success { border-color: transparent; background: var(--pg-success-bg); color: var(--pg-emerald-fg); }
+.pg-skin .info-strip { border-color: transparent; border-radius: 8px; background: var(--pg-accent); color: var(--pg-foreground); font-size: 14px; }
+.pg-skin .info-strip.amber { border-color: transparent; background: var(--pg-warning-bg); color: var(--pg-amber-fg); }
+.pg-skin .info-strip.red { border-color: transparent; background: var(--pg-danger-bg); color: var(--pg-red-fg); }
+.pg-skin .info-strip.green { border-color: transparent; background: var(--pg-success-bg); color: var(--pg-emerald-fg); }
+.pg-skin a { color: var(--pg-primary); }
+
+/* Pagination (D.7). */
+.pg-skin .pagination { gap: 12px; padding: 10px 12px; font-size: 14px; }
+.pg-skin .pagination-info { color: var(--pg-muted-fg); font-size: 14px; }
+.pg-skin .pagination-info strong { color: var(--pg-foreground); font-weight: 500; }
+.pg-skin .pager-btn { height: 32px; min-width: 32px; border: 1px solid var(--pg-input); border-radius: 6px; background: var(--pg-background); color: var(--pg-foreground); font-size: 12px; font-weight: 500; }
+.pg-skin .pager-btn:hover:not(:disabled) { border-color: var(--pg-input); background: var(--pg-accent); color: var(--pg-accent-fg); }
+.pg-skin .pager-btn.page.active { border-color: var(--pg-primary); background: var(--pg-primary); color: var(--pg-primary-fg); }
+
+/* Dialogs (D.8): divided header and footer, only the body scrolls, buttons right-aligned with the primary one last. */
+.pg-skin .overlay { background: var(--pg-scrim); backdrop-filter: none; animation: pg-fade 250ms var(--pg-ease); }
+.pg-skin .modal { max-height: 90vh; border: 1px solid var(--pg-border); border-radius: 8px; background: var(--pg-background); box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1); animation: pg-pop 250ms var(--pg-ease); }
+.pg-skin .overlay-head { padding: 16px 24px; border-bottom-color: var(--pg-divider); }
+.pg-skin .overlay-head h2 { font-size: 18px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; }
+.pg-skin .overlay-head p { margin-top: 6px; color: var(--pg-muted-fg); font-size: 14px; }
+.pg-skin .overlay-head .icon-btn { width: 28px; height: 28px; border-radius: 4px; background: none; color: var(--pg-foreground); opacity: 0.7; }
+.pg-skin .overlay-head .icon-btn:hover { background: none; opacity: 1; }
+.pg-skin .overlay-body { padding: 16px 24px; }
+/* A dialog opened from this one (reserve stock from a BOM) is fixed to the viewport, so it takes no gap. */
+.pg-skin .overlay-body > :not(.overlay) + :not(.overlay) { margin-top: 12px; }
+.pg-skin .overlay-foot { justify-content: flex-end; padding: 16px 24px; border-top-color: var(--pg-divider); background: var(--pg-background); }
+@keyframes pg-fade { from { opacity: 0; } }
+@keyframes pg-pop { from { opacity: 0; scale: 0.96; } }
+@media (prefers-reduced-motion: reduce) {
+  .pg-skin .overlay, .pg-skin .modal { animation: none; }
+  .pg-skin .btn, .pg-skin .pg-act, .pg-skin .pg-cell { transition: none; }
+}
+
+/* Tabs (D.6): underline tabs on the canvas, the count as a neutral pill that turns primary on the active tab. */
+.pg-skin .tabs { gap: 24px; border-bottom-color: var(--pg-divider); }
+.pg-skin .tab { gap: 6px; margin-bottom: -1px; padding: 4px 4px 10px; color: var(--pg-muted-fg); font-size: 14px; font-weight: 500; transition: color 150ms var(--pg-ease); }
+.pg-skin .tab:hover { color: var(--pg-foreground); }
+.pg-skin .tab.active { border-bottom-color: var(--pg-primary); color: var(--pg-foreground); font-weight: 500; }
+.pg-skin .tab:focus-visible { outline: none; box-shadow: var(--pg-focus); }
+.pg-skin .tab em { min-width: 20px; padding: 2px 6px; background: rgb(0 0 0 / 0.07); color: var(--pg-muted-fg); font-size: 12px; font-weight: 500; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+.pg-skin .tab.active em { background: var(--pg-primary-10); color: var(--pg-primary); }
+
+/* The PR sheet's paste box: rows copied from Excel land here, or in any cell of the table. */
+.pg-skin .pr-paste { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.pg-skin .pr-paste textarea { width: 100%; min-height: 56px; padding: 10px 12px; border: 1px dashed var(--pg-input); border-radius: 8px; background: color-mix(in srgb, var(--pg-accent) 50%, var(--pg-background)); color: var(--pg-foreground); font: inherit; resize: none; cursor: text; }
+.pg-skin .pr-paste textarea:focus { border-color: var(--pg-primary); outline: none; box-shadow: var(--pg-focus); }
+.pg-skin .pr-paste small { color: var(--pg-muted-fg); font-size: 12px; }
+.pg-skin .callout select { height: 32px; margin-left: auto; padding: 0 8px; border: 1px solid var(--pg-input); border-radius: 6px; background: var(--pg-background); color: var(--pg-foreground); font-size: 14px; }
+/* The PR sheet's toolbar holds seven actions: tighter buttons and a shorter search keep it on one row at desktop width. */
+.pg-skin .panel .toolbar .btn { padding: 0 12px; }
+.pg-skin .panel .toolbar .search-field { flex: 1 1 200px; min-width: 180px; max-width: 320px; }
+
+/* Blocks inside a panel (the PR sheet's fields, toolbar, chips, tables and totals) keep one gap between them. */
+.pg-skin .panel-body:not(.flush) > * + * { margin-top: 12px; }
+/* A table standing in a panel among other blocks is an embedded one: framed, with a muted header in normal case. */
+.pg-skin .panel-body:not(.flush) > .table-wrap { border: 1px solid var(--pg-divider); border-radius: 8px; background: var(--pg-background); }
+.pg-skin .panel-body:not(.flush) > .table-wrap thead th { background: var(--pg-muted); letter-spacing: 0.02em; text-transform: none; }
+
+/* The estimate's lines beside the PR sheet, for reference: a framed list, short enough to leave the sheet in view. */
+.pg-skin .pr-estimate { border: 1px solid var(--pg-divider); border-radius: 8px; background: var(--pg-background); overflow: hidden; }
+.pg-skin .pr-estimate-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 12px; border-bottom: 1px solid var(--pg-divider); background: var(--pg-muted); }
+.pg-skin .pr-estimate-head strong { font-size: 14px; font-weight: 600; }
+.pg-skin .pr-estimate-head small { color: var(--pg-muted-fg); font-size: 12px; }
+.pg-skin .pr-estimate-head .spacer { flex: 1 1 auto; }
+.pg-skin .pr-estimate .table-wrap { max-height: 232px; }
+.pg-skin .pr-estimate thead th { background: var(--pg-background); letter-spacing: 0.02em; text-transform: none; }
+.pg-skin .pr-estimate td.wrap { white-space: normal; overflow-wrap: anywhere; }
+.pg-skin .pr-estimate .pg-acts .btn { height: 28px; padding: 0 10px; }
+.pg-skin .pr-plan-table td .muted { font-size: 12px; }
+
+/* The sheet's last line adds a row: quiet until pointed at, as wide as the table. */
+.pg-skin .pr-plan-table tfoot td { height: auto; padding: 0; border-top: 1px solid var(--pg-row-line); }
+.pg-skin .pr-add-line { display: flex; align-items: center; gap: 6px; width: 100%; height: 36px; padding: 0 12px; border: 0; background: none; color: var(--pg-muted-fg); font: inherit; font-size: 14px; cursor: pointer; }
+.pg-skin .pr-add-line:hover { background: var(--pg-accent); color: var(--pg-foreground); }
+/* Where the request stands, on top of the sheet: its lines, what to fix, who approves in turn, the ERP, then the total. Steps
+   are chevrons; one that is done is green, one that holds the request up is red, the rest wait in grey. */
+.pg-skin .pr-pipe { display: flex; gap: 0; min-width: 0; margin: 0; padding: 0; overflow-x: auto; list-style: none; }
+.pg-skin .pr-pipe > li { position: relative; display: flex; flex: 1 1 0; flex-direction: column; justify-content: center; gap: 1px; min-width: 130px; margin-left: -5px;
+  padding: 6px 16px 6px 24px; background: var(--pg-muted); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%); }
+.pg-skin .pr-pipe > li:first-child { margin-left: 0; padding-left: 14px; border-radius: 8px 0 0 8px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); }
+.pg-skin .pr-pipe > li:last-child { flex: 1.2 1 0; padding-right: 14px; border-radius: 0 8px 8px 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 12px 50%); }
+.pg-skin .pr-pipe :is(span, strong, small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pg-skin .pr-pipe span { color: var(--pg-muted-fg); font-size: 12px; font-weight: 600; }
+.pg-skin .pr-pipe strong { color: var(--pg-foreground); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pg-skin .pr-pipe small { color: var(--pg-muted-fg); font-size: 11px; }
+.pg-skin .pr-pipe > li.on { background: var(--pg-accent); }
+.pg-skin .pr-pipe > li.ok { background: var(--pg-success-bg); }
+.pg-skin .pr-pipe > li.ok strong { color: var(--pg-emerald-fg); }
+.pg-skin .pr-pipe > li.bad { background: var(--pg-danger-bg); }
+.pg-skin .pr-pipe > li.bad strong { color: var(--pg-red-fg); }
+.pg-skin .pr-pipe > li.total { background: var(--pg-accent); }
+.pg-skin .pr-pipe > li.total strong { color: var(--pg-primary); font-size: 16px; }
+/* The request's header on one line where the screen allows: the BOM and the Unit take the room, the short fields keep their
+   width, the purpose fills what is left; a narrow screen wraps it. */
+.pg-skin .pr-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 12px; }
+.pg-skin .pr-head > .field { flex: 1 1 180px; min-width: 0; }
+.pg-skin .pr-head > [data-guide="pr.bom"] { flex: 2.4 1 320px; }
+.pg-skin .pr-head > [data-guide="pr.unit"] { flex: 1.8 1 240px; }
+.pg-skin .pr-head > [data-guide="pr.priority"] { flex: 0 0 120px; }
+.pg-skin .pr-head > [data-guide="pr.required"] { flex: 0 0 160px; }
+.pg-skin .pr-head > [data-guide="pr.department"] { flex: 1 1 170px; }
+.pg-skin .pr-head > [data-guide="pr.purpose"] { flex: 2 1 260px; }
+/* The PR-Form's own columns widen the sheet, which then scrolls sideways; a part sits indented under the line it belongs to. */
+.pg-skin .pr-plan-table.with-form { min-width: 1986px; }
+.pg-skin .pr-plan-table tr.pr-part > td:nth-child(3) { padding-left: 26px; box-shadow: inset 3px 0 0 var(--pg-primary-10); }
+.pg-skin .pr-plan-table tr.pr-part > td.pg-in:nth-child(3) input { padding-left: 16px; }
+.pg-skin table:not(.pr-plan-table) tr.pr-part > td:nth-child(2) { padding-left: 26px; box-shadow: inset 3px 0 0 var(--pg-primary-10); }
+.pg-skin .pr-part-of { display: block; color: var(--pg-primary); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+.pg-skin .pg-act.on { background: var(--pg-primary-10); color: var(--pg-primary); }
+.pg-skin .pr-add-line:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--pg-ring); }
+
+/* The BOM's lines: a filter by module and section above them, and a tick column for the lines a PR should start with. */
+.pg-skin .toolbar > select { height: 36px; max-width: 240px; padding: 0 28px 0 10px; border: 1px solid var(--pg-input); border-radius: 6px; background-color: var(--pg-background); color: var(--pg-foreground); font: inherit; font-size: 14px; }
+.pg-skin .toolbar > select:focus { outline: none; box-shadow: var(--pg-focus); }
+.pg-skin .toolbar > .muted { font-size: 12px; color: var(--pg-muted-fg); }
+.pg-skin :is(th, td).pg-check { width: 36px; padding-left: 12px; padding-right: 0; text-align: center; }
+.pg-skin .pg-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--pg-primary); cursor: pointer; }
+
+/* What the ERP did with a line (status, then each PR / PO it was ordered on): it wraps instead of pushing the table off its frame. */
+.pg-skin td.pg-line-erp { min-width: 220px; white-space: normal; overflow-wrap: anywhere; }
+
+/* A project's Units in its BOM: the add / edit form in one wrapping row, and the Unit's budget line on the PR sheet. */
+.pg-skin .pr-unit-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; padding: 12px; border-bottom: 1px solid var(--pg-divider); background: var(--pg-muted); }
+.pg-skin .pr-unit-form label { display: flex; flex-direction: column; gap: 4px; min-width: 150px; font-size: 12px; color: var(--pg-muted-fg); }
+.pg-skin .pr-unit-form label.wide { flex: 1 1 220px; }
+.pg-skin .pr-unit-form label.check { flex-direction: row; align-items: center; gap: 6px; min-width: 0; height: 36px; color: var(--pg-foreground); font-size: 13px; }
+.pg-skin .pr-unit-form :is(input:not([type="checkbox"]), select) { height: 36px; padding: 0 10px; border: 1px solid var(--pg-input); border-radius: 6px; background: var(--pg-background); color: var(--pg-foreground); font: inherit; font-size: 14px; }
+.pg-skin .pr-unit-form :is(input, select):focus { outline: none; box-shadow: var(--pg-focus); }
+.pg-skin .pr-unit-form :is(input, select):disabled { color: var(--pg-muted-fg); background: var(--pg-muted); }
+.pg-skin .pr-unit-form .actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.pg-skin .pr-unit-empty { margin: 0; padding: 12px; font-size: 13px; }
+.pg-skin .pr-unit-budget { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 8px 12px; border: 1px solid var(--pg-divider); border-radius: 8px; background: var(--pg-muted); font-size: 13px; }
+.pg-skin .pr-unit-budget.over { border-color: var(--pg-destructive); color: var(--pg-destructive); background: color-mix(in srgb, var(--pg-destructive) 8%, var(--pg-background)); }
+.pg-skin .pr-unit-budget small { flex-basis: 100%; font-size: 12px; }
+
+/* The requester's reason for going over budget, asked on the sheet before the request can be sent. */
+.pg-skin .pr-over-reason { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--pg-divider); border-radius: 8px; background: var(--pg-background); }
+.pg-skin .pr-over-reason.missing { border-color: var(--pg-destructive); }
+.pg-skin .pr-over-reason > span { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--pg-destructive); }
+.pg-skin .pr-over-reason textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--pg-input); border-radius: 6px; background: var(--pg-background); color: var(--pg-foreground); font: inherit; font-size: 14px; resize: vertical; }
+.pg-skin .pr-over-reason textarea:focus { outline: none; box-shadow: var(--pg-focus); }
+
+/* Under a Unit's row: its requests, set back a little; and the line that adds every Unit up. */
+.pg-skin tr.pr-unit-request td { background: var(--pg-muted); font-size: 13px; }
+.pg-skin tr.pr-unit-total td { border-top: 2px solid var(--pg-divider); }

@@ -31,7 +31,7 @@ develop ────────────────────────
 1. `git checkout develop && git pull`
 2. `git checkout -b feature/YYYYMMDD-description`
 3. Work, commit, push.
-4. Open PR → `develop`. CI (`ci.yml` + `integration.yml`) must pass.
+4. Open PR → `develop`. CI (`ci.yml`) must pass.
 5. Merge to `develop` (squash or merge commit — team preference).
 6. When `develop` is ready to ship, open PR `develop → main`.
 7. 1 approving review + all checks pass → merge → deploy workflow fires.
@@ -71,7 +71,7 @@ Types: `feat` · `fix` · `hotfix` · `chore` · `docs` · `refactor` · `test`
 **`main`**
 - Require PR before merging
 - Require 1 approving review
-- Require status checks: `lint-typecheck-test`, `backend-compile`, `docker-build`, `sql-integration`
+- Require status checks: `lint-typecheck-test`, `backend-compile`, `docker-build`, `node-sql-integration`
 - Block direct pushes (including admins)
 
 **`develop`**
@@ -83,6 +83,5 @@ Types: `feat` · `fix` · `hotfix` · `chore` · `docs` · `refactor` · `test`
 
 | Workflow | Triggers | Jobs |
 |----------|----------|------|
-| `ci.yml` | All PRs + pushes to `develop`, `feature/**`, `hotfix/**` | Lint/typecheck/test · Backend compile |
-| `integration.yml` | PRs to `main` or `develop` only | Docker build · SQL integration |
-| `deploy.yml` | Push to `main` | Deploy (manual approval gate in GitHub Environment) |
+| `ci.yml` | All PRs + pushes to `main`, `develop`, `feature/**`, `hotfix/**`, `release/**` | Every job is placed by `pick-runner` (Mac runner `iot-ci` when online, else `ubuntu-24.04`). Lint/typecheck/test · Backend compile on every trigger; Docker build · Node SQL integration on PRs to `main` or `develop` and manual runs only |
+| `deploy.yml` | CI (`workflow_run`) succeeds for a push to `main`; manual dispatch | Deploy to the Mac mini runner `iot-team-center-macmini` in the `production` environment (branch policy only, no required reviewer: merging the PR is the approval) |

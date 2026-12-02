@@ -6,17 +6,15 @@ const root = new URL("../", import.meta.url);
 const source = (path) => readFile(new URL(path, root), "utf8");
 
 test("Copy Previous Estimate sends the whole selection to one server transaction", async () => {
-  const [screen, client, app] = await Promise.all([
-    source("app/system/production/EstimateScreens.tsx"),
-    source("app/system/api-client.ts"),
-    source("backend-node/src/app.ts"),
-  ]);
+  const [screen, client, app] = await Promise.all([source("app/system/production/EstimateScreens.tsx"), source("app/system/api-client.ts"), source("backend-node/src/app.ts")]);
   assert.match(client, /apiRequest<EstimateCopyResult>\(`\/api\/v1\/estimates\/\$\{estimateId\}\/copy-from`, \{ method: "POST"/);
   assert.match(app, /registerEstimateCopyRoutes\(app, config, database, users\);/);
   // The copy tool is the one that was already there, now a tab of the add-items dialog, calling the transactional endpoint.
   assert.match(screen, /\["copy", "copy", "คัดลอกจาก Estimate"/);
-  assert.match(screen, /onSwitch=\{\(next\) => \{ setAddSource\(next\); setAddSwitched\(true\); setTool\(next\); \}\}/);
-  assert.match(screen, /tool === "copy" \? <CopyPreviousEstimateModal/);
+  assert.match(screen, /onSwitch=\{\(next\) => \{\s*setAddSwitched\(true\);\s*setTool\(next\);\s*\}\}/);
+  // The tab's one Add menu opens the copy tool too (UX audit 2026-11-28).
+  assert.match(screen, /const pickAdd = \(source: MaterialAddSource, target: AddItemsTarget \| null\) => \{/);
+  assert.match(screen, /tool === "copy" \? \(\s*<CopyPreviousEstimateModal/);
   assert.match(screen, /copyEstimateContent\(estimateId, \{ \.\.\.input, estimateRowVersion: workspace\.header\.rowVersion, ownerId: workspace\.header\.ownerId \}\)/);
   // The per-line loop must not be how a copy is written any more.
   const copyHandler = screen.slice(screen.indexOf("onCopyFrom={async"), screen.indexOf("onEdit={(line) => { setCostSeed({}); setCostEditor(line); }}"));
@@ -77,10 +75,7 @@ test("a copy carries provenance and classification but never approval state or a
 });
 
 test("internal labour is re-rated from the live master, so a copy cannot import historical rates", async () => {
-  const [route, workspaceWrite] = await Promise.all([
-    source("backend-node/src/routes/estimate-copy.ts"),
-    source("backend-node/src/routes/estimate-workspace-write.ts"),
-  ]);
+  const [route, workspaceWrite] = await Promise.all([source("backend-node/src/routes/estimate-copy.ts"), source("backend-node/src/routes/estimate-workspace-write.ts")]);
   const rateQuery = /FROM dbo\.engineering_rates WHERE level=@level AND department=@department AND is_active=1 AND effective_from<=@today/;
   assert.match(workspaceWrite, rateQuery);
   assert.match(route, rateQuery);
@@ -101,7 +96,8 @@ test("My Work lists the estimate sections assigned to the signed-in engineer", a
   assert.match(screens, /useMyEstimateAssignments\(bootstrap\.permissions\.includes\("estimate\.read"\)\)/);
   // The dedicated panel remains available without Schedule access; the full workspace uses the unified urgency queue.
   assert.equal(screens.match(/\{estimateAssignmentsPanel\}/g)?.length, 1);
-  assert.match(screens, /activeWorkGroups\.map/);
+  assert.match(screens, /const groupRows = tab === "unassigned" \? .+ : activeWorkGroups;/);
+  assert.match(screens, /rows=\{groupRows\.map/);
   // My Work can open the estimate directly, using the app's existing navigation.
   assert.match(app, /openEstimate,\r?\n {4}onMyWorkUrgentCountChange: setMyWorkUrgentCount,/);
   assert.match(screens, /onOpenEstimate=\{openEstimate\}/);
@@ -123,7 +119,9 @@ test("the assignment queue groups sections by estimate revision with one navigat
   assert.match(panel, /sectionName\(record\.sectionCode\)/);
   assert.match(screens, /sortAssignmentQueue\(assignments\.filter\(isActionableAssignment\), todayIso\)/);
   assert.match(panel, /assignmentQueueSummary\(assignments, todayIso\)/);
-  assert.match(panel, /quietDays\(group\.updatedAt\)/);
+  // The group's figures are one line shared with the project groups (WorkGroupMeta, lean My Work 2026-11-21).
+  assert.match(panel, /<WorkGroupMeta\s+count=\{group\.rows\.length\}\s+countLabel="Sections"[^>]*updatedAt=\{group\.updatedAt\}/);
+  assert.match(panel, /quietDays\(updatedAt\)/);
   // Visibility never depends on the engineer changing the status first.
   assert.doesNotMatch(panel, /patchProgress|apiRequest\(/);
 });
@@ -142,10 +140,7 @@ test("the assignment read is scoped to the caller and respects finished and arch
 });
 
 test("the copy and assignment work adds no migration, so the labor lane keeps 044", async () => {
-  const [route, read] = await Promise.all([
-    source("backend-node/src/routes/estimate-copy.ts"),
-    source("backend-node/src/routes/estimate-assignments-read.ts"),
-  ]);
+  const [route, read] = await Promise.all([source("backend-node/src/routes/estimate-copy.ts"), source("backend-node/src/routes/estimate-assignments-read.ts")]);
   for (const file of [route, read]) {
     assert.doesNotMatch(file, /CREATE TABLE|ALTER TABLE|CREATE INDEX|DROP /);
   }

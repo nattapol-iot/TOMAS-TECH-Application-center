@@ -15,12 +15,16 @@ SQL Server remains the single source of truth; no production data is copied.
 ## Commands
 
 ```powershell
-npm install
-npm run typecheck
-npm test
-npm run build
+bun install
+bun run typecheck
+bun run test
+bun run build
 .\scripts\Start-TeamTestNode.ps1
 ```
+
+The API runs on Bun (`oven/bun` image, `bun dist/src/server.js`); tests use `bun test`, which runs the
+`node:test` suites unchanged. SQL connections that trust the server certificate and name the server by IP
+address send a placeholder TLS server name (`src/sql-transport.ts`), because Bun rejects an IP address there.
 
 The default Team Test origin is `http://127.0.0.1:5105`. Real secrets are loaded
 from the existing DPAPI-protected Team Test runtime and are never written to an
@@ -88,6 +92,48 @@ Profile enrichment reads
 and is dormant -- it performs no network call at all -- unless both master-data
 values are set. Results are cached in-process for five minutes and are read
 only by `/api/me`, never by the per-request enforcement seam.
+
+The same two values also turn on `src/master-data/` (all dormant without them):
+
+- the company calendar: `GET /api/v1/company-calendar` is copied into `dbo.holidays` 10 seconds after start, then
+  hourly, and on a signed-in bootstrap when the last sync is over five minutes old (NATIONAL, COMPANY and SPECIAL days,
+  company-wide or branch `BKK`; rows from master have a null `created_by`);
+- the baht rate offered on supplier quotations: `GET /api/v1/exchange-rates/thb` reads master's exchange rates;
+- the signed-in person's own start date on the dashboard: master's `GET /api/v1/me` with their TMT ID token in
+  `X-User-Token`. It needs the credentials vault (the token vault keeps each person's refresh token).
+
+- the project-number search (`GET /api/v1/erp/projects`): master's `GET /api/v1/projects?search=`, latest first,
+  cancelled ones left out, in place of the ERP's 30-row `purchasing_projects_list`;
+- the customer and supplier registers: master's `GET /api/v1/customers` / `suppliers?presence=all` answer the register
+  sync (`src/master-data/registers.ts`) in place of the ERP's `customers_list` / `suppliers_list`. Master keeps the
+  ERP's ids, so existing links hold; a record deleted in master is closed here. Besides the round the screens start
+  when they open, `src/master-data/register-sync.ts` runs one a minute after start and then hourly under the
+  `Master data sync` account (migration 122; it cannot sign in), which is the actor on the rows and audit entries it writes.
+
+- the employee directory (`src/master-data/employee-sync.ts`, 30 seconds after start, then hourly): names and nicknames
+  of `dbo.employees` follow master's active directory, and an employee who matched before (migration 120 keeps
+  master's `lineworks_user_id`) and is no longer listed is marked inactive. Rows match by email once; an email that
+  never matched is left alone. Department, position, sizes, dates and rates stay with this app, and `dbo.users`
+  accounts are not touched. A directory answer under 20 people changes nothing.
+
+The key must be a user-bound key holding only `employee.self`, linked to a client with read grants on
+`company_holiday`, `exchange_rate`, `project`, `customer` and `supplier`. With master connected, start dates come from
+master alone, and only for the person signed in. Without master the project search and the registers fall back to
+the ERP.
+
+#### Copilot OCR (`COPILOT_OCR_URL`)
+
+Business cards (`POST /api/v1/business-cards/scan`) and supplier quotation PDFs (`POST /api/v1/supplier-quotations/parse-pdf`)
+are read by copilot's OCR API (`src/copilot-ocr/`, default `https://copilot.tomastc.com/api/v1/ocr`; `off` disables it).
+- **Auth:** each call carries the signed-in person's own TMT ID access token from the token vault (copilot "user" mode).
+  - The scan is theirs: it also appears in their copilot Document Scanner.
+  - The Keycloak client `iot-team-center` carries an audience mapper for `copilot`.
+  - Copilot lists `iot-team-center` as a user-mode client in its `chat_api_clients` setting.
+- **Shapes:** a card is read as `kind=namecard`. A quotation is read as `kind=quotation` with our own `schema`
+  (`QUOTATION_SCHEMA`), so the answer already matches the quotation form.
+- **Waiting:** scans queue for one GPU. The API waits up to 280 s, then answers `504 copilot_busy`.
+- **Errors:** a person with no token in the vault gets `409 copilot_sign_in_required` (sign in again).
+- **Fallback:** without copilot, the quotation PDF still goes to the Python `pdf-parser`, and the card scanner reports that reading is not connected.
 
 ### Origin topology
 

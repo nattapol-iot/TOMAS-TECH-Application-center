@@ -1,23 +1,26 @@
 #!/usr/bin/env bash
 # Deploys the shared-host stack (docker-compose.dev.yml + docker-compose.tls.yml: Node API,
-# production-built frontend, Caddy) on a colima host. Runs as the login user that owns the
-# colima profile (no sudo: the docker socket lives under that user's home), from the CI
-# runner or by hand:
+# production-built frontend, Caddy) into the iot colima VM, from the CI runner or by hand:
 #
 #   scripts/macos/deploy.sh --source /path/to/checkout
 #
-# The checkout is synced into DEPLOY_DIR because docker build contexts must live under the
-# home directory the VM mounts, and because the deploy copy carries the untracked .env.
+# It needs only the iot VM's Docker API (context colima-iot) and DEPLOY_DIR, so the runner can be
+# an unprivileged user (docs: IOT-HOST-RUNNER-SECURITY.md). The checkout is synced into
+# DEPLOY_DIR because bind-mounted config (deploy/caddy, deploy/tmthub) must live in the one folder
+# the VM mounts, and because the deploy copy carries the untracked .env.
 set -euo pipefail
 
 SOURCE=""
-DEPLOY_DIR="${IOT_DEPLOY_DIR:-$HOME/iot-team-center/src}"
+DEPLOY_DIR="${IOT_DEPLOY_DIR:-/Users/Shared/iot-team-center/src}"
 DOCKER_CONTEXT="${IOT_DOCKER_CONTEXT:-colima-iot}"
 PUBLIC_HOST_DEFAULT="iot-team-center.tomastc.com"
 TMTHUB_HOST_DEFAULT="tmthub.tomastc.com"
 TMTHUB_PORT_DEFAULT="8446"
 TMTHUB_ADMIN_EMAIL_DEFAULT="pattanasak.c@tomastc.com"
 TMTHUB_NAS_ADDR="${TMTHUB_NAS_ADDR:-100.64.0.53}"
+# What earlier deploys learned (the NFS mount that works, the TMTHub sign-in settings applied). Beside
+# DEPLOY_DIR, not in it: the sync into DEPLOY_DIR deletes anything the checkout does not have.
+STATE_DIR="${IOT_DEPLOY_STATE_DIR:-$(dirname "$DEPLOY_DIR")/deploy-state}"
 HEALTH_TIMEOUT_SECONDS=180
 
 log() { printf '==> %s\n' "$1"; }
@@ -43,56 +46,53 @@ env_value() { grep -E "^$1=" "$DEPLOY_DIR/.env" | tail -n 1 | cut -d= -f2- | tr 
 [[ "$(env_value DEV_FRONTEND_AUTH_MODE)" == "tmt-id" ]] || die "DEV_FRONTEND_AUTH_MODE must be tmt-id in $DEPLOY_DIR/.env."
 docker context inspect "$DOCKER_CONTEXT" >/dev/null 2>&1 || die "Docker context '$DOCKER_CONTEXT' does not exist."
 # A context can exist while its VM is down; compose would then hang on the dead socket for minutes.
-if ! /usr/bin/perl -e 'alarm 15; exec @ARGV' docker --context "$DOCKER_CONTEXT" version >/dev/null 2>&1; then
-  if [[ "$DOCKER_CONTEXT" == "colima-iot" ]]; then
-    log "Docker daemon is unavailable; starting the isolated iot Colima profile"
-    # The VM stays alive only while Colima's limactl supervisor runs, and the Actions
-    # runner kills it at "Cleaning up orphan processes" -- the VM, with every container
-    # in it, then dies seconds after the deploy reports success. The runner identifies
-    # what to kill by the RUNNER_TRACKING_ID it puts in the environment of everything a
-    # step spawns, which children inherit; a new session alone does not escape it, so
-    # the variable has to be dropped before exec. Detaching as well keeps the supervisor
-    # off this job's terminal. Poll afterwards: the start no longer runs in foreground.
-    env -u RUNNER_TRACKING_ID \
-      /usr/bin/perl -MPOSIX -e 'exit 0 if fork; POSIX::setsid(); open STDIN, "<", "/dev/null"; open STDOUT, ">>", "/tmp/colima-iot-start.log"; open STDERR, ">&", \*STDOUT; exec @ARGV' \
-      colima start -p iot
-    log "Waiting for the iot Colima daemon (start log: /tmp/colima-iot-start.log)"
-    for _ in $(seq 1 60); do
-      /usr/bin/perl -e 'alarm 10; exec @ARGV' docker --context "$DOCKER_CONTEXT" version >/dev/null 2>&1 && break
-      sleep 5
-    done
-    /usr/bin/perl -e 'alarm 30; exec @ARGV' docker --context "$DOCKER_CONTEXT" version >/dev/null 2>&1 \
-      || die "Docker daemon behind '$DOCKER_CONTEXT' is still not answering after starting Colima profile iot; see /tmp/colima-iot-start.log."
-  else
-    die "Docker daemon behind '$DOCKER_CONTEXT' is not answering."
-  fi
-fi
-
-DOCUMENT_MODE="$(grep -E '^DEV_DOCUMENT_STORAGE_MODE=' "$DEPLOY_DIR/.env" | cut -d= -f2- || true)"
-if [[ "$DOCUMENT_MODE" == "Nas" ]]; then
-  log "Verifying the NAS mount on the Mac host"
-  DEV_NAS_USERNAME="${DEV_NAS_USERNAME:-$(grep -E '^DEV_NAS_USERNAME=' "$DEPLOY_DIR/.env" | cut -d= -f2- || true)}"
-  [[ -n "$DEV_NAS_USERNAME" ]] || die "NAS mode is enabled but DEV_NAS_USERNAME is missing."
-  DEV_NAS_USERNAME="$DEV_NAS_USERNAME" bash "$SOURCE/scripts/macos/mount-nas.sh"
-  if [[ "$DOCKER_CONTEXT" == "colima-iot" ]]; then
-    log "Checking NAS visibility inside the isolated iot VM"
-    if ! /usr/bin/perl -e 'alarm 20; exec @ARGV' colima ssh -p iot -- test -d /private/tmp/iot-team-center-nas; then
-      # A host SMB reconnect invalidates the existing virtiofs descriptor. Only
-      # this application's VM may restart; preserve the operator's default context.
-      log "Refreshing stale NAS sharing in the isolated iot VM"
-      (
-        previous_context="$(docker context show)"
-        trap 'docker context use "$previous_context" >/dev/null' EXIT
-        /usr/bin/perl -e 'alarm 90; exec @ARGV' colima stop -p iot
-        /usr/bin/perl -e 'alarm 180; exec @ARGV' colima start -p iot
-      )
-      /usr/bin/perl -e 'alarm 20; exec @ARGV' colima ssh -p iot -- test -d /private/tmp/iot-team-center-nas \
-        || die "NAS is mounted on the Mac but is still unavailable in the iot VM."
-    fi
-  fi
-fi
+# The runner cannot start the VM (it may not touch the Mac's colima profile); the colima-iot launch
+# agent on the Mac keeps it running.
+/usr/bin/perl -e 'alarm 15; exec @ARGV' docker --context "$DOCKER_CONTEXT" version >/dev/null 2>&1 \
+  || die "Docker daemon behind '$DOCKER_CONTEXT' is not answering. Start the VM on the Mac as tomastc: colima start -p iot"
 
 compose() { docker --context "$DOCKER_CONTEXT" compose -f docker-compose.dev.yml -f docker-compose.tls.yml "$@"; }
+# Runs a command in the iot VM itself (its kernel modules, its view of the network) through the
+# Docker API, so the runner needs no SSH key to the VM.
+vm() { /usr/bin/perl -e 'alarm 120; exec @ARGV' docker --context "$DOCKER_CONTEXT" run --rm --privileged --pid=host --network=host alpine:3.22 nsenter -t 1 -m -u -i -n -p -- "$@"; }
+
+# Mounts NFS path $1 with options $2 as a throwaway volume and writes a file through it.
+nfs_try() {
+  local probe_volume=iot-nfs-probe result=1 output
+  docker --context "$DOCKER_CONTEXT" volume rm -f "$probe_volume" >/dev/null 2>&1 || true
+  if output="$(docker --context "$DOCKER_CONTEXT" volume create --driver local --opt type=nfs \
+      --opt "o=addr=$TMTHUB_NAS_ADDR,$2" --opt "device=:$1" "$probe_volume" 2>&1 \
+    && docker --context "$DOCKER_CONTEXT" run --rm --entrypoint /bin/sh -v "$probe_volume:/probe" \
+      codeberg.org/forgejo/forgejo:15.0.9 -c 'id; ls -ldn /probe; touch /probe/.iot-nfs-probe && rm -f /probe/.iot-nfs-probe' 2>&1)"; then
+    result=0
+  fi
+  # One line per attempt in the job log, so a refusal says why (mount error, ownership, read-only).
+  # A refused mount is cut to the kernel's reason; anything else keeps the tail of the output.
+  if [[ $result != 0 ]]; then
+    output="$(printf '%s' "$output" | tr '\n' ' ' | /usr/bin/perl -ne 'print /failed to mount local volume:.*: ([^:]+?)\s+Run /s ? "not mounted ($1)" : substr($_, -400)')"
+  fi
+  log "NFS $1 (${2#rw,}): $([[ $result == 0 ]] && echo ok || printf '%s' "$output")"
+  docker --context "$DOCKER_CONTEXT" volume rm -f "$probe_volume" >/dev/null 2>&1 || true
+  return "$result"
+}
+
+# Documents live on the NAS over NFS (volume api-documents-nas in docker-compose.tls.yml). A mount
+# that fails stops the deploy here, while the running API still serves.
+DOCUMENT_MODE="$(env_value DEV_DOCUMENT_STORAGE_MODE)"
+export TMTHUB_NAS_ADDR
+if [[ "$DOCUMENT_MODE" == "Nas" ]]; then
+  IOT_DOCUMENTS_NFS_PATH="${IOT_DOCUMENTS_NFS_PATH:-$(env_value IOT_DOCUMENTS_NFS_PATH)}"
+  IOT_DOCUMENTS_NFS_PATH="${IOT_DOCUMENTS_NFS_PATH:-/volume1/IoT Department/IoT Team Center}"
+  IOT_DOCUMENTS_NFS_OPTIONS="${IOT_DOCUMENTS_NFS_OPTIONS:-$(env_value IOT_DOCUMENTS_NFS_OPTIONS)}"
+  IOT_DOCUMENTS_NFS_OPTIONS="${IOT_DOCUMENTS_NFS_OPTIONS:-rw,nfsvers=3,nolock,hard,timeo=600,retrans=2,noresvport}"
+  export IOT_DOCUMENTS_NFS_PATH IOT_DOCUMENTS_NFS_OPTIONS
+  vm modprobe nfs >/dev/null 2>&1 \
+    || vm sh -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -q "linux-modules-extra-$(uname -r)" >/dev/null && modprobe nfs' \
+    || die "The NFS client module is unavailable in the iot VM."
+  log "Checking the NAS document folder over NFS from the iot VM"
+  nfs_try "$IOT_DOCUMENTS_NFS_PATH" "$IOT_DOCUMENTS_NFS_OPTIONS" \
+    || die "The NAS document folder does not mount and write over NFS from the iot VM; nothing was replaced. Check the NAS NFS rule for this host (docs/TMTHUB.md)."
+fi
 
 log "Syncing $SOURCE -> $DEPLOY_DIR"
 rsync -a --delete \
@@ -133,13 +133,15 @@ log "Building images"
 compose build
 # Apply additive schema changes before replacing the currently running API.
 # A migration failure stops deployment here, leaving the old containers running.
-log "Applying database migrations before container replacement"
+log "Applying database migrations before container replacement (a pending migration is preceded by a database backup)"
 # Migrations alter the schema, which the iot_team_app login cannot. The owner login from .env goes
 # to this one-off container only, never to the long-running API; unset, migrations reuse the API's.
 migrations_connection="$(sed -n 's/^DEV_MIGRATIONS_CONNECTION_STRING=//p' .env 2>/dev/null | tail -n 1)"
 migrations_connection="${migrations_connection%\"}"; migrations_connection="${migrations_connection#\"}"
 export ConnectionStrings__Migrations="$migrations_connection"
-compose run --rm --no-deps -e ConnectionStrings__Migrations api node --input-type=module -e 'import { loadConfig } from "./dist/src/config.js"; import { runConfiguredMigrations } from "./dist/src/startup-migrations.js"; const config = loadConfig(); if (config.database.runMigrations === false) throw new Error("Deployment requires database migrations to be enabled"); await runConfiguredMigrations(config, console.log);'
+# Database__BackupBeforeMigrations: when a migration is pending, the runner first writes a COPY_ONLY backup to the SQL Server's
+# default backup directory and stops, with nothing migrated, if it cannot (owner rule 2026-11-20). No pending migration, no backup.
+compose run --rm --no-deps -e ConnectionStrings__Migrations -e Database__BackupBeforeMigrations=true api bun -e 'const { loadConfig } = await import("./dist/src/config.js"); const { runConfiguredMigrations } = await import("./dist/src/startup-migrations.js"); const config = loadConfig(); if (config.database.runMigrations === false) throw new Error("Deployment requires database migrations to be enabled"); await runConfiguredMigrations(config, console.log);'
 unset ConnectionStrings__Migrations
 # A Caddyfile Caddy cannot load would leave every site down after the recreate below; check it
 # first, with the same image and environment, while the running containers still serve.
@@ -207,19 +209,30 @@ deploy_site_monitor_tunnel() {
       return 0
     fi
   fi
+  # Through the tunnel, the agent API must answer 401 for a missing key, and any other API must be 404.
+  tunnel_serves_agent_only() {
+    for _ in $(seq 1 "$1"); do
+      ping_status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$agent_url/api/v1/monitor/agent/ping" || true)"
+      [[ "$ping_status" == "401" ]] && break
+      sleep 5
+    done
+    probe_status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$agent_url/api/v1/monitor/sites" || true)"
+    [[ "$ping_status" == "401" && "$probe_status" == "404" ]]
+  }
   log "Starting the Site Monitor tunnel connector"
   # --no-deps: the API was just recreated above; starting cloudflared must not restart it again.
-  if ! compose --profile tunnel up -d --no-deps --force-recreate cloudflared; then
+  # Without --force-recreate a connector whose config is unchanged keeps running (recreating it cost
+  # 16 s a deploy); it reaches the API by service name, so the new API container is found anyway.
+  if ! compose --profile tunnel up -d --no-deps cloudflared; then
     echo "::warning title=Site Monitor tunnel::cloudflared did not start; customer sites cannot report."
     return 0
   fi
-  # Through the tunnel, the agent API must answer 401 for a missing key, and any other API must be 404.
-  for _ in $(seq 1 12); do
-    ping_status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$agent_url/api/v1/monitor/agent/ping" || true)"
-    [[ "$ping_status" == "401" ]] && break
-    sleep 5
-  done
-  probe_status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$agent_url/api/v1/monitor/sites" || true)"
+  if ! tunnel_serves_agent_only 2; then
+    log "The tunnel does not answer as expected; recreating cloudflared"
+    compose --profile tunnel up -d --no-deps --force-recreate cloudflared \
+      || { echo "::warning title=Site Monitor tunnel::cloudflared did not start; customer sites cannot report."; return 0; }
+    tunnel_serves_agent_only 12 || true
+  fi
   if [[ "$ping_status" == "401" && "$probe_status" == "404" ]]; then
     log "Site Monitor tunnel is up: $agent_url serves the agent API only"
   else
@@ -262,47 +275,28 @@ deploy_tmthub() {
   fi
 
   # Storage: TMTHub keeps repositories, LFS and attachments on the NAS, mounted over NFS by the iot
-  # VM's kernel (volume tmthub-nas). NFS authorises this host by address, so no NAS password is
-  # involved. The folder is created through the existing SMB mount; the NAS needs an NFS rule for
-  # this host on the "IoT Department" share (docs/TMTHUB.md).
+  # VM's kernel (volume tmthub-nas), beside the documents. Its folder is created through the API's
+  # document volume, which is the same share.
   [[ "$DOCUMENT_MODE" == "Nas" ]] || die "TMTHub keeps its repositories on the NAS; DEV_DOCUMENT_STORAGE_MODE must be Nas."
-  mkdir -p "$(env_value DEV_DOCUMENT_STORAGE_PATH)/TMTHub"
-  if [[ "$DOCKER_CONTEXT" == "colima-iot" ]]; then
-    vm() { /usr/bin/perl -e 'alarm 120; exec @ARGV' colima ssh -p iot -- "$@"; }
-    vm timeout 10 bash -c "</dev/tcp/$TMTHUB_NAS_ADDR/2049" 2>/dev/null \
-      || { log "WARNING: TMTHub skipped: NFS on the NAS ($TMTHUB_NAS_ADDR:2049) is not reachable from the iot VM; enable it (docs/TMTHUB.md)."; echo "::warning title=TMTHub skipped::NFS on the NAS is not reachable from the iot VM; see docs/TMTHUB.md"; return 0; }
-    vm sudo modprobe nfs >/dev/null 2>&1 \
-      || vm sudo sh -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -q "linux-modules-extra-$(uname -r)" >/dev/null && modprobe nfs' \
-      || die "The NFS client module is unavailable in the iot VM."
-  fi
-  export TMTHUB_NAS_ADDR
+  compose exec -T api mkdir -p /app/App_Data/project-documents/TMTHub
 
   tcompose() { compose --profile tmthub "$@"; }
   tcompose rm -sf tmthub tmthub-backup >/dev/null 2>&1 || true
 
-  # Find the NFS path and protocol this NAS accepts by mounting a throwaway volume: Synology
-  # exports the full /volumeN path over v4, others (UGREEN) may use the v4 pseudo-root or v3.
+  # Find the NFS path and protocol this NAS accepts (nfs_try above): Synology exports the full
+  # /volumeN path over v4, others (UGREEN) may use the v4 pseudo-root or v3.
   # TMTHUB_NFS_PATH / TMTHUB_NFS_OPTIONS in .env pin a choice and skip the probe.
-  nfs_try() {
-    local probe_volume=tmthub-nfs-probe result=1 output
-    docker --context "$DOCKER_CONTEXT" volume rm -f "$probe_volume" >/dev/null 2>&1 || true
-    if output="$(docker --context "$DOCKER_CONTEXT" volume create --driver local --opt type=nfs \
-        --opt "o=addr=$TMTHUB_NAS_ADDR,$2" --opt "device=:$1" "$probe_volume" 2>&1 \
-      && docker --context "$DOCKER_CONTEXT" run --rm --entrypoint /bin/sh -v "$probe_volume:/probe" \
-        codeberg.org/forgejo/forgejo:15.0.9 -c 'id; ls -ldn /probe; touch /probe/.tmthub-probe && rm -f /probe/.tmthub-probe' 2>&1)"; then
-      result=0
-    fi
-    # One line per attempt in the job log, so a refusal says why (mount error, ownership, read-only).
-    # A refused mount is cut to the kernel's reason; anything else keeps the tail of the output.
-    if [[ $result != 0 ]]; then
-      output="$(printf '%s' "$output" | tr '\n' ' ' | /usr/bin/perl -ne 'print /failed to mount local volume:.*: ([^:]+?)\s+Run /s ? "not mounted ($1)" : substr($_, -400)')"
-    fi
-    log "NFS $1 (${2#rw,}): $([[ $result == 0 ]] && echo ok || printf '%s' "$output")"
-    docker --context "$DOCKER_CONTEXT" volume rm -f "$probe_volume" >/dev/null 2>&1 || true
-    return "$result"
-  }
   nfs_path="$(env_value TMTHUB_NFS_PATH)"
   nfs_options="$(env_value TMTHUB_NFS_OPTIONS)"
+  # The mount the last probe found is tried first: probing v4.1 paths the NAS does not offer cost
+  # 14 s a deploy. Delete the file to probe again (for example after switching NFSv4.1 on in DSM).
+  nfs_state="$STATE_DIR/tmthub-nfs"
+  if [[ -z "$nfs_path" || -z "$nfs_options" ]] && [[ -s "$nfs_state" ]]; then
+    remembered="$(cat "$nfs_state")"
+    if nfs_try "${remembered%%|*}" "${remembered#*|}"; then
+      nfs_path="${remembered%%|*}"; nfs_options="${remembered#*|}"
+    fi
+  fi
   if [[ -z "$nfs_path" || -z "$nfs_options" ]]; then
     nfs_share="${TMTHUB_NFS_SHARE:-/volume1/IoT Department}"
     nfs_sub="IoT Team Center/TMTHub"
@@ -327,6 +321,7 @@ deploy_tmthub() {
     # NFSv4 switched off (DSM: File Services > NFS > Maximum NFS protocol). v3 works the same here;
     # the probe picks v4.1 by itself once it is switched on.
     [[ "$nfs_options" == "$v4" ]] || log "NFSv4.1 is not offered by the NAS; using NFSv3 (enable NFSv4.1 in DSM to switch, docs/TMTHUB.md)"
+    mkdir -p "$STATE_DIR" && printf '%s|%s\n' "$nfs_path" "$nfs_options" > "$nfs_state"
   fi
   export TMTHUB_NFS_PATH="$nfs_path" TMTHUB_NFS_OPTIONS="$nfs_options"
   log "Starting TMTHub with its repositories on the NAS (NFS $nfs_path, ${nfs_options#rw,})"
@@ -353,7 +348,7 @@ deploy_tmthub() {
   # Sign-in through TMT ID with TMTHub's own Keycloak client (realm internal, client "tmthub",
   # redirect URI https://$TMTHUB_HOST:$TMTHUB_PORT/user/oauth2/TMT-ID/callback). The secret comes
   # from the GitHub Actions secret TMTHUB_OIDC_CLIENT_SECRET (deploy.yml) or from .env, and travels
-  # on stdin, never in a process argument. Updated on every deploy, so rotating it is one change.
+  # on stdin, never in a process argument. Applied again whenever it changes, so rotating it is one change.
   OIDC_ISSUER_VALUE="$(env_value OIDC_ISSUER)"; OIDC_ISSUER_VALUE="${OIDC_ISSUER_VALUE%/}"
   OIDC_CLIENT_ID_VALUE="${TMTHUB_OIDC_CLIENT_ID:-$(env_value TMTHUB_OIDC_CLIENT_ID)}"
   OIDC_CLIENT_ID_VALUE="${OIDC_CLIENT_ID_VALUE:-tmthub}"
@@ -368,9 +363,18 @@ deploy_tmthub() {
   # (company accounts) can sign in, and its tokens all carry iss = the realm URL, so the issuer is
   # used as the group claim. No removal: memberships an owner adds by hand stay.
   team_map="{\"$OIDC_ISSUER_VALUE\":{\"$TMTHUB_ORG\":[\"$members_team\"]}}"
-  log "Configuring TMTHub sign-in through TMT ID, client $OIDC_CLIENT_ID_VALUE ($auth_verb)"
-  printf '%s\n' "$oidc_secret" | tcompose exec -T -u git -e TEAM_MAP="$team_map" tmthub sh -c \
-    "IFS= read -r secret; forgejo admin auth $auth_verb --name TMT-ID --provider openidConnect --key '$OIDC_CLIENT_ID_VALUE' --secret \"\$secret\" --auto-discover-url '$OIDC_ISSUER_VALUE/.well-known/openid-configuration' --skip-local-2fa --group-claim-name iss --group-team-map \"\$TEAM_MAP\"" >/dev/null
+  # The settings live in TMTHub's database, so they are applied again only when they change. A hash
+  # stands in for them; the secret itself is never written to disk.
+  oauth_state="$STATE_DIR/tmthub-oauth"
+  oauth_fingerprint="$(printf '%s\n' "$OIDC_CLIENT_ID_VALUE" "$OIDC_ISSUER_VALUE" "$oidc_secret" "$team_map" | shasum -a 256 | cut -d' ' -f1)"
+  if [[ -n "$auth_id" && -s "$oauth_state" && "$(cat "$oauth_state")" == "$oauth_fingerprint" ]]; then
+    log "TMTHub sign-in through TMT ID is unchanged (client $OIDC_CLIENT_ID_VALUE)"
+  else
+    log "Configuring TMTHub sign-in through TMT ID, client $OIDC_CLIENT_ID_VALUE ($auth_verb)"
+    printf '%s\n' "$oidc_secret" | tcompose exec -T -u git -e TEAM_MAP="$team_map" tmthub sh -c \
+      "IFS= read -r secret; forgejo admin auth $auth_verb --name TMT-ID --provider openidConnect --key '$OIDC_CLIENT_ID_VALUE' --secret \"\$secret\" --auto-discover-url '$OIDC_ISSUER_VALUE/.well-known/openid-configuration' --skip-local-2fa --group-claim-name iss --group-team-map \"\$TEAM_MAP\"" >/dev/null
+    mkdir -p "$STATE_DIR" && printf '%s\n' "$oauth_fingerprint" > "$oauth_state"
+  fi
   unset oidc_secret
 
   # The administrator exists before first sign-in; TMT ID then links to it by email.

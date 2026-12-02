@@ -14,17 +14,45 @@ export type ApprovalStepPlan = { name: string; role: string | null; approver: nu
 export type ApprovalRoute = { finalApproverId: number; departmentApproverId: number | null; finalMayDecide: boolean };
 export type ModuleBudget = { module: string; budget: number; requestedElsewhere: number; thisRequest: number };
 export type PrLineKind = "Planned" | "Substitute" | "Unplanned";
+/**
+ * What the team's PR-Form says of a line besides what is bought (migration 115): material, surface treatment, a detail, how many go
+ * into one set, when it is needed, and a drawing or quotation link. `parentIndex` is the line of the same request this one is a part
+ * of, by its place in the request; a part has no parts of its own.
+ */
+export type PrLineForm = { material: string | null; treatment: string | null; detail: string | null; quantityPerSet: number | null; needBy: string | null;
+  attachmentUrl: string | null; parentIndex: number | null };
+export const NO_LINE_FORM: PrLineForm = { material: null, treatment: null, detail: null, quantityPerSet: null, needBy: null, attachmentUrl: null, parentIndex: null };
 export type PrLineInput = { lineType: PrLineKind; bomLineId: number | null; module: string | null; itemCode: string | null; partNumber: string | null;
   description: string | null; brand: string | null; unit: string | null; quantity: number; coveredQuantity: number | null; unitPrice: number;
-  priceSource: string; supplierId: number | null; remark: string | null };
+  priceSource: string; supplierId: number | null; remark: string | null; form?: PrLineForm };
 export type BomLineForRequest = { id: number; itemId: number | null; itemCode: string; partNumber: string; description: string; brand: string; unit: string;
   estimatedUnitCost: number; module: string; remaining: number };
 export type PlannedPrLine = { lineType: PrLineKind; bomLineId: number | null; itemId: number | null; itemCode: string; partNumber: string; description: string;
   brand: string; unit: string; quantity: number; coveredQuantity: number; unitPrice: number; estimatedQuantity: number; estimatedUnitCost: number;
-  budgetModule: string; priceSource: string; supplierId: number | null; remark: string | null };
+  budgetModule: string; priceSource: string; supplierId: number | null; remark: string | null; form?: PrLineForm };
 
-/** Estimate categories bought on a PR: Hardware, Software, Electrical, Mechanical, Robot. Engineering, outsource, travel and other costs are not material. */
+/**
+ * Why a request's part lines cannot stand, or null. A part names a line above it in the same request, and that line is not itself a
+ * part: the PR-Form has one level (a manifold and its valves), and so do the ERP remark and the request page.
+ */
+export function partLineProblem(forms: (PrLineForm | undefined)[]): { line: number; message: string } | null {
+  for (const [index, form] of forms.entries()) {
+    const parent = form?.parentIndex ?? null;
+    if (parent === null) continue;
+    if (!Number.isInteger(parent) || parent < 0 || parent >= index) return { line: index + 1, message: "a part belongs to a line above it in the same request." };
+    if ((forms[parent]?.parentIndex ?? null) !== null) return { line: index + 1, message: `line ${parent + 1} is itself a part of another line; a part cannot have parts.` };
+  }
+  return null;
+}
+
+/** Estimate categories that are material: Hardware, Software, Electrical, Mechanical, Robot. */
 export const MATERIAL_CATEGORY_CODES = ["01", "02", "03", "04", "05"] as const;
+/** Outsource: outside labour and services hired for the project. Bought on a PR like material (owner 2026-11-19). */
+export const OUTSOURCE_CATEGORY_CODE = "07";
+/** A BOM line of the Outsource category. SVC is what older BOMs called every non-material line; those stay hidden. */
+export const OUTSOURCE_SECTION = "OUT";
+/** What a BOM takes from an estimate and a PR can request. Engineering (our own hours), travel and other costs are not bought on a PR. */
+export const BOM_CATEGORY_CODES = [...MATERIAL_CATEGORY_CODES, OUTSOURCE_CATEGORY_CODE] as const;
 /** The last step: the system sends the approved PR to the Pegasus ERP, where Purchasing collects quotes and raises the PO. */
 export const ERP_STEP = "Sent to ERP";
 /** The owner's route: the requester's department head, then the final approver on the Engineer side. */
@@ -35,6 +63,14 @@ export const LEGACY_PO_CREATION_STEP = "PO Creation";
 export const SYSTEM_STEPS = [ERP_STEP, LEGACY_PO_CREATION_STEP];
 /** An overrun up to this share of the module's budget is the PM's call; beyond it the Engineering Manager approves too. */
 export const MANAGEMENT_OVERRUN_PERCENT = 10;
+/** The review threshold until dbo.procurement_settings says otherwise (migration 110 starts it at the same figure). */
+export const BOM_REVIEW_THRESHOLD_DEFAULT = 100_000;
+/**
+ * A BOM at or over the threshold is released by someone other than the person who generated it (owner's bug list, 2026-11-20:
+ * a THB 955,000 BOM was generated and released by one person within a minute). There is no exemption by role.
+ */
+export const needsSecondReleaser = (bomBudget: number, threshold: number | null | undefined, createdBy: number, actorId: number): boolean =>
+  createdBy === actorId && bomBudget >= (threshold ?? BOM_REVIEW_THRESHOLD_DEFAULT);
 export const MAX_PR_LINES = 2000;
 export const NO_MODULE = "(No module)";
 /** PRs whose lines spend a module's budget and cover their BOM lines: everything not rejected or cancelled. */
@@ -47,6 +83,42 @@ const round = (value: number, places: number) => Math.round(value * 10 ** places
 export function remainingToRequest(line: { required: number; customerSupplied: number; allocated: number; activeReserved: number; netIssued: number; requested: number }): number {
   const covered = Math.max(line.allocated, line.netIssued + line.activeReserved);
   return Math.max(0, round(line.required - covered - line.customerSupplied - line.requested, 4));
+}
+
+/** dbo.mat_prs.pr_no after migration 114. */
+export const REQUEST_NUMBER_MAX = 50;
+const numberPart = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+/**
+ * The app's own number for a request. It must not read like an ERP PR (PR2611-0001), and it says what the request is for:
+ * REQ-<discipline>-<project>-<drawing>-<round>, as the PR-Form files were named. The general Unit's drawing is GEN; a request
+ * that belongs to no Unit is REQ-<project>-<round>. A long drawing number is cut so the whole fits the column.
+ */
+export function requestNumber(projectNumber: string, unit: { discipline: string; drawingNo: string; isGeneral: boolean } | null, round: number): string {
+  const project = numberPart(projectNumber) || "PROJECT", tail = String(round).padStart(2, "0");
+  if (!unit) return `REQ-${project.slice(0, REQUEST_NUMBER_MAX - 5 - tail.length)}-${tail}`;
+  const head = `REQ-${unit.discipline}-${project.slice(0, 20)}-`;
+  const drawing = unit.isGeneral ? "GEN" : numberPart(unit.drawingNo) || "UNIT";
+  return `${head}${drawing.slice(0, REQUEST_NUMBER_MAX - head.length - tail.length - 1).replace(/-+$/, "")}-${tail}`;
+}
+/** The flags that mean the request asks for more than its Unit or a Module has: its requester gives a reason when submitting. */
+export const overBudgetFlags = (flags: RuleFlag[]): RuleFlag[] => flags.filter((flag) => flag.code === "over_unit_budget" || flag.code === "over_module_budget");
+
+/** The discipline a purchase Unit belongs to, as the PR-Form files were named: Mechanical, Electrical, Software, Installation. */
+export const PURCHASE_DISCIPLINES = ["ME", "EE", "SW", "IN"] as const;
+export type PurchaseDiscipline = (typeof PURCHASE_DISCIPLINES)[number];
+/** A Unit's budget, what earlier live requests already spend of it, and what this request spends. */
+export type UnitBudget = { budget: number; requestedElsewhere: number; thisRequest: number };
+/** How a Unit is named to a person: its drawing number, then its name; the general Unit has only a name. */
+export const unitLabel = (unit: { drawingNo: string; unitName: string }): string => [unit.drawingNo, unit.unitName].filter(Boolean).join(" ");
+/**
+ * A request that takes its Unit over the budget the Unit was given: the approver decides, with a comment, as for a module up
+ * to 10% over. The module's own budget stays the harder limit (moduleBudgetFlags).
+ */
+export function unitBudgetFlags(unit: ({ drawingNo: string; unitName: string } & UnitBudget) | null): RuleFlag[] {
+  if (!unit || unit.thisRequest <= 0) return [];
+  const over = round(unit.requestedElsewhere + unit.thisRequest - unit.budget, 2);
+  if (over <= 0) return [];
+  return [{ code: "over_unit_budget", level: "manager", text: `Unit ${unitLabel(unit)}: ${Math.round(over).toLocaleString("en-US")} THB over its budget` }];
 }
 
 /** A module whose PRs, this one included, cost more than its estimate: up to 10% over is the PM's decision, beyond that Management's. */
@@ -104,7 +176,7 @@ export function planPrLines(inputs: PrLineInput[], bomLines: Map<number, BomLine
     throw new ApiError(status, code, `Line ${index + 1}: ${message}`, { line: index + 1, ...details });
   };
   return inputs.map((input, index) => {
-    const base = { priceSource: input.priceSource, supplierId: input.supplierId, remark: input.remark, unitPrice: input.unitPrice, quantity: input.quantity };
+    const base = { priceSource: input.priceSource, supplierId: input.supplierId, remark: input.remark, unitPrice: input.unitPrice, quantity: input.quantity, form: input.form ?? NO_LINE_FORM };
     if (input.lineType === "Unplanned") {
       if (input.bomLineId !== null) fail(400, "validation_failed", index, "an unplanned item has no BOM line.");
       const charged = modulesByKey.get(moduleName(input.module).toLocaleLowerCase());
@@ -154,6 +226,22 @@ export async function moduleBudgets(transaction: TransactionType, bomId: number,
   return rows.map((row) => ({ module: row.module, budget: Number(row.budget), requestedElsewhere: Number(row.elsewhere), thisRequest: Number(row.this_request) }));
 }
 
+/**
+ * The Unit a request is for, with its budget, what requests raised before this one already spend of it, and what this one spends.
+ * As with a module, only earlier requests count against it, so the request that takes the Unit over carries the overrun.
+ */
+export async function unitBudgetOf(transaction: TransactionType, prId: number): Promise<({ id: number; module: string; discipline: string; drawingNo: string; unitName: string } & UnitBudget) | null> {
+  const request = new sql.Request(transaction); request.input("pr", sql.BigInt, prId);
+  const row = (await request.query<Record<string, unknown>>(`SELECT u.id,u.module,u.discipline,u.drawing_no,u.unit_name,u.budget,
+      COALESCE((SELECT SUM(l.line_total) FROM dbo.mat_pr_lines l WHERE l.pr_id=pr.id),0) this_request,
+      COALESCE((SELECT SUM(l.line_total) FROM dbo.mat_pr_lines l INNER JOIN dbo.mat_prs other ON other.id=l.pr_id AND other.deleted_at IS NULL AND other.status IN(${REQUESTING_PR_STATUSES})
+        WHERE other.unit_id=u.id AND other.id<pr.id),0) elsewhere
+    FROM dbo.mat_prs pr INNER JOIN dbo.project_purchase_units u ON u.id=pr.unit_id WHERE pr.id=@pr AND pr.deleted_at IS NULL;`)).recordset[0];
+  if (!row) return null;
+  return { id: Number(row.id), module: String(row.module), discipline: String(row.discipline), drawingNo: String(row.drawing_no), unitName: String(row.unit_name),
+    budget: Number(row.budget), requestedElsewhere: Number(row.elsewhere), thisRequest: Number(row.this_request) };
+}
+
 export async function budgetPicture(transaction: TransactionType, projectId: number, excludePrId: number | null): Promise<BudgetPicture> {
   const request = new sql.Request(transaction); request.input("project", sql.BigInt, projectId); request.input("exclude", sql.BigInt, excludePrId);
   const row = (await request.query<Record<string, number | string>>(`SELECT
@@ -184,6 +272,7 @@ export async function procurementRuleFlags(transaction: TransactionType, prId: n
     COALESCE((SELECT SUM(l.line_total) FROM dbo.mat_pr_lines l WHERE l.pr_id=pr.id),0) amount FROM dbo.mat_prs pr WHERE pr.id=@pr AND pr.deleted_at IS NULL;`)).recordset[0];
   if (!header) throw new ApiError(404, "pr_not_found", "Purchase requisition not found.");
   const flags = moduleBudgetFlags(await moduleBudgets(transaction, Number(header.bom_id), prId));
+  flags.push(...unitBudgetFlags(await unitBudgetOf(transaction, prId)));
   if (Number(header.amount) > 1_000_000) flags.push({ code: "high_value", level: "management", text: "Requisition value exceeds 1,000,000 THB" });
   if (header.priority === "Emergency") flags.push({ code: "emergency", level: "management", text: "Emergency purchase" });
   return flags;

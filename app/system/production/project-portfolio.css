@@ -1,17 +1,5 @@
-/* Projects portfolio (ProductionProjects in CoreScreens.tsx): health bar, attention chips and the
-   sortable project table. Tokens only. */
-
-.portfolio-overview {
-  display: grid;
-  gap: 10px;
-  margin-bottom: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-}
-
-.portfolio-table th { vertical-align: bottom; }
+/* Projects screens' own parts drawn with the app's components: the timeline, the page frame, Create project and the row
+   menus. The list and a project's page head and Overview are on @tomas-tc/ui (app/system/tomas-ui). Tokens only. */
 .th-sort {
   display: inline-flex;
   align-items: center;
@@ -25,114 +13,283 @@
   letter-spacing: inherit;
   cursor: pointer;
 }
-.th-sort:hover, .th-sort.active { color: var(--ink); }
-.th-sort:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: var(--r-xs); }
-.th-sort .icon { font-size: 12px; color: var(--n-400); transition: transform 120ms ease; }
-.th-sort .icon.idle { opacity: 0; }
-.th-sort:hover .icon.idle { opacity: 0.6; }
-.th-sort .icon.asc { transform: rotate(180deg); color: var(--ink-soft); }
-.th-sort .icon.desc { color: var(--ink-soft); }
-
-.portfolio-project { display: flex; flex-direction: column; gap: 2px; min-width: 220px; }
-.portfolio-project small { font-size: var(--fs-2xs); }
-.portfolio-project-link {
-  border: 0;
-  background: none;
-  padding: 0;
+.th-sort:hover,
+.th-sort.active {
   color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
 }
-.portfolio-project-link:hover strong:last-child { color: var(--blue-text); text-decoration: underline; }
-.portfolio-project-link:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: var(--r-xs); }
-
-.portfolio-slip { font-variant-numeric: tabular-nums; color: var(--muted); }
-.portfolio-slip.late { color: var(--red-text); font-weight: 650; }
-
-.portfolio-schedule-error { display: block; margin-top: 2px; color: var(--amber-text); font-size: var(--fs-3xs); }
-
-.portfolio-progress { display: flex; align-items: center; gap: 7px; min-width: 150px; }
-.portfolio-progress-track { position: relative; flex: 1; min-width: 60px; }
-.portfolio-progress-tick {
-  position: absolute;
-  top: -3px;
-  width: 2px;
-  height: 11px;
-  margin-left: -1px;
-  border-radius: 1px;
-  background: var(--ink-soft);
-  pointer-events: none;
+.th-sort:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  border-radius: var(--r-xs);
 }
-.portfolio-progress-text { color: var(--ink-soft); font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.portfolio-manual {
-  padding: 0 5px;
+.th-sort .icon {
+  font-size: 12px;
+  color: var(--n-400);
+  transition: transform 120ms ease;
+}
+.th-sort .icon.idle {
+  opacity: 0;
+}
+.th-sort:hover .icon.idle {
+  opacity: 0.6;
+}
+.th-sort .icon.asc {
+  transform: rotate(180deg);
+  color: var(--ink-soft);
+}
+.th-sort .icon.desc {
+  color: var(--ink-soft);
+}
+/* Task doc 5.2: a project's own page. */
+.project-page {
+  display: grid;
+  /* One column no wider than the page: a wide plan scrolls inside its own sheet, not the whole page (QA 2026-11-26). */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.project-page > * {
+  min-width: 0;
+}
+.project-page-back {
+  justify-self: start;
+}
+/* Task doc 5.4: Create project as a page: the form on the left, what is missing and what Create does on the right.
+   The head and the right-hand column are drawn on @tomas-tc/ui (tomas-ui/ProjectCreateParts.tsx); .pcp-aside is its root. */
+.project-create-page {
+  display: grid;
+  gap: 12px;
+}
+.pcp-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+  gap: 16px;
+  align-items: start;
+}
+.pcp-main {
+  min-width: 0;
+  padding: 16px;
   border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  color: var(--muted);
-  font-size: var(--fs-3xs);
-}
-
-.portfolio-stage-trigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  min-width: 132px;
-  padding: 5px 8px 5px 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   background: var(--surface);
-  color: var(--ink);
-  font-size: var(--fs-sm);
-  cursor: pointer;
 }
-.portfolio-stage-trigger:hover:not(:disabled) { border-color: var(--n-300); }
-.portfolio-stage-trigger:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-.portfolio-stage-trigger:disabled { color: var(--muted); cursor: not-allowed; }
-.portfolio-stage-trigger .icon { font-size: 12px; color: var(--n-400); }
-
+.pcp-aside {
+  position: sticky;
+  top: calc(var(--topbar-h, 56px) + 12px);
+}
+.pcp-step {
+  margin: 18px 0 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-md, 15px);
+}
+.pcp-step:first-child {
+  margin-top: 0;
+}
+.pcp-note {
+  margin: 0 0 8px;
+}
+@media (max-width: 900px) {
+  .pcp-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pcp-aside {
+    position: static;
+  }
+}
 /* Placed from the trigger's box by RowDisclosure (top or bottom, right, max-height) so the
    table's scroll area cannot clip it. */
-.menu.portfolio-menu { position: fixed; overflow-y: auto; }
-.portfolio-menu button.danger, .portfolio-menu button.danger .icon { color: var(--red-text); }
+.menu.portfolio-menu {
+  position: fixed;
+  overflow-y: auto;
+}
+.portfolio-menu button.danger,
+.portfolio-menu button.danger .icon {
+  color: var(--red-text);
+}
 
 @media (max-width: 720px) {
-  .portfolio-overview { padding: 10px 12px; }
-  .portfolio-waiting li { grid-template-columns: minmax(0, 1fr) max-content; }
-  .portfolio-waiting li .mono { grid-column: 1 / -1; }
-  .portfolio-gantt-search input { flex-basis: 100%; }
-  .portfolio-table .portfolio-col-pm, .portfolio-table .portfolio-col-slip { display: none; }
-  .portfolio-project { min-width: 160px; }
-  .portfolio-progress { min-width: 120px; }
+  .portfolio-waiting li {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+  .portfolio-waiting li .mono {
+    grid-column: 1 / -1;
+  }
+  .portfolio-gantt .portfolio-gantt-search {
+    width: 100%;
+  }
 }
 
 /* Overview > Timeline: the shared Gantt (gantt.css) under its zoom bar and legend. */
-.portfolio-gantt { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; }
-.portfolio-gantt-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 0 14px; }
-.portfolio-gantt-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 14px; }
-.portfolio-gantt-sort .icon.asc { transform: rotate(180deg); }
+.portfolio-gantt {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+}
+/* One row: sort, range, year, columns and the arrows on the left; task search and display toggles on the right. Every
+   list and button is 32 px, so the row reads as one line (the skin's lists are 36 px elsewhere). */
+.portfolio-gantt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 0 14px;
+}
+.portfolio-gantt-group,
+.portfolio-gantt-bar .gantt-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.portfolio-gantt .portfolio-gantt-bar .select-field select {
+  height: 32px;
+  font-size: var(--fs-xs);
+}
+.portfolio-gantt .portfolio-gantt-bar .btn.icon-only {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+/* A toggle that is on ("One line", "Original plan", the colour key, full screen): shown pressed. */
+.portfolio-gantt-bar .btn[aria-pressed="true"] {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+  color: var(--blue-text);
+}
+.portfolio-gantt > .gantt-legend {
+  padding: 0 14px;
+}
+.portfolio-gantt-status {
+  margin: 0;
+  padding: 0 14px;
+  font-size: var(--fs-xs);
+}
+.portfolio-gantt-status .danger-text {
+  color: var(--red-text);
+}
+/* The timeline's project cards read on white, as the Application team's summary; their edge carries the health. */
+.portfolio-gantt .gantt-row.project.tall {
+  background: var(--surface);
+}
+.portfolio-gantt .gantt-row.project.tall:hover {
+  background: var(--n-25);
+}
+.portfolio-gantt-sort {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 6px;
+  padding-right: 12px;
+  border-right: 1px solid var(--line);
+}
 
 /* Full screen, the browser's (:fullscreen) or the page's own overlay where the browser has none: the block
    fills the window and the chart scrolls inside it instead of stopping at 70vh. Above the top bar and
    menus, below dialogs (.overlay, 100) and toasts. */
-.portfolio-gantt.is-fullscreen { background: var(--surface); padding-bottom: 0; }
-.portfolio-gantt:fullscreen { width: 100%; height: 100%; overflow: hidden; }
-.portfolio-gantt.is-overlay { position: fixed; inset: 0; z-index: 90; overflow: hidden; }
-.portfolio-gantt.is-fullscreen .gantt { flex: 1; min-height: 0; max-height: none; }
+.portfolio-gantt.is-fullscreen {
+  background: var(--surface);
+  padding-bottom: 0;
+}
+.portfolio-gantt:fullscreen {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.portfolio-gantt.is-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  overflow: hidden;
+}
+.portfolio-gantt.is-fullscreen .gantt {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
 
-/* Timeline task search: one row under the zoom bar; the result line wraps below the buttons. */
-.portfolio-gantt-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 14px; }
-.portfolio-gantt-search input { flex: 0 1 340px; min-width: 200px; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font-size: var(--fs-sm); }
-.portfolio-gantt-search .muted, .portfolio-gantt-search .danger-text { font-size: var(--fs-xs); }
-.portfolio-gantt-search .danger-text { color: var(--red-text); }
+/* Timeline task search: a box in the bar, Enter searches; the result line shows under the bar (.portfolio-gantt-status). */
+/* A fixed width: a flex-basis is not counted when the group sizes itself, and the group would wrap its last buttons. */
+.portfolio-gantt-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  width: 240px;
+}
+.portfolio-gantt-search > .icon {
+  position: absolute;
+  left: 9px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.portfolio-gantt-search input {
+  width: 100%;
+  height: 32px;
+  padding: 0 30px 0 30px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-xs);
+}
+.portfolio-gantt-search .icon-btn {
+  position: absolute;
+  right: 2px;
+  width: 28px;
+  height: 28px;
+}
 
 /* Day requests waiting for this PM or EM, above the portfolio. */
-.portfolio-waiting { border: 1px solid var(--amber-line); border-radius: var(--r-md); background: var(--amber-soft); }
-.portfolio-waiting > summary { display: flex; align-items: center; gap: 8px; padding: 10px 14px; color: var(--amber-text); font-size: var(--fs-sm); font-weight: 650; cursor: pointer; }
-.portfolio-waiting > summary .icon { width: 15px; height: 15px; }
-.portfolio-waiting ul { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--amber-line); background: var(--line-soft); }
-.portfolio-waiting li { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content max-content; align-items: center; gap: 12px; padding: 8px 14px; background: var(--surface); font-size: var(--fs-sm); }
-.portfolio-waiting li:last-child { border-radius: 0 0 var(--r-md) var(--r-md); }
-.portfolio-waiting-task { display: grid; gap: 2px; min-width: 0; }
-.portfolio-waiting-task small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-2xs); }
+.portfolio-waiting {
+  border: 1px solid var(--amber-line);
+  border-radius: var(--r-md);
+  background: var(--amber-soft);
+}
+.portfolio-waiting > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  color: var(--amber-text);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  cursor: pointer;
+}
+.portfolio-waiting > summary .icon {
+  width: 15px;
+  height: 15px;
+}
+.portfolio-waiting ul {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--amber-line);
+  background: var(--line-soft);
+}
+.portfolio-waiting li {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  background: var(--surface);
+  font-size: var(--fs-sm);
+}
+.portfolio-waiting li:last-child {
+  border-radius: 0 0 var(--r-md) var(--r-md);
+}
+.portfolio-waiting-task {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.portfolio-waiting-task small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-2xs);
+}

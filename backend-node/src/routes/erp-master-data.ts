@@ -3,8 +3,7 @@ import sql from "mssql";
 import type { Database } from "../db.js";
 import { ApiError } from "../errors.js";
 import { MASTER_KINDS, type MasterKind } from "../erp-master-data.js";
-import { createErpMasterSync } from "../erp-master-sync.js";
-import type { ErpGateway } from "../erp-purchasing.js";
+import type { RegisterSource } from "../erp-master-sync.js";
 import { bodyObject, positiveLong, requiredText } from "../http.js";
 import { hasRole } from "../user-roles.js";
 import type { CurrentUserService } from "../users.js";
@@ -19,12 +18,12 @@ const kindOf = (request: FastifyRequest): MasterKind => {
 };
 
 /**
- * Customers and suppliers from the Pegasus ERP (migration 099, owner decision 2026-11-05). The screens call sync when they
- * open; the round runs with the caller's TMT ID token and at most once per 15 minutes for the whole app. An Admin settles
- * the records that resemble more than one app record, or resemble one only doubtfully.
+ * Customers and suppliers from tmt-master-data, or the Pegasus ERP without it (migration 099, owner decision 2026-11-05). The
+ * screens call sync when they open, at most once per 15 minutes for the whole app; with master an hourly round runs too. An
+ * Admin settles the records that resemble more than one app record, or resemble one only doubtfully.
  */
-export function registerErpMasterDataRoutes(app: FastifyInstance, database: Database, users: CurrentUserService, erp: { gateway: ErpGateway } | null = null): void {
-  const master = createErpMasterSync(database, erp?.gateway ?? null);
+export function registerErpMasterDataRoutes(app: FastifyInstance, database: Database, users: CurrentUserService, origin: RegisterSource): void {
+  const master = origin.sync;
   const readable = async (request: FastifyRequest) => {
     const actor = await users.required(request);
     const held = new Set((await database.query<{ code: string }>(`SELECT code FROM dbo.user_effective_permissions WHERE user_id=@id;`,
@@ -45,7 +44,7 @@ export function registerErpMasterDataRoutes(app: FastifyInstance, database: Data
   app.get("/api/v1/erp/master-data", async (request) => {
     const { actor, kinds } = await readable(request);
     const registers = (await master.status()).filter((item) => kinds.includes(item.kind));
-    return { enabled: master.enabled, canSettle: hasRole(actor, "Admin"), registers };
+    return { enabled: master.enabled, source: origin.source, canSettle: hasRole(actor, "Admin"), registers };
   });
 
   app.post("/api/v1/erp/master-data/:kind/sync", async (request) => {

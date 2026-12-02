@@ -2,27 +2,27 @@
 
 [Module](../modules/performance.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `52ffa4f1`; generated, do not edit. [backend-node/src/routes/performance.ts](<../../../backend-node/src/routes/performance.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `e6e7a138`; generated, do not edit. [backend-node/src/routes/performance.ts](<../../../backend-node/src/routes/performance.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 
 | Method | Path | Source lines |
 |---|---|---|
-| GET | `/api/v1/performance/overview` | 125–209 |
-| GET | `/api/v1/performance/evidence/:employeeId` | 211–322 |
-| POST | `/api/v1/performance/cycles` | 324–348 |
-| PUT | `/api/v1/performance/assessments/:employeeId` | 350–421 |
-| POST | `/api/v1/performance/assessments/:employeeId/complete` | 423–456 |
+| GET | `/api/v1/performance/overview` | 128–239 |
+| GET | `/api/v1/performance/evidence/:employeeId` | 241–367 |
+| POST | `/api/v1/performance/cycles` | 369–404 |
+| PUT | `/api/v1/performance/assessments/:employeeId` | 406–518 |
+| POST | `/api/v1/performance/assessments/:employeeId/complete` | 520–566 |
 
 ## Named functions
 
 | Symbol | Source | Lines |
 |---|---|---|
-| `invalid` | [backend-node/src/routes/performance.ts](<../../../backend-node/src/routes/performance.ts>) | 81–81 |
-| `cycleDto` | [backend-node/src/routes/performance.ts](<../../../backend-node/src/routes/performance.ts>) | 82–86 |
-| `performanceScores` | [backend-node/src/routes/performance.ts](<../../../backend-node/src/routes/performance.ts>) | 88–104 |
-| `targetRow` | [backend-node/src/routes/performance.ts](<../../../backend-node/src/routes/performance.ts>) | 106–122 |
-| `registerPerformanceRoutes` | [backend-node/src/routes/performance.ts](<../../../backend-node/src/routes/performance.ts>) | 124–457 |
+| `invalid` | [backend-node/src/routes/performance.ts](<../../../backend-node/src/routes/performance.ts>) | 78–78 |
+| `cycleDto` | [backend-node/src/routes/performance.ts](<../../../backend-node/src/routes/performance.ts>) | 79–88 |
+| `performanceScores` | [backend-node/src/routes/performance.ts](<../../../backend-node/src/routes/performance.ts>) | 90–106 |
+| `targetRow` | [backend-node/src/routes/performance.ts](<../../../backend-node/src/routes/performance.ts>) | 108–125 |
+| `registerPerformanceRoutes` | [backend-node/src/routes/performance.ts](<../../../backend-node/src/routes/performance.ts>) | 127–567 |
 
 ## Direct local dependencies
 
@@ -40,7 +40,7 @@ Evidence: source snapshot `52ffa4f1`; generated, do not edit. [backend-node/src/
 
 ## SQL references (literal scan, not a complete schema or write-set)
 
-`dbo.employees`, `dbo.estimates`, `dbo.inquiries`, `dbo.inquiry_meetings`, `dbo.kpi_assessment_scores`, `dbo.kpi_assessments`, `dbo.kpi_review_cycles`, `dbo.project_members`, `dbo.projects`, `dbo.resource_tasks`, `dbo.roles`, `dbo.schedule_task_pics`, `dbo.schedule_tasks`, `dbo.user_effective_roles`, `dbo.users`, `dbo.v_estimate_totals`
+`dbo.employees`, `dbo.estimates`, `dbo.inquiries`, `dbo.inquiry_meetings`, `dbo.kpi_assessment_scores`, `dbo.kpi_assessments`, `dbo.kpi_review_cycles`, `dbo.project_members`, `dbo.projects`, `dbo.resource_tasks`, `dbo.schedule_task_pics`, `dbo.schedule_tasks`, `dbo.user_effective_roles`, `dbo.users`, `dbo.v_estimate_totals`
 
 ## Change boundary
 

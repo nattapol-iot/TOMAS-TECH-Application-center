@@ -9,8 +9,15 @@
    carry its own navy, its own greys and its own px scale, which is why it read
    as a different product from the screen that opens it. */
 
-.labor-master { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-.labor-back { display: flex; }
+.labor-master {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.labor-back {
+  display: flex;
+}
 
 /* ---- Install the starter library ------------------------------------- */
 
@@ -25,13 +32,31 @@
   background: var(--amber-soft);
   color: var(--amber-text);
 }
-.labor-install-confirm strong { display: block; margin-bottom: 3px; color: var(--ink); font-size: var(--fs-sm); }
-.labor-install-confirm p { margin: 0; font-size: var(--fs-xs); line-height: 1.55; }
-.labor-install-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.labor-install-confirm strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--ink);
+  font-size: var(--fs-sm);
+}
+.labor-install-confirm p {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+.labor-install-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
 
 /* ---- The collapsible how-to ------------------------------------------ */
 
-.labor-guide { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.labor-guide {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
 .labor-guide summary {
   display: flex;
   align-items: center;
@@ -43,9 +68,16 @@
   list-style: none;
   cursor: pointer;
 }
-.labor-guide summary::-webkit-details-marker { display: none; }
-.labor-guide summary > .icon:last-child { margin-left: auto; color: var(--muted); }
-.labor-guide[open] summary > .icon:last-child { transform: rotate(180deg); }
+.labor-guide summary::-webkit-details-marker {
+  display: none;
+}
+.labor-guide summary > .icon:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+.labor-guide[open] summary > .icon:last-child {
+  transform: rotate(180deg);
+}
 .labor-guide ol {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -54,9 +86,19 @@
   padding: 4px 14px 16px;
   list-style: none;
 }
-.labor-guide li { display: flex; gap: 10px; }
-.labor-guide li strong { font-size: var(--fs-sm); }
-.labor-guide p { margin: 4px 0 0; color: var(--muted); font-size: var(--fs-xs); line-height: 1.55; }
+.labor-guide li {
+  display: flex;
+  gap: 10px;
+}
+.labor-guide li strong {
+  font-size: var(--fs-sm);
+}
+.labor-guide p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
 .labor-step {
   display: grid;
   place-items: center;
@@ -89,9 +131,21 @@
   background: var(--surface);
   overflow: hidden;
 }
-.labor-library-tools { flex: none; padding: 12px; border-bottom: 1px solid var(--line); }
-.labor-library-tools .search-field { width: 100%; min-width: 0; }
-.labor-status-filters { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0 8px; }
+.labor-library-tools {
+  flex: none;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.labor-library-tools .search-field {
+  width: 100%;
+  min-width: 0;
+}
+.labor-status-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 10px 0 8px;
+}
 .labor-status-filters button {
   padding: 5px 9px;
   border: 1px solid transparent;
@@ -103,12 +157,31 @@
   font-weight: 550;
   cursor: pointer;
 }
-.labor-status-filters button:hover { background: var(--n-100); }
-.labor-status-filters button.is-active { border-color: var(--blue-line); background: var(--blue-soft); color: var(--blue-text); font-weight: 650; }
-.labor-result-count { color: var(--muted); font-size: var(--fs-2xs); }
+.labor-status-filters button:hover {
+  background: var(--n-100);
+}
+.labor-status-filters button.is-active {
+  border-color: var(--blue-line);
+  background: var(--blue-soft);
+  color: var(--blue-text);
+  font-weight: 650;
+}
+.labor-result-count {
+  color: var(--muted);
+  font-size: var(--fs-2xs);
+}
 
-.labor-package-list { flex: 1; list-style: none; margin: 0; padding: 8px; min-height: 0; overflow-y: auto; }
-.labor-package-list li + li { margin-top: 6px; }
+.labor-package-list {
+  flex: 1;
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.labor-package-list li + li {
+  margin-top: 6px;
+}
 
 /* A card names one package: what state it is in, what it is called, and how
    much work it carries. The code is the line people search by, so it stays
@@ -127,24 +200,79 @@
   text-align: left;
   cursor: pointer;
 }
-.labor-package-card:hover { border-color: var(--n-300); background: var(--n-25); }
-.labor-package-card.is-selected { border-color: var(--blue); background: var(--blue-soft); box-shadow: inset 3px 0 var(--blue); }
-.labor-package-card:disabled { cursor: wait; opacity: 0.65; }
+.labor-package-card:hover {
+  border-color: var(--n-300);
+  background: var(--n-25);
+}
+.labor-package-card.is-selected {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+  box-shadow: inset 3px 0 var(--blue);
+}
+.labor-package-card:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
 .labor-card-top,
-.labor-card-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--fs-2xs); }
-.labor-card-top { color: var(--muted); }
-.labor-card-name { color: var(--ink); font-size: var(--fs-sm); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
-.labor-card-code { color: var(--muted); font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.labor-card-meta { margin-top: 2px; color: var(--muted); }
-.labor-card-meta .icon { flex: none; }
+.labor-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-2xs);
+}
+.labor-card-top {
+  color: var(--muted);
+}
+.labor-card-name {
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.labor-card-code {
+  color: var(--muted);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.labor-card-meta {
+  margin-top: 2px;
+  color: var(--muted);
+}
+.labor-card-meta .icon {
+  flex: none;
+}
 
-.labor-detail { display: flex; min-width: 0; min-height: 0; }
-.labor-detail > .panel { flex: 1; min-height: 0; border-radius: var(--r-md); }
+.labor-detail {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.labor-detail > .panel {
+  flex: 1;
+  min-height: 0;
+  border-radius: var(--r-md);
+}
 
 .labor-detail-meta,
-.labor-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-2xs); }
-.labor-detail-meta { margin-bottom: 12px; }
-.labor-unsaved { margin-left: auto; color: var(--amber-text); font-weight: 600; }
+.labor-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--fs-2xs);
+}
+.labor-detail-meta {
+  margin-bottom: 12px;
+}
+.labor-unsaved {
+  margin-left: auto;
+  color: var(--amber-text);
+  font-weight: 600;
+}
 
 .labor-next-step {
   display: flex;
@@ -158,38 +286,110 @@
   color: var(--blue-text);
   font-size: var(--fs-xs);
 }
-.labor-next-step .icon { flex: none; margin-top: 1px; }
-.labor-next-step p { margin: 0; line-height: 1.55; }
+.labor-next-step .icon {
+  flex: none;
+  margin-top: 1px;
+}
+.labor-next-step p {
+  margin: 0;
+  line-height: 1.55;
+}
 
 .labor-information h3,
-.labor-activities h3 { margin: 0 0 8px; color: var(--ink); font-size: var(--fs-sm); font-weight: 650; }
-.labor-description { margin: 0 0 10px; font-size: var(--fs-sm); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-.labor-scope span { padding: 3px 8px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--n-50); color: var(--ink-soft); }
+.labor-activities h3 {
+  margin: 0 0 8px;
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+.labor-description {
+  margin: 0 0 10px;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.labor-scope span {
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--n-50);
+  color: var(--ink-soft);
+}
 
-.labor-activities { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
-.labor-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.labor-section-heading > span { color: var(--muted); font-size: var(--fs-2xs); }
-.labor-activities > p { margin: 0 0 10px; font-size: var(--fs-xs); }
-.labor-activities .table-wrap { margin: 0; max-height: 46vh; border: 1px solid var(--line); border-radius: var(--r-md); }
-.labor-activities table { min-width: 560px; }
-.labor-activities th:first-child { width: auto; }
-.labor-activities th:nth-child(2) { width: 88px; }
-.labor-activities th:nth-child(3) { width: 132px; }
-.labor-activities th:last-child { width: 150px; }
+.labor-activities {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.labor-section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.labor-section-heading > span {
+  color: var(--muted);
+  font-size: var(--fs-2xs);
+}
+.labor-activities > p {
+  margin: 0 0 10px;
+  font-size: var(--fs-xs);
+}
+.labor-activities .table-wrap {
+  margin: 0;
+  max-height: 46vh;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.labor-activities table {
+  min-width: 560px;
+}
+.labor-activities th:first-child {
+  width: auto;
+}
+.labor-activities th:nth-child(2) {
+  width: 88px;
+}
+.labor-activities th:nth-child(3) {
+  width: 132px;
+}
+.labor-activities th:last-child {
+  width: 150px;
+}
 
 /* `.sheet` strips cell padding so an input can fill the cell edge to edge.
    This table shows text far more often than it shows an input, and with no
    horizontal padding the figures sat flat against the column rules — a number
    in one column touching a word in the next. Padding comes back, and the input
    loses the inset it no longer needs. */
-.labor-activities tbody td { padding: 9px 11px; vertical-align: top; }
-.labor-activities tbody td > strong { font-size: var(--fs-sm); }
-.labor-activities tbody td .cell-primary { margin-top: 2px; }
-.labor-activities tbody td .cell-primary span { font-size: var(--fs-2xs); }
+.labor-activities tbody td {
+  padding: 9px 11px;
+  vertical-align: top;
+}
+.labor-activities tbody td > strong {
+  font-size: var(--fs-sm);
+}
+.labor-activities tbody td .cell-primary {
+  margin-top: 2px;
+}
+.labor-activities tbody td .cell-primary span {
+  font-size: var(--fs-2xs);
+}
 .labor-activities tbody td > input,
-.labor-activities tbody td > select { height: 28px; border-color: var(--line); border-radius: var(--r-xs); background: var(--surface); }
+.labor-activities tbody td > select {
+  height: 28px;
+  border-color: var(--line);
+  border-radius: var(--r-xs);
+  background: var(--surface);
+}
 /* The unit belongs to the figure above it, not to the next row. */
-.labor-activities small { display: block; padding-top: 2px; color: var(--muted); font-size: var(--fs-3xs); }
+.labor-activities small {
+  display: block;
+  padding-top: 2px;
+  color: var(--muted);
+  font-size: var(--fs-3xs);
+}
 
 .labor-actions {
   display: flex;
@@ -201,43 +401,156 @@
   padding-top: 14px;
   border-top: 1px solid var(--line);
 }
-.labor-actions > [role="status"] { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; color: var(--muted); font-size: var(--fs-xs); }
+.labor-actions > [role="status"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
 
-.labor-start { max-width: 420px; margin: auto; padding: 40px 20px 48px; text-align: center; }
-.labor-start-icon { display: inline-flex; padding: 14px; border-radius: var(--r-lg); background: var(--blue-soft); color: var(--blue); font-size: 22px; }
-.labor-start h2 { margin: 14px 0 6px; font-size: var(--fs-lg); font-weight: 650; }
-.labor-start p { margin: 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1.6; }
+.labor-start {
+  max-width: 420px;
+  margin: auto;
+  padding: 40px 20px 48px;
+  text-align: center;
+}
+.labor-start-icon {
+  display: inline-flex;
+  padding: 14px;
+  border-radius: var(--r-lg);
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 22px;
+}
+.labor-start h2 {
+  margin: 14px 0 6px;
+  font-size: var(--fs-lg);
+  font-weight: 650;
+}
+.labor-start p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
 
 .labor-master button:focus-visible,
-.labor-guide summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.labor-guide summary:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
 
 /* ---- Inside the dialog ------------------------------------------------ */
 
 /* The dialog gives the screen a fixed height, so the two panes divide it and
    scroll on their own. Without this the modal body scrolled as well and every
    pane carried a second scrollbar inside the first. */
-.overlay-body > .labor-master { flex: 1; min-height: 0; }
+.overlay-body > .labor-master {
+  flex: 1;
+  min-height: 0;
+}
 /* A floor under the two panes: when a run of strips pushes the chrome down,
    the dialog body scrolls rather than crushing them to nothing. */
-.overlay-body > .labor-master .labor-workspace { flex: 1; min-height: 360px; align-items: stretch; }
-.overlay-body > .labor-master .labor-detail > .panel { display: flex; flex-direction: column; overflow: hidden; }
-.overlay-body > .labor-master .labor-detail > .panel > .panel-body { overflow-y: auto; }
-.overlay:has(.labor-master) .overlay-body { display: flex; flex-direction: column; }
+.overlay-body > .labor-master .labor-workspace {
+  flex: 1;
+  min-height: 360px;
+  align-items: stretch;
+}
+.overlay-body > .labor-master .labor-detail > .panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.overlay-body > .labor-master .labor-detail > .panel > .panel-body {
+  overflow-y: auto;
+}
+.overlay:has(.labor-master) .overlay-body {
+  display: flex;
+  flex-direction: column;
+}
 
 @media (max-width: 1180px) {
-  .labor-workspace { grid-template-columns: minmax(0, 1fr); }
-  .labor-package-list { max-height: 320px; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; align-content: start; }
-  .labor-package-list li + li { margin-top: 0; }
-  .labor-package-card { height: 100%; }
-  .overlay-body > .labor-master .labor-workspace { flex: none; min-height: 0; }
-  .overlay:has(.labor-master) .overlay-body { display: block; }
+  .labor-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .labor-package-list {
+    max-height: 320px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 8px;
+    align-content: start;
+  }
+  .labor-package-list li + li {
+    margin-top: 0;
+  }
+  .labor-package-card {
+    height: 100%;
+  }
+  .overlay-body > .labor-master .labor-workspace {
+    flex: none;
+    min-height: 0;
+  }
+  .overlay:has(.labor-master) .overlay-body {
+    display: block;
+  }
 }
 
 @media (max-width: 700px) {
-  .labor-install-confirm { flex-direction: column; align-items: stretch; }
-  .labor-install-actions { justify-content: flex-end; }
-  .labor-guide ol { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .labor-detail-meta .mono { overflow-wrap: anywhere; }
-  .labor-actions > button { flex: 1 1 auto; }
-  .labor-start { padding: 28px 12px; }
+  .labor-install-confirm {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .labor-install-actions {
+    justify-content: flex-end;
+  }
+  .labor-guide ol {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .labor-detail-meta .mono {
+    overflow-wrap: anywhere;
+  }
+  .labor-actions > button {
+    flex: 1 1 auto;
+  }
+  .labor-start {
+    padding: 28px 12px;
+  }
+}
+
+/* Owner 2026-11-28 (lean Estimating pages): one quiet note, and on a stacked phone layout a way back from the details to the list. */
+.labor-note {
+  margin: 0 0 8px;
+  font-size: var(--fs-xs);
+}
+.labor-to-list {
+  display: none;
+  margin-bottom: 8px;
+}
+@media (max-width: 1180px) {
+  .labor-to-list {
+    display: inline-flex;
+  }
+  .labor-detail {
+    scroll-margin-top: 72px;
+  }
+  .labor-library {
+    scroll-margin-top: 72px;
+  }
+}
+/* The kit details part fills the detail column; on a stacked layout the back button sits above it, not beside it. */
+.labor-detail > .tui {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 1180px) {
+  .labor-detail {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .labor-to-list {
+    align-self: flex-start;
+  }
 }

@@ -6,10 +6,7 @@ const root = new URL("../", import.meta.url);
 const read = (path) => readFile(new URL(path, root), "utf8");
 
 test("migration 051 resolves roles and permissions per account and opens the grant writes", async () => {
-  const [migration, login] = await Promise.all([
-    read("database/migrations/051_additional_application_roles.sql"),
-    read("database/scripts/010_application_login.sql"),
-  ]);
+  const [migration, login] = await Promise.all([read("database/migrations/051_additional_application_roles.sql"), read("database/scripts/010_application_login.sql")]);
 
   assert.match(migration, /VALUES\(51,N'Additional application roles carry their full permission set'\)/);
   assert.match(migration, /Migration 050 required/);
@@ -96,7 +93,8 @@ test("an engineer can publish a module template; retiring one still needs master
   const [route, screen, editor] = await Promise.all([
     read("backend-node/src/routes/module-templates.ts"),
     read("app/system/production/ModuleTemplateScreens.tsx"),
-    read("app/system/production/ModuleTemplateEditor.tsx"),
+    // The form is on @tomas-tc/ui since 2026-11-28 (ModuleTemplateEditor.tsx loads it).
+    read("app/system/tomas-ui/ModuleTemplateDialog.tsx"),
   ]);
 
   // Saving a template as ready is estimating work, gated by estimate.write only.
@@ -115,14 +113,11 @@ test("an engineer can publish a module template; retiring one still needs master
   assert.match(screen, /canPublish=\{canEdit\}/);
   assert.match(screen, /const canEdit = bootstrap\.permissions\.includes\("estimate\.write"\)/);
   assert.match(screen, /const canRetire = bootstrap\.permissions\.includes\("master\.write"\)/);
-  assert.match(editor, /disabled=\{!canPublish\}/);
+  assert.match(editor, /disabled=\{busy \|\| !canPublish\}/);
 });
 
 test("the admin screen can grant and revoke an additional role", async () => {
-  const [client, screen] = await Promise.all([
-    read("app/system/api-client.ts"),
-    read("app/system/production/CoreScreens.tsx"),
-  ]);
+  const [client, screen] = await Promise.all([read("app/system/api-client.ts"), read("app/system/production/CoreScreens.tsx")]);
 
   assert.match(client, /apiRequest<UserRoleAssignment>\(`\/api\/v1\/admin\/users\/\$\{id\}\/roles`\)/);
   assert.match(client, /grantUserRole = \(id: number, input: \{ roleCode: string; reason: string \}\)/);

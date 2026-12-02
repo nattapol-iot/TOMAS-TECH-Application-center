@@ -4,7 +4,7 @@
 
 สร้าง template โมดูลและนำเข้า estimate
 
-Evidence: snapshot `52ffa4f1`; source map, not a live availability claim. Test candidates use filename matching and are not exhaustive coverage.
+Evidence: snapshot `e6e7a138`; source map, not a live availability claim. Test candidates use filename matching and are not exhaustive coverage.
 
 ## Read only the operation you change
 
@@ -21,10 +21,8 @@ Shared screens contain other modules: use the symbol and line range instead of r
 | `formatDate` | [app/system/production/ModuleTemplateScreens.tsx](<../../../app/system/production/ModuleTemplateScreens.tsx>) | 42–42 |
 | `formatUpdated` | [app/system/production/ModuleTemplateScreens.tsx](<../../../app/system/production/ModuleTemplateScreens.tsx>) | 43–43 |
 | `toError` | [app/system/production/ModuleTemplateScreens.tsx](<../../../app/system/production/ModuleTemplateScreens.tsx>) | 44–44 |
-| `ProductionModuleTemplates` | [app/system/production/ModuleTemplateScreens.tsx](<../../../app/system/production/ModuleTemplateScreens.tsx>) | 46–253 |
-| `money` | [app/system/production/ModuleTemplateEditor.tsx](<../../../app/system/production/ModuleTemplateEditor.tsx>) | 14–14 |
-| `newLine` | [app/system/production/ModuleTemplateEditor.tsx](<../../../app/system/production/ModuleTemplateEditor.tsx>) | 15–15 |
-| `ModuleTemplateEditor` | [app/system/production/ModuleTemplateEditor.tsx](<../../../app/system/production/ModuleTemplateEditor.tsx>) | 17–110 |
+| `ProductionModuleTemplates` | [app/system/production/ModuleTemplateScreens.tsx](<../../../app/system/production/ModuleTemplateScreens.tsx>) | 46–446 |
+| `ModuleTemplateEditor` | [app/system/production/ModuleTemplateEditor.tsx](<../../../app/system/production/ModuleTemplateEditor.tsx>) | 12–25 |
 
 ## Domain helpers / direct dependencies
 
@@ -34,7 +32,6 @@ Shared screens contain other modules: use the symbol and line range instead of r
 - [app/system/production/ModuleTemplateEditor.tsx](<../../../app/system/production/ModuleTemplateEditor.tsx>)
 - [app/system/api-client.ts](<../../../app/system/api-client.ts>)
 - [app/system/ui.tsx](<../../../app/system/ui.tsx>)
-- [lib/cost-item-validation.ts](<../../../lib/cost-item-validation.ts>)
 - [app/system/production/CostItemFields.tsx](<../../../app/system/production/CostItemFields.tsx>)
 
 ## Candidate regression tests

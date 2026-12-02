@@ -4,7 +4,7 @@ import Fastify from "fastify";
 import type { AppConfig } from "../src/config.js";
 import type { Database } from "../src/db.js";
 import { ApiError, registerErrorHandler } from "../src/errors.js";
-import { approvalSteps, type BomLineForRequest, DEPARTMENT_STEP, FINAL_STEP, MATERIAL_CATEGORY_CODES, MAX_PR_LINES, moduleBudgetFlags, ERP_STEP, planPrLines, type PrLineInput,
+import { approvalSteps, type BomLineForRequest, BOM_CATEGORY_CODES, partLineProblem, NO_LINE_FORM, DEPARTMENT_STEP, FINAL_STEP, MATERIAL_CATEGORY_CODES, OUTSOURCE_SECTION, MAX_PR_LINES, moduleBudgetFlags, ERP_STEP, planPrLines, type PrLineInput,
   remainingToRequest, type RuleFlag } from "../src/procurement-rules.js";
 import { registerPurchaseRequisitionRoutes } from "../src/routes/purchase-requisitions.js";
 import type { CurrentUserService } from "../src/users.js";
@@ -87,8 +87,11 @@ test("every request covering a BOM line counts, ordered or not, and stock covers
   assert.equal(remainingToRequest({ ...line, requested: 12 }), 0);
 });
 
-test("a BOM takes only the material categories of an estimate", () => {
+test("a BOM takes the material categories of an estimate and its outsource (owner 2026-11-19)", () => {
   assert.deepEqual([...MATERIAL_CATEGORY_CODES], ["01", "02", "03", "04", "05"]);
+  // 07 Outsource is bought on a PR too. 06 Engineering, 08 Transportation, 09 Accommodation and 10 Other Cost are not.
+  assert.deepEqual([...BOM_CATEGORY_CODES], ["01", "02", "03", "04", "05", "07"]);
+  assert.equal(OUTSOURCE_SECTION, "OUT");
 });
 
 const bomLine = (id: number, overrides: Partial<BomLineForRequest> = {}): BomLineForRequest => ({ id, itemId: 40 + id, itemCode: `IT-${id}`, partNumber: `PN-${id}`,
@@ -171,6 +174,17 @@ test("input mistakes are refused before any database work, and name the line", a
         payload: { bomId: 1, priority: "Normal", requiredDate: "2099-01-01", lines: [line, line, { ...line, quantity: -1 }] } },
       { method: "POST", url: "/api/v1/purchase-requisitions", status: 400, message: /^Line 1: Line type/,
         payload: { bomId: 1, priority: "Normal", requiredDate: "2099-01-01", lines: [{ ...line, lineType: "Alternative" }] } },
+      // The PR-Form fields of a line (migration 115): a link is a web link, a part belongs to a line above it that is not itself a part.
+      { method: "POST", url: "/api/v1/purchase-requisitions", status: 400, message: /^Line 2: Link must be a web link/,
+        payload: { bomId: 1, priority: "Normal", requiredDate: "2099-01-01", lines: [line, { ...line, attachmentUrl: "javascript:alert(1)" }] } },
+      { method: "POST", url: "/api/v1/purchase-requisitions", status: 400, message: /^Line 1: a part belongs to a line above it/,
+        payload: { bomId: 1, priority: "Normal", requiredDate: "2099-01-01", lines: [{ ...line, parentIndex: 0 }, line] } },
+      { method: "POST", url: "/api/v1/purchase-requisitions", status: 400, message: /^Line 3: line 2 is itself a part of another line/,
+        payload: { bomId: 1, priority: "Normal", requiredDate: "2099-01-01", lines: [line, { ...line, parentIndex: 0 }, { ...line, parentIndex: 1 }] } },
+      { method: "POST", url: "/api/v1/purchase-requisitions", status: 400, message: /^Line 1: Need-by date/,
+        payload: { bomId: 1, priority: "Normal", requiredDate: "2099-01-01", lines: [{ ...line, needBy: "31/12/2099" }] } },
+      { method: "POST", url: "/api/v1/purchase-requisitions", status: 400, message: /^Line 1: Quantity per set/,
+        payload: { bomId: 1, priority: "Normal", requiredDate: "2099-01-01", lines: [{ ...line, quantityPerSet: -2 }] } },
     ];
     for (const item of cases) {
       const response = await server.inject({ method: item.method, url: item.url, payload: item.payload as object });
@@ -225,4 +239,41 @@ test("the Approvals badge counts what the Approvals screen lists for the user", 
     assert.match(statement, /ns\.approver_id=@actor/);
     assert.doesNotMatch(statement, /dbo\.estimates/);
   } finally { await server.close(); }
+});
+
+test("a BOM at or over the review threshold needs a second person to release it", async () => {
+  const { BOM_REVIEW_THRESHOLD_DEFAULT, needsSecondReleaser } = await import("../src/procurement-rules.js");
+  assert.equal(BOM_REVIEW_THRESHOLD_DEFAULT, 100_000);
+  // The owner's case: THB 955,902.64, generated and released by the same person.
+  assert.equal(needsSecondReleaser(955_902.64, 100_000, 7, 7), true);
+  assert.equal(needsSecondReleaser(955_902.64, 100_000, 7, 8), false, "another approver may release it");
+  assert.equal(needsSecondReleaser(99_999.99, 100_000, 7, 7), false, "under the threshold one person may do both");
+  assert.equal(needsSecondReleaser(100_000, 100_000, 7, 7), true, "at the threshold counts");
+  assert.equal(needsSecondReleaser(1, 0, 7, 7), true, "a threshold of zero reviews every BOM");
+  assert.equal(needsSecondReleaser(150_000, null, 7, 7), true, "no settings row: the default applies");
+});
+
+test("the app's request number says what the request is for and cannot be read as an ERP PR", async () => {
+  const { overBudgetFlags, REQUEST_NUMBER_MAX, requestNumber } = await import("../src/procurement-rules.js");
+  // The owner's example (2026-11-20).
+  assert.equal(requestNumber("PJ260091", { discipline: "ME", drawingNo: "MZ08-U001", isGeneral: false }, 3), "REQ-ME-PJ260091-MZ08-U001-03");
+  assert.equal(requestNumber("PJ260091", { discipline: "EE", drawingNo: "", isGeneral: true }, 1), "REQ-EE-PJ260091-GEN-01");
+  assert.equal(requestNumber("PJ260091", null, 12), "REQ-PJ260091-12");
+  // Spaces, slashes and lower case in a drawing number do not reach the number.
+  assert.equal(requestNumber("pj260091", { discipline: "ME", drawingNo: " mz08 / u-001 ", isGeneral: false }, 1), "REQ-ME-PJ260091-MZ08-U-001-01");
+  // A long drawing number is cut, never the round, so the whole fits the column.
+  const long = requestNumber("PJ260091", { discipline: "ME", drawingNo: "MZ08-U001-" + "X".repeat(80), isGeneral: false }, 104);
+  assert.ok(long.length <= REQUEST_NUMBER_MAX && long.endsWith("-104") && long.startsWith("REQ-ME-PJ260091-MZ08-U001-X"), long);
+  assert.doesNotMatch(requestNumber("PJ000000", null, 1), /^PR/);
+  // Only going over a Unit's or a Module's budget asks the requester for a reason.
+  const flags = [{ code: "over_unit_budget", level: "manager" as const, text: "u" }, { code: "over_module_budget", level: "management" as const, text: "m" }, { code: "emergency", level: "management" as const, text: "e" }];
+  assert.deepEqual(overBudgetFlags(flags).map((flag) => flag.code), ["over_unit_budget", "over_module_budget"]);
+});
+
+test("a part belongs to a line above it in the same request, one level deep (migration 115)", () => {
+  const form = (parentIndex: number | null) => ({ ...NO_LINE_FORM, parentIndex });
+  assert.equal(partLineProblem([form(null), form(0), form(0), undefined]), null);
+  assert.deepEqual(partLineProblem([form(null), form(1)]), { line: 2, message: "a part belongs to a line above it in the same request." });
+  assert.deepEqual(partLineProblem([form(null), form(5)]), { line: 2, message: "a part belongs to a line above it in the same request." });
+  assert.deepEqual(partLineProblem([form(null), form(0), form(1)]), { line: 3, message: "line 2 is itself a part of another line; a part cannot have parts." });
 });

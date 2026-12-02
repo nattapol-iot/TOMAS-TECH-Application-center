@@ -654,6 +654,16 @@ export const HISTORICAL_PR_COPY: Record<string, { th: string; en: string; jp: st
     "en": "rows without a quantity skipped",
     "jp": "数量のない行をスキップ"
   },
+  "อ่านจาก sheet": {
+    "th": "อ่านจาก sheet",
+    "en": "Read from sheet",
+    "jp": "読み込んだシート"
+  },
+  "ข้ามรายการที่ยกเลิก": {
+    "th": "ข้ามรายการที่ยกเลิก",
+    "en": "cancelled lines skipped",
+    "jp": "取消済みの明細をスキップ"
+  },
   "ซื้อรายการนี้": {
     "th": "ซื้อรายการนี้",
     "en": "Buy this line",
@@ -678,11 +688,6 @@ export const HISTORICAL_PR_COPY: Record<string, { th: string; en: string; jp: st
     "th": "BOM นี้ขอซื้อครบแล้ว",
     "en": "Everything on this BOM is requested",
     "jp": "このBOMは全て申請済み"
-  },
-  "ใช้ 'เพิ่มรายการนอกแผน' หรือนำเข้า Excel หากต้องซื้อของเพิ่ม": {
-    "th": "ใช้ 'เพิ่มรายการนอกแผน' หรือนำเข้า Excel หากต้องซื้อของเพิ่ม",
-    "en": "Use 'Add unplanned item' or import Excel to buy more",
-    "jp": "追加購入は「見積外品目を追加」またはExcel取込で"
   },
   "ตรงแผน": {
     "th": "ตรงแผน",
@@ -729,10 +734,80 @@ export const HISTORICAL_PR_COPY: Record<string, { th: string; en: string; jp: st
     "en": "Unit price cannot be negative",
     "jp": "単価は負にできません"
   },
+  "พร้อมส่ง": {
+    "th": "พร้อมส่ง",
+    "en": "Ready to send",
+    "jp": "送信可能"
+  },
+  "อัตโนมัติหลังอนุมัติ": {
+    "th": "อัตโนมัติหลังอนุมัติ",
+    "en": "Automatic after approval",
+    "jp": "承認後に自動"
+  },
+  "ค้นหาเลข BOM / เลขหรือชื่อโครงการ…": {
+    "th": "ค้นหาเลข BOM / เลขหรือชื่อโครงการ…",
+    "en": "Search by BOM number, project number or name…",
+    "jp": "BOM番号・プロジェクト番号・名称で検索…"
+  },
   "Choose the module that pays for it": {
     "th": "เลือก Module ที่ใช้งบ",
     "en": "Choose the module that pays for it",
     "jp": "予算を使うモジュールを選択"
+  },
+  "ช่อง PR-Form": {
+    "th": "ช่อง PR-Form",
+    "en": "PR-Form fields",
+    "jp": "PR-Form項目"
+  },
+  "วัสดุ": {
+    "th": "วัสดุ",
+    "en": "Material",
+    "jp": "材質"
+  },
+  "การชุบ/ผิว": {
+    "th": "การชุบ/ผิว",
+    "en": "Treatment",
+    "jp": "表面処理"
+  },
+  "รายละเอียดเพิ่ม": {
+    "th": "รายละเอียดเพิ่ม",
+    "en": "Detail",
+    "jp": "詳細"
+  },
+  "ต้องการภายใน": {
+    "th": "ต้องการภายใน",
+    "en": "Needed by",
+    "jp": "必要日"
+  },
+  "Link แบบ/ใบเสนอราคา": {
+    "th": "Link แบบ/ใบเสนอราคา",
+    "en": "Drawing / quotation link",
+    "jp": "図面・見積リンク"
+  },
+  "ส่วนของ": {
+    "th": "ส่วนของ",
+    "en": "Part of",
+    "jp": "所属"
+  },
+  "เป็นชิ้นส่วนของแถวบน": {
+    "th": "เป็นชิ้นส่วนของแถวบน",
+    "en": "Make a part of the line above",
+    "jp": "上の行の部品にする"
+  },
+  "แยกเป็นรายการหลัก": {
+    "th": "แยกเป็นรายการหลัก",
+    "en": "Make a line of its own",
+    "jp": "独立した行に戻す"
+  },
+  "A link must start with http:// or https://": {
+    "th": "Link ต้องขึ้นต้นด้วย http:// หรือ https://",
+    "en": "A link must start with http:// or https://",
+    "jp": "リンクは http:// または https:// で始めてください"
+  },
+  "The line this part belongs to is not on this request": {
+    "th": "รายการหลักของชิ้นส่วนนี้ไม่อยู่ในใบนี้",
+    "en": "The line this part belongs to is not on this request",
+    "jp": "この部品の親行がこの申請にありません"
   },
   "Describe the item": {
     "th": "ใส่รายละเอียดสินค้า",
@@ -784,10 +859,10 @@ export const HISTORICAL_PR_COPY: Record<string, { th: string; en: string; jp: st
     "en": "ERP department",
     "jp": "ERP部門"
   },
-  "เริ่มจากรายการที่ BOM ยังต้องซื้อ เปลี่ยนรุ่นหรือเพิ่มของนอกแผนได้ ภายในงบของ Module ไม่ต้องขออนุมัติเพิ่ม · อนุมัติแล้วส่งเข้า ERP ให้ฝ่ายจัดซื้อ": {
-    "th": "เริ่มจากรายการที่ BOM ยังต้องซื้อ เปลี่ยนรุ่นหรือเพิ่มของนอกแผนได้ ภายในงบของ Module ไม่ต้องขออนุมัติเพิ่ม · อนุมัติแล้วส่งเข้า ERP ให้ฝ่ายจัดซื้อ",
-    "en": "Start from what the BOM still needs. Change a make or add unplanned items; within the module budget no extra approval is needed · Once approved it goes to the ERP for Purchasing",
-    "jp": "BOMの未購入品から開始。型式変更や計画外品の追加が可能で、モジュール予算内なら追加承認は不要・承認後ERPへ送り購買部が処理"
+  "เริ่มจากรายการที่ BOM ยังต้องซื้อ ทั้งวัสดุและงานจ้างภายนอก เปลี่ยนรุ่นหรือเพิ่มของนอกแผนได้ ภายในงบของ Module ไม่ต้องขออนุมัติเพิ่ม · อนุมัติแล้วส่งเข้า ERP ให้ฝ่ายจัดซื้อ": {
+    "th": "เริ่มจากรายการที่ BOM ยังต้องซื้อ ทั้งวัสดุและงานจ้างภายนอก เปลี่ยนรุ่นหรือเพิ่มของนอกแผนได้ ภายในงบของ Module ไม่ต้องขออนุมัติเพิ่ม · อนุมัติแล้วส่งเข้า ERP ให้ฝ่ายจัดซื้อ",
+    "en": "Start from what the BOM still needs, material and outsourced work alike. Change a make or add unplanned items; within the module budget no extra approval is needed · Once approved it goes to the ERP for Purchasing",
+    "jp": "BOMの未購入品（資材と外注作業）から開始。型式変更や計画外品の追加が可能で、モジュール予算内なら追加承認は不要・承認後ERPへ送り購買部が処理"
   },
   "แล้วส่งเข้า ERP อัตโนมัติ": {
     "th": "แล้วส่งเข้า ERP อัตโนมัติ",
@@ -849,10 +924,10 @@ export const HISTORICAL_PR_COPY: Record<string, { th: string; en: string; jp: st
     "en": "Waiting for the requester to send it to the ERP",
     "jp": "依頼者のERP送信待ち"
   },
-  "อนุมัติตามลำดับในตาราง · หัวหน้าแผนกของผู้ขอ แล้วผู้อนุมัติขั้นสุดท้าย · แล้วส่งเข้า ERP": {
-    "th": "อนุมัติตามลำดับในตาราง · หัวหน้าแผนกของผู้ขอ แล้วผู้อนุมัติขั้นสุดท้าย · แล้วส่งเข้า ERP",
-    "en": "Approved in the order shown · the requester's department head, then the final approver · then sent to the ERP",
-    "jp": "表の順に承認・依頼者の部門長、次に最終承認者・その後ERPへ送信"
+  "อนุมัติตามลำดับในตาราง · หัวหน้าของ discipline ของ Unit (หรือแผนกของผู้ขอ) แล้วผู้อนุมัติขั้นสุดท้าย · แล้วส่งเข้า ERP": {
+    "th": "อนุมัติตามลำดับในตาราง · หัวหน้าของ discipline ของ Unit (หรือแผนกของผู้ขอ) แล้วผู้อนุมัติขั้นสุดท้าย · แล้วส่งเข้า ERP",
+    "en": "Approved in the order shown · the head of the Unit's discipline (or of the requester's department), then the final approver · then sent to the ERP",
+    "jp": "表の順に承認・Unitの分野の責任者（または依頼者の部門長）、次に最終承認者・その後ERPへ送信"
   },
   "บันทึก PR": {
     "th": "บันทึก PR",
@@ -863,11 +938,6 @@ export const HISTORICAL_PR_COPY: Record<string, { th: string; en: string; jp: st
     "th": "แก้ไข PR ฉบับร่าง",
     "en": "Edit the draft PR",
     "jp": "下書きPRを編集"
-  },
-  "แก้ไข PR ฉบับร่าง กด 'บันทึก PR' แล้วกด 'ส่ง' ที่รายการ PR เพื่อขออนุมัติใหม่": {
-    "th": "แก้ไข PR ฉบับร่าง กด 'บันทึก PR' แล้วกด 'ส่ง' ที่รายการ PR เพื่อขออนุมัติใหม่",
-    "en": "Edit the draft PR, press Save PR, then Submit in the PR list to ask for approval again",
-    "jp": "下書きPRを編集して「PRを保存」を押し、PR一覧で「提出」を押して再承認を依頼します"
   },
   "กำลังส่ง ERP · แจ้งผู้ขอถ้าไม่สำเร็จ": {
     "th": "กำลังส่ง ERP · แจ้งผู้ขอถ้าไม่สำเร็จ",
@@ -903,5 +973,395 @@ export const HISTORICAL_PR_COPY: Record<string, { th: string; en: string; jp: st
     "th": "ERP รับได้สูงสุด 1,000,000 ต่อรายการ",
     "en": "The ERP takes at most 1,000,000 on one line",
     "jp": "ERPは1明細あたり最大1,000,000まで"
+  },
+  "เพิ่ม 10 แถว": {
+    "th": "เพิ่ม 10 แถว",
+    "en": "Add 10 rows",
+    "jp": "10行追加"
+  },
+  "วางจาก Excel": {
+    "th": "วางจาก Excel",
+    "en": "Paste from Excel",
+    "jp": "Excelから貼り付け"
+  },
+  "คลิกที่นี่แล้วกด Ctrl+V เพื่อวางแถวที่คัดลอกจาก Excel": {
+    "th": "คลิกที่นี่แล้วกด Ctrl+V เพื่อวางแถวที่คัดลอกจาก Excel",
+    "en": "Click here and press Ctrl+V to paste rows copied from Excel",
+    "jp": "ここをクリックしてCtrl+Vで、Excelからコピーした行を貼り付けます"
+  },
+  "คัดลอกหัวคอลัมน์มาด้วยก็ได้ (Description, Part No., Qty, Unit, Unit price, Brand, Remark) ถ้าไม่มีหัวคอลัมน์ ให้เรียง Part No. · รายละเอียด · ยี่ห้อ · จำนวน · หน่วย · ราคาต่อหน่วย · หมายเหตุ หรือวางลงในช่องใดของตารางก็ได้": {
+    "th": "คัดลอกหัวคอลัมน์มาด้วยก็ได้ (Description, Part No., Qty, Unit, Unit price, Brand, Remark) ถ้าไม่มีหัวคอลัมน์ ให้เรียง Part No. · รายละเอียด · ยี่ห้อ · จำนวน · หน่วย · ราคาต่อหน่วย · หมายเหตุ หรือวางลงในช่องใดของตารางก็ได้",
+    "en": "You may copy the header row too (Description, Part No., Qty, Unit, Unit price, Brand, Remark). Without one, order the columns Part No. · Description · Brand · Qty · Unit · Unit price · Remark. You can also paste into any cell of the table.",
+    "jp": "見出し行ごとコピーしても構いません（Description, Part No., Qty, Unit, Unit price, Brand, Remark）。見出しがない場合は Part No. · 品名 · メーカー · 数量 · 単位 · 単価 · 備考 の順に並べます。表のどのセルに貼り付けても構いません。"
+  },
+  "แถวนอกแผนยังไม่ได้เลือก Module": {
+    "th": "แถวนอกแผนยังไม่ได้เลือก Module",
+    "en": "unplanned rows have no module yet",
+    "jp": "行の計画外明細にモジュールが未設定です"
+  },
+  "ตั้ง Module ให้ทุกแถวที่ยังว่าง": {
+    "th": "ตั้ง Module ให้ทุกแถวที่ยังว่าง",
+    "en": "Set the module for every row without one",
+    "jp": "未設定の行すべてにモジュールを設定"
+  },
+  "ไม่พบรายการในข้อมูลที่วาง ต้องมีคอลัมน์รายละเอียดหรือ Part No. และคอลัมน์จำนวน": {
+    "th": "ไม่พบรายการในข้อมูลที่วาง ต้องมีคอลัมน์รายละเอียดหรือ Part No. และคอลัมน์จำนวน",
+    "en": "No items were found in what you pasted. It needs a description or part number column, and a quantity column.",
+    "jp": "貼り付けた内容に明細が見つかりません。品名または品番の列と、数量の列が必要です。"
+  },
+  "วางแล้ว": {
+    "th": "วางแล้ว",
+    "en": "Pasted",
+    "jp": "貼り付け済み"
+  },
+  "แก้ไข PR ฉบับร่าง แล้วกด 'ส่งขออนุมัติ' หรือ 'บันทึกร่าง' ไว้ก่อน": {
+    "th": "แก้ไข PR ฉบับร่าง แล้วกด 'ส่งขออนุมัติ' หรือ 'บันทึกร่าง' ไว้ก่อน",
+    "en": "Edit the draft PR, then press Submit for approval, or Save Draft to keep it for later",
+    "jp": "下書きPRを編集し、「承認申請」を押すか、「下書き保存」で保存しておきます"
+  },
+  "ใช้ 'เพิ่มรายการนอกแผน' 'วางจาก Excel' หรือนำเข้า Excel หากต้องซื้อของเพิ่ม": {
+    "th": "ใช้ 'เพิ่มรายการนอกแผน' 'วางจาก Excel' หรือนำเข้า Excel หากต้องซื้อของเพิ่ม",
+    "en": "Add an unplanned line, paste from Excel or import Excel if more must be bought",
+    "jp": "追加で購入する場合は、計画外追加、Excelから貼り付け、またはExcelインポートを使います"
+  },
+  "ส่งขออนุมัติแล้ว": {
+    "th": "ส่งขออนุมัติแล้ว",
+    "en": "submitted for approval",
+    "jp": "承認申請しました"
+  },
+  "บันทึกเป็นฉบับร่างแล้ว": {
+    "th": "บันทึกเป็นฉบับร่างแล้ว",
+    "en": "saved as a draft",
+    "jp": "下書きとして保存しました"
+  },
+  "บันทึกเป็นฉบับร่างแล้ว แต่ส่งขออนุมัติไม่สำเร็จ": {
+    "th": "บันทึกเป็นฉบับร่างแล้ว แต่ส่งขออนุมัติไม่สำเร็จ",
+    "en": "saved as a draft, but it could not be submitted",
+    "jp": "下書きとして保存しましたが、承認申請できませんでした"
+  },
+  "เพิ่มแถว": {
+    "th": "เพิ่มแถว",
+    "en": "Add row",
+    "jp": "行を追加"
+  },
+  "รายการใน Estimate": {
+    "th": "รายการใน Estimate",
+    "en": "Estimate items",
+    "jp": "見積の明細"
+  },
+  "ใช้อ้างอิง กด 'ดึงมาใช้' เพื่อใส่ลงตาราง แล้วพิมพ์ทับเป็นของที่ซื้อจริงได้": {
+    "th": "ใช้อ้างอิง กด 'ดึงมาใช้' เพื่อใส่ลงตาราง แล้วพิมพ์ทับเป็นของที่ซื้อจริงได้",
+    "en": "For reference. Press Use to put a line in the table, then type what is really bought over it.",
+    "jp": "参考用です。「使う」を押すと表に入り、実際に購入する品を上書きできます。"
+  },
+  "ดึงทั้งหมดที่เหลือ": {
+    "th": "ดึงทั้งหมดที่เหลือ",
+    "en": "Use all still to buy",
+    "jp": "未購入をすべて使う"
+  },
+  "ดึงมาใช้": {
+    "th": "ดึงมาใช้",
+    "en": "Use",
+    "jp": "使う"
+  },
+  "เหลือต้องซื้อ": {
+    "th": "เหลือต้องซื้อ",
+    "en": "Still to buy",
+    "jp": "未購入数"
+  },
+  "ราคา Estimate": {
+    "th": "ราคา Estimate",
+    "en": "Estimate price",
+    "jp": "見積単価"
+  },
+  "ขอซื้อครบแล้ว": {
+    "th": "ขอซื้อครบแล้ว",
+    "en": "Fully requested",
+    "jp": "申請済み"
+  },
+  "อยู่ในใบนี้แล้ว": {
+    "th": "อยู่ในใบนี้แล้ว",
+    "en": "Already on this PR",
+    "jp": "このPRに入っています"
+  },
+  "กรอกเอง": {
+    "th": "กรอกเอง",
+    "en": "Typed in",
+    "jp": "手入力"
+  },
+  "ราคาประมาณ/หน่วย": {
+    "th": "ราคาประมาณ/หน่วย",
+    "en": "Approx. unit price",
+    "jp": "概算単価"
+  },
+  "ยอดขอซื้อ (ประมาณ)": {
+    "th": "ยอดขอซื้อ (ประมาณ)",
+    "en": "Requested value (approx.)",
+    "jp": "申請額（概算）"
+  },
+  "แถวยังไม่ได้เลือก Module ที่ใช้งบ": {
+    "th": "แถวยังไม่ได้เลือก Module ที่ใช้งบ",
+    "en": "rows have no module to charge yet",
+    "jp": "行に予算を使うモジュールが未設定です"
+  },
+  "พิมพ์หรือวางรายการที่จะซื้อจริง แล้วเลือก Module ที่ใช้งบ รายการใน Estimate ใช้อ้างอิงและดึงมาใช้ได้ · ราคาเป็นราคาประมาณเพื่อเทียบงบ ราคาจริงฝ่ายจัดซื้อหาใน ERP": {
+    "th": "พิมพ์หรือวางรายการที่จะซื้อจริง แล้วเลือก Module ที่ใช้งบ รายการใน Estimate ใช้อ้างอิงและดึงมาใช้ได้ · ราคาเป็นราคาประมาณเพื่อเทียบงบ ราคาจริงฝ่ายจัดซื้อหาใน ERP",
+    "en": "Type or paste what you will really buy, then choose the module that pays. The estimate's items are a reference you can pull from · Prices are approximate, for checking the budget; Purchasing finds the real price in the ERP",
+    "jp": "実際に購入する品を入力または貼り付け、予算を使うモジュールを選びます。見積の明細は参考用で、表に取り込めます・単価は予算確認用の概算で、実際の価格は購買部がERPで決めます"
+  },
+  "ยังไม่มีรายการในใบนี้": {
+    "th": "ยังไม่มีรายการในใบนี้",
+    "en": "Nothing on this PR yet",
+    "jp": "このPRにはまだ明細がありません"
+  },
+  "กด 'เพิ่มแถว' 'วางจาก Excel' หรือดึงจากรายการใน Estimate": {
+    "th": "กด 'เพิ่มแถว' 'วางจาก Excel' หรือดึงจากรายการใน Estimate",
+    "en": "Press Add row or Paste from Excel, or pull from the estimate items",
+    "jp": "「行を追加」「Excelから貼り付け」を押すか、見積の明細から取り込みます"
+  },
+  "ราคาประมาณ": {
+    "th": "ราคาประมาณ",
+    "en": "Approx. price",
+    "jp": "概算単価"
+  },
+  "แทรกแถวใต้แถวนี้": {
+    "th": "แทรกแถวใต้แถวนี้",
+    "en": "Add a row below",
+    "jp": "下に行を追加"
+  },
+  "ยังต้องซื้อ": {
+    "th": "ยังต้องซื้อ",
+    "en": "Still to buy",
+    "jp": "未購入"
+  },
+  "ทุกหมวด": {
+    "th": "ทุกหมวด",
+    "en": "All sections",
+    "jp": "すべての区分"
+  },
+  "สร้าง PR จากรายการที่เลือก": {
+    "th": "สร้าง PR จากรายการที่เลือก",
+    "en": "Create PR from selected lines",
+    "jp": "選択した明細でPRを作成"
+  },
+  "สร้าง PR": {
+    "th": "สร้าง PR",
+    "en": "Create PR",
+    "jp": "PRを作成"
+  },
+  "เลือกรายการที่ยังต้องซื้อทั้งหมด": {
+    "th": "เลือกรายการที่ยังต้องซื้อทั้งหมด",
+    "en": "Select every line still to buy",
+    "jp": "未購入の明細をすべて選択"
+  },
+  "เลือกรายการนี้": {
+    "th": "เลือกรายการนี้",
+    "en": "Select this line",
+    "jp": "この明細を選択"
+  },
+  "BOM นี้ถึงเกณฑ์ตรวจ ต้องให้ผู้อนุมัติคนอื่นที่ไม่ใช่ผู้สร้าง Release": {
+    "th": "BOM นี้ถึงเกณฑ์ตรวจ ต้องให้ผู้อนุมัติคนอื่นที่ไม่ใช่ผู้สร้าง Release",
+    "en": "This BOM is at or over the review threshold: an approver other than the person who generated it must release it",
+    "jp": "このBOMは確認基準額以上です。作成者以外の承認者がリリースしてください"
+  },
+  "อยู่ใน Request List ของโครงการใน ERP": {
+    "th": "อยู่ใน Request List ของโครงการใน ERP",
+    "en": "In the project's Request List in the ERP",
+    "jp": "ERPの案件Request Listに登録済み"
+  },
+  "ขอยกเลิกแล้ว รอฝ่ายจัดซื้อยกเลิกใน ERP": {
+    "th": "ขอยกเลิกแล้ว รอฝ่ายจัดซื้อยกเลิกใน ERP",
+    "en": "Cancel requested: waiting for Purchasing to cancel it in the ERP",
+    "jp": "キャンセル依頼済み：購買部によるERPでのキャンセル待ち"
+  },
+  "รีเฟรชจาก ERP": {
+    "th": "รีเฟรชจาก ERP",
+    "en": "Refresh from the ERP",
+    "jp": "ERPから更新"
+  },
+  "อ่านสถานะจาก ERP ได้ทุก 15 นาที ตอนนี้แสดงผลล่าสุด": {
+    "th": "อ่านสถานะจาก ERP ได้ทุก 15 นาที ตอนนี้แสดงผลล่าสุด",
+    "en": "The ERP is read once in 15 minutes; this is the latest answer",
+    "jp": "ERPの読み取りは15分に1回です。最新の結果を表示しています"
+  },
+  "อนุมัติแล้ว ดาวน์โหลด Excel แล้วอัปโหลดเข้า Request List ของโครงการใน ERP": {
+    "th": "อนุมัติแล้ว ดาวน์โหลด Excel แล้วอัปโหลดเข้า Request List ของโครงการใน ERP",
+    "en": "Approved. Download the Excel and upload it to the project's Request List in the ERP",
+    "jp": "承認済み。Excelをダウンロードし、ERPの案件Request Listにアップロードしてください"
+  },
+  "ดาวน์โหลด Excel สำหรับ Request List": {
+    "th": "ดาวน์โหลด Excel สำหรับ Request List",
+    "en": "Download Excel for Request List",
+    "jp": "Request List用Excelをダウンロード"
+  },
+  "อัปโหลดเข้า ERP แล้ว": {
+    "th": "อัปโหลดเข้า ERP แล้ว",
+    "en": "Uploaded to the ERP",
+    "jp": "ERPにアップロード済み"
+  },
+  "สถานะใน ERP": {
+    "th": "สถานะใน ERP",
+    "en": "ERP status",
+    "jp": "ERPステータス"
+  },
+  "รอจัดซื้อ": {
+    "th": "รอจัดซื้อ",
+    "en": "Waiting for Purchasing",
+    "jp": "購買待ち"
+  },
+  "อยู่ใน PR ของ ERP": {
+    "th": "อยู่ใน PR ของ ERP",
+    "en": "In an ERP PR",
+    "jp": "ERPのPR作成済み"
+  },
+  "สั่งซื้อแล้ว": {
+    "th": "สั่งซื้อแล้ว",
+    "en": "Ordered",
+    "jp": "発注済み"
+  },
+  "ยกเลิกใน ERP": {
+    "th": "ยกเลิกใน ERP",
+    "en": "Cancelled in the ERP",
+    "jp": "ERPでキャンセル済み"
+  },
+  "Unit ของโครงการ": {
+    "th": "Unit ของโครงการ",
+    "en": "Project Units",
+    "jp": "案件のUnit"
+  },
+  "Unit อยู่ใต้ Module และแบ่งงบจาก Module นั้น ใบขอซื้อออกให้ Unit": {
+    "th": "Unit อยู่ใต้ Module และแบ่งงบจาก Module นั้น ใบขอซื้อออกให้ Unit",
+    "en": "A Unit sits under a Module and takes a share of its budget; a request is raised for a Unit",
+    "jp": "UnitはModuleの下にあり、そのModuleの予算を分けます。購買申請はUnitに対して作成します"
+  },
+  "เพิ่ม Unit": {
+    "th": "เพิ่ม Unit",
+    "en": "Add Unit",
+    "jp": "Unitを追加"
+  },
+  "เหลือแบ่ง": {
+    "th": "เหลือแบ่ง",
+    "en": "left to give",
+    "jp": "配分可能"
+  },
+  "Unit ทั่วไป (ไม่มี Drawing)": {
+    "th": "Unit ทั่วไป (ไม่มี Drawing)",
+    "en": "General Unit (no drawing)",
+    "jp": "共通Unit（図面なし）"
+  },
+  "ชื่อ Unit": {
+    "th": "ชื่อ Unit",
+    "en": "Unit name",
+    "jp": "Unit名"
+  },
+  "งบของ Unit": {
+    "th": "งบของ Unit",
+    "en": "Unit budget",
+    "jp": "Unit予算"
+  },
+  "Module นี้ให้ได้อีก": {
+    "th": "Module นี้ให้ได้อีก",
+    "en": "This Module can still give",
+    "jp": "このModuleの残り配分額"
+  },
+  "เลือก Module": {
+    "th": "เลือก Module",
+    "en": "Choose a Module",
+    "jp": "Moduleを選択してください"
+  },
+  "ใส่ Drawing No.": {
+    "th": "ใส่ Drawing No.",
+    "en": "Enter the drawing number",
+    "jp": "図面番号を入力してください"
+  },
+  "ใส่ชื่อ Unit": {
+    "th": "ใส่ชื่อ Unit",
+    "en": "Enter the Unit name",
+    "jp": "Unit名を入力してください"
+  },
+  "ใส่งบของ Unit": {
+    "th": "ใส่งบของ Unit",
+    "en": "Enter the Unit's budget",
+    "jp": "Unit予算を入力してください"
+  },
+  "งบของ Unit เกินงบที่เหลือของ Module": {
+    "th": "งบของ Unit เกินงบที่เหลือของ Module",
+    "en": "The Unit's budget is more than the Module has left",
+    "jp": "Unit予算がModuleの残額を超えています"
+  },
+  "อนุมัติแล้ว": {
+    "th": "อนุมัติแล้ว",
+    "en": "Approved",
+    "jp": "承認済み"
+  },
+  "สั่งซื้อแล้ว (ประมาณ)": {
+    "th": "สั่งซื้อแล้ว (ประมาณ)",
+    "en": "Ordered (estimated)",
+    "jp": "発注済み（概算）"
+  },
+  "คงเหลือ": {
+    "th": "คงเหลือ",
+    "en": "Remaining",
+    "jp": "残額"
+  },
+  "ลบ Unit": {
+    "th": "ลบ Unit",
+    "en": "Remove Unit",
+    "jp": "Unitを削除"
+  },
+  "ยังไม่มี Unit ใบขอซื้อของโครงการนี้คุมงบตาม Module อย่างเดียว เพิ่ม Unit เมื่อต้องการแบ่งงบของ Module ตาม Drawing": {
+    "th": "ยังไม่มี Unit ใบขอซื้อของโครงการนี้คุมงบตาม Module อย่างเดียว เพิ่ม Unit เมื่อต้องการแบ่งงบของ Module ตาม Drawing",
+    "en": "No Units yet: this project's requests are held to the Module budgets only. Add a Unit to split a Module's budget by drawing.",
+    "jp": "Unitはまだありません。この案件の申請はModule予算のみで管理されます。Moduleの予算を図面ごとに分けるにはUnitを追加します。"
+  },
+  "ไม่ระบุ Unit": {
+    "th": "ไม่ระบุ Unit",
+    "en": "No Unit",
+    "jp": "Unitなし"
+  },
+  "เกินงบของ Unit ผู้อนุมัติต้องใส่เหตุผล": {
+    "th": "เกินงบของ Unit ผู้อนุมัติต้องใส่เหตุผล",
+    "en": "Over the Unit's budget: the approver must give a reason",
+    "jp": "Unit予算を超えています。承認者は理由の入力が必要です"
+  },
+  "Unit ที่ขอซื้อให้": {
+    "th": "Unit ที่ขอซื้อให้",
+    "en": "Unit this PR is for",
+    "jp": "このPRの対象Unit"
+  },
+  "ใบนี้เกินงบ ใส่เหตุผลให้ผู้อนุมัติอ่านก่อนส่งขออนุมัติ": {
+    "th": "ใบนี้เกินงบ ใส่เหตุผลให้ผู้อนุมัติอ่านก่อนส่งขออนุมัติ",
+    "en": "This request is over budget: give the approver the reason before you send it",
+    "jp": "この申請は予算超過です。承認申請の前に、承認者が読む理由を入力してください"
+  },
+  "เช่น ราคาขึ้นจากตอนประเมิน หรือลูกค้าขอเพิ่มงาน": {
+    "th": "เช่น ราคาขึ้นจากตอนประเมิน หรือลูกค้าขอเพิ่มงาน",
+    "en": "For example: the price rose since the estimate, or the customer asked for more work",
+    "jp": "例：見積時より価格が上がった、顧客から追加作業の依頼があった"
+  },
+  "เกินงบ · เหตุผลของผู้ขอ": {
+    "th": "เกินงบ · เหตุผลของผู้ขอ",
+    "en": "Over budget · the requester's reason",
+    "jp": "予算超過・申請者の理由"
+  },
+  "รอสั่งซื้อ": {
+    "th": "รอสั่งซื้อ",
+    "en": "Waiting to be ordered",
+    "jp": "発注待ち"
+  },
+  "เกินกำหนด": {
+    "th": "เกินกำหนด",
+    "en": "overdue",
+    "jp": "期限超過"
+  },
+  "ใบขอซื้อ": {
+    "th": "ใบขอซื้อ",
+    "en": "requests",
+    "jp": "件の申請"
+  },
+  "รวมทุก Unit": {
+    "th": "รวมทุก Unit",
+    "en": "All Units",
+    "jp": "全Unit合計"
   }
 };

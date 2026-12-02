@@ -1,5 +1,6 @@
 import { dateOnly } from "./http.js";
 import { planDates, type TaskPlan } from "./resource-task-math.js";
+import { peopleShares } from "./plan-people.js";
 import { resolveTasks, taskRow, type TaskRow } from "./schedule-service.js";
 
 // The Resource Plan's Workload in one read: every open piece of work in the caller's scope, with the person it
@@ -10,8 +11,7 @@ import { resolveTasks, taskRow, type TaskRow } from "./schedule-service.js";
 export const DEFAULT_WEEKLY_CAPACITY = 5;
 /** Work in these statuses, or at 100%, no longer takes anyone's time. lib/resource-planning.ts filters with the same list. */
 export const FINISHED_WORK_STATUSES = ["Closed", "Cancelled", "Approved", "Locked", "Done", "Completed", "Reviewed", "Rejected"] as const;
-export const isOpenWork = (item: { progress: number; status: string }) =>
-  item.progress < 100 && !(FINISHED_WORK_STATUSES as readonly string[]).includes(item.status);
+export const isOpenWork = (item: { progress: number; status: string }) => item.progress < 100 && !(FINISHED_WORK_STATUSES as readonly string[]).includes(item.status);
 
 /** Where a piece of work's effort is planned on the Workload screen (PUT /resource-planning/:kind/:id). */
 export type EffortSource = { kind: "Inquiry" | "Estimate" | "EstimateSection"; id: number };
@@ -29,9 +29,18 @@ export type WorkloadItem = {
    * functions are one piece of work when the board looks for work that overlaps. Absent: the work key is the piece.
    */
   group?: string;
-  type: "Inquiry" | "Estimate" | "Project" | "Task"; entityId: number; ownerId: number | null;
-  reference: string; title: string; customer: string; start: string | null; end: string | null;
-  manDays: number | null; progress: number; status: string;
+  /** Issue: a customer issue from a Punchlist batch (migration 107), whose entityId is its batch's id. */
+  type: "Inquiry" | "Estimate" | "Project" | "Task" | "Issue";
+  entityId: number;
+  ownerId: number | null;
+  reference: string;
+  title: string;
+  customer: string;
+  start: string | null;
+  end: string | null;
+  manDays: number | null;
+  progress: number;
+  status: string;
   /** Absent where the effort lives in the work's own plan (plan tasks, Resource Plan tasks, team tasks). */
   effort?: EffortSource;
   /** A Resource Plan task still awaiting approval: counted at its proposed dates and effort. */
@@ -40,13 +49,24 @@ export type WorkloadItem = {
   taskKind?: "Appointment" | "Task";
   /** Read for the team board only: work outside the caller's own access. It counts, but its details are not theirs to see. */
   hidden?: boolean;
+  /** On the team board only: a day of a repeating team task; it counts in the load but overlaps nothing (lib/team-board.ts). */
+  repeat?: boolean;
+  /** A plan row with people typed per day: this person's man-days on each date (plan-people.ts peopleShares); manDays is their total. */
+  byDay?: Record<string, number>;
+  /** A project plan row: its schedule task id, so Team overview > Allocation can name its people. */
+  taskId?: number;
+  /** A project plan row's discipline (migration 123), set by the PM on a row waiting for the head to name its people. */
+  discipline?: string;
+  /** A project plan row done by a supplier (labor_source Outsourced): its man-days are the supplier's, not its PIC's. */
+  outsourced?: boolean;
 };
 
 const FINISHED_SQL = FINISHED_WORK_STATUSES.map((status) => `N'${status}'`).join(",");
 
 /**
- * Nine recordsets, after the caller's planning recordsets: whole inquiries, inquiry tasks, whole estimates, estimate
- * sections, projects, their schedule rows and PICs, every person's work order and the team board's tasks. Binds @actor,
+ * Ten recordsets, after the caller's planning recordsets: whole inquiries, inquiry tasks, whole estimates, estimate
+ * sections, projects, their schedule rows and PICs, every person's work order, the team board's tasks and the customer
+ * issues being worked on. Binds @actor,
  * @project_elevated, @task_elevated and @all_work. Visibility follows the screens the Resource Plan used to read:
  * inquiries and estimates as their lists show them to inquiry.read / estimate.read, inquiry tasks as
  * GET /resource-tasks/commitments scopes them (managers see all), projects as GET /projects lists them. With @all_work
@@ -110,12 +130,38 @@ export const WORKLOAD_SQL = `
       WHERE t.deleted_at IS NULL ORDER BY pic.task_id,pic.user_id;
       SELECT user_id,work_key FROM dbo.work_priorities ORDER BY user_id,sort_order;
       -- Work added on the team board: an appointment or a task takes each of its people's time (its man-days apiece)
-      -- until it is done or cancelled; one with nobody yet is one row with no person.
-      SELECT t.id,t.kind,t.title,c.name customer_name,a.user_id assignee_id,t.start_date,t.end_date,t.man_days
+      -- until it is done or cancelled; one with nobody yet is one row with no person. A repeating one is one piece of
+      -- work per person: its days from today on, their man-days summed (its past days are history).
+      SELECT t.id,t.kind,t.title,c.name customer_name,a.user_id assignee_id,t.start_date,t.end_date,t.man_days,
+        CAST(NULL AS bigint) series_id,a.sort_order
       FROM dbo.team_tasks t LEFT JOIN dbo.customers c ON c.id=t.customer_id
       LEFT JOIN dbo.team_task_assignees a ON a.task_id=t.id
-      WHERE t.deleted_at IS NULL AND t.status=N'Planned' AND t.kind IN(N'Appointment',N'Task')
-      ORDER BY t.start_date,t.id,a.sort_order;`;
+      WHERE t.deleted_at IS NULL AND t.status=N'Planned' AND t.kind IN(N'Appointment',N'Task') AND t.series_id IS NULL
+      UNION ALL
+      SELECT MIN(t.id),MIN(t.kind),MIN(t.title),MIN(c.name),a.user_id,MIN(t.start_date),MAX(t.end_date),SUM(t.man_days),
+        t.series_id,MIN(a.sort_order)
+      FROM dbo.team_tasks t LEFT JOIN dbo.customers c ON c.id=t.customer_id
+      LEFT JOIN dbo.team_task_assignees a ON a.task_id=t.id
+      WHERE t.deleted_at IS NULL AND t.status=N'Planned' AND t.kind IN(N'Appointment',N'Task') AND t.series_id IS NOT NULL
+        AND t.end_date>=CONVERT(date,SWITCHOFFSET(SYSDATETIMEOFFSET(),'+07:00'))
+      GROUP BY t.series_id,a.user_id
+      ORDER BY start_date,id,sort_order;
+      -- Customer issues (Punchlist batches, migration 107) take their PIC's time from approval until they are done:
+      -- their plan hours as man-days, 8 hours to the day. They stay off the project's plan, so they never move its
+      -- progress or dates. Seen in detail as the Punchlist shows them: project-wide roles, a batch of a project this
+      -- system does not have, the project's manager, lead and members, the batch's author and the issue's PIC.
+      SELECT i.id,i.batch_id,b.batch_no,i.line_no,i.category,i.function_name,i.description,i.assignee_id,i.plan_start,i.plan_end,i.plan_hours,i.state,
+        COALESCE(p.project_no,b.external_project) project_ref,COALESCE(c.name,b.customer_name) customer_name,
+        CAST(CASE WHEN @project_elevated=1 OR b.project_id IS NULL OR b.created_by=@actor OR i.assignee_id=@actor
+          OR p.manager_id=@actor OR p.lead_engineer_id=@actor
+          OR EXISTS(SELECT 1 FROM dbo.project_members m WHERE m.project_id=b.project_id AND m.user_id=@actor) THEN 1 ELSE 0 END AS bit) visible
+      FROM dbo.issue_items i JOIN dbo.issue_batches b ON b.id=i.batch_id
+      LEFT JOIN dbo.projects p ON p.id=b.project_id LEFT JOIN dbo.customers c ON c.id=p.customer_id
+      WHERE i.state IN(N'Open',N'Doing') AND i.assignee_id IS NOT NULL AND i.plan_start IS NOT NULL
+        AND (@all_work=1 OR @project_elevated=1 OR b.project_id IS NULL OR b.created_by=@actor OR i.assignee_id=@actor
+          OR p.manager_id=@actor OR p.lead_engineer_id=@actor
+          OR EXISTS(SELECT 1 FROM dbo.project_members m WHERE m.project_id=b.project_id AND m.user_id=@actor))
+      ORDER BY i.plan_start,i.id;`;
 
 type Row = Record<string, unknown>;
 const text = (row: Row, key: string) => String(row[key] ?? "");
@@ -128,7 +174,7 @@ const hiddenRow = (row: Row) => (row.visible === undefined || row.visible === nu
 const scope = (row: Row) => (hiddenRow(row) ? { hidden: true } : {});
 
 /** A work key as WorkloadItem.workKey writes it; the only shape dbo.work_priorities stores. */
-export const WORK_KEY = /^(?:Project|Estimate|EstimateSection|Inquiry|InquiryTask|TeamTask)-[1-9][0-9]{0,17}$/;
+export const WORK_KEY = /^(?:Project|Estimate|EstimateSection|Inquiry|InquiryTask|TeamTask|TeamSeries|Issue)-[1-9][0-9]{0,17}$/;
 
 /** The plan proposed for a task awaiting approval, or null when it cannot be read. */
 function proposedPlan(value: unknown, holidays: ReadonlySet<string>) {
@@ -143,23 +189,43 @@ function proposedPlan(value: unknown, holidays: ReadonlySet<string>) {
 
 /**
  * Turns WORKLOAD_SQL's recordsets into open work items. A schedule that cannot be resolved is skipped and named in
- * warnings; orderRows are the saved work orders, for workOrders.
+ * warnings; orderRows are the saved work orders, for workOrders. keepFinished keeps finished work too: the daily hours
+ * draft (work-days.ts) still counts work done since on the past days it took.
  */
-export function workloadItems(sets: Row[][], holidays: ReadonlySet<string>): { items: WorkloadItem[]; warnings: string[]; orderRows: Row[] } {
-  const [inquiries = [], tasks = [], estimates = [], sections = [], projects = [], scheduleRows = [], pics = [], orderRows = [], teamTasks = []] = sets;
+export function workloadItems(sets: Row[][], holidays: ReadonlySet<string>, options: { keepFinished?: boolean } = {}): { items: WorkloadItem[]; warnings: string[]; orderRows: Row[] } {
+  const [inquiries = [], tasks = [], estimates = [], sections = [], projects = [], scheduleRows = [], pics = [], orderRows = [], teamTasks = [], issues = []] = sets;
   const items: WorkloadItem[] = [];
   const warnings: string[] = [];
-  for (const r of inquiries) items.push({
-    key: `Inquiry-${id(r, "id")}`, workKey: `Inquiry-${id(r, "id")}`, type: "Inquiry", entityId: id(r, "id"), ownerId: optional(r, "owner_id"),
-    reference: text(r, "inquiry_no"), title: text(r, "project_name"), customer: text(r, "customer_name"),
-    start: day(r, "start_date"), end: day(r, "end_date"), manDays: optional(r, "man_days"), progress: Number(r.progress ?? 0), status: text(r, "status"),
-    effort: { kind: "Inquiry", id: id(r, "id") }, ...scope(r),
-  });
+  for (const r of inquiries)
+    items.push({
+      key: `Inquiry-${id(r, "id")}`,
+      workKey: `Inquiry-${id(r, "id")}`,
+      type: "Inquiry",
+      entityId: id(r, "id"),
+      ownerId: optional(r, "owner_id"),
+      reference: text(r, "inquiry_no"),
+      title: text(r, "project_name"),
+      customer: text(r, "customer_name"),
+      start: day(r, "start_date"),
+      end: day(r, "end_date"),
+      manDays: optional(r, "man_days"),
+      progress: Number(r.progress ?? 0),
+      status: text(r, "status"),
+      effort: { kind: "Inquiry", id: id(r, "id") },
+      ...scope(r),
+    });
   for (const r of tasks) {
     const work = {
-      key: `InquiryTask-${id(r, "id")}`, workKey: `InquiryTask-${id(r, "id")}`, type: "Inquiry" as const, entityId: id(r, "inquiry_id"),
-      reference: `${text(r, "inquiry_no")} · TASK-${id(r, "id")}`, title: text(r, "title"), customer: text(r, "customer_name"),
-      progress: Number(r.percent_done ?? 0), status: text(r, "execution_status"), ...scope(r),
+      key: `InquiryTask-${id(r, "id")}`,
+      workKey: `InquiryTask-${id(r, "id")}`,
+      type: "Inquiry" as const,
+      entityId: id(r, "inquiry_id"),
+      reference: `${text(r, "inquiry_no")} · TASK-${id(r, "id")}`,
+      title: text(r, "title"),
+      customer: text(r, "customer_name"),
+      progress: Number(r.percent_done ?? 0),
+      status: text(r, "execution_status"),
+      ...scope(r),
     };
     if (r.state !== "PendingApproval") {
       items.push({ ...work, ownerId: optional(r, "assignee_id"), start: day(r, "plan_start"), end: day(r, "plan_end"), manDays: optional(r, "man_days") });
@@ -168,20 +234,43 @@ export function workloadItems(sets: Row[][], holidays: ReadonlySet<string>): { i
     const plan = proposedPlan(r.pending_plan, holidays);
     if (plan) items.push({ ...work, ownerId: plan.assigneeId, start: plan.start, end: plan.end, manDays: plan.manDays, tentative: true });
   }
-  for (const r of estimates) items.push({
-    key: `Estimate-${id(r, "id")}-${text(r, "owner_id")}`, workKey: `Estimate-${id(r, "id")}`, type: "Estimate", entityId: id(r, "id"), ownerId: optional(r, "owner_id"),
-    reference: text(r, "estimate_no"), title: text(r, "project_name"), customer: text(r, "customer_name"),
-    start: day(r, "start_date"), end: day(r, "end_date"), manDays: optional(r, "man_days"), progress: Number(r.progress ?? 0), status: text(r, "status"),
-    effort: { kind: "Estimate", id: id(r, "id") }, ...scope(r),
-  });
-  for (const r of sections) {
-    const effort = optional(r, "man_days"), share = Math.max(1, Number(r.share_count ?? 1));
+  for (const r of estimates)
     items.push({
-      key: `EstimateSection-${id(r, "assignment_id")}-${text(r, "owner_id")}`, workKey: `EstimateSection-${id(r, "assignment_id")}`, type: "Estimate",
-      entityId: id(r, "id"), ownerId: optional(r, "owner_id"),
-      reference: `${text(r, "estimate_no")} · ${text(r, "section")}`, title: text(r, "project_name"), customer: text(r, "customer_name"),
-      start: day(r, "start_date"), end: day(r, "end_date"), manDays: effort === null ? null : effort / share, progress: Number(r.progress ?? 0), status: text(r, "status"),
-      effort: { kind: "EstimateSection", id: id(r, "assignment_id") }, ...scope(r),
+      key: `Estimate-${id(r, "id")}-${text(r, "owner_id")}`,
+      workKey: `Estimate-${id(r, "id")}`,
+      type: "Estimate",
+      entityId: id(r, "id"),
+      ownerId: optional(r, "owner_id"),
+      reference: text(r, "estimate_no"),
+      title: text(r, "project_name"),
+      customer: text(r, "customer_name"),
+      start: day(r, "start_date"),
+      end: day(r, "end_date"),
+      manDays: optional(r, "man_days"),
+      progress: Number(r.progress ?? 0),
+      status: text(r, "status"),
+      effort: { kind: "Estimate", id: id(r, "id") },
+      ...scope(r),
+    });
+  for (const r of sections) {
+    const effort = optional(r, "man_days"),
+      share = Math.max(1, Number(r.share_count ?? 1));
+    items.push({
+      key: `EstimateSection-${id(r, "assignment_id")}-${text(r, "owner_id")}`,
+      workKey: `EstimateSection-${id(r, "assignment_id")}`,
+      type: "Estimate",
+      entityId: id(r, "id"),
+      ownerId: optional(r, "owner_id"),
+      reference: `${text(r, "estimate_no")} · ${text(r, "section")}`,
+      title: text(r, "project_name"),
+      customer: text(r, "customer_name"),
+      start: day(r, "start_date"),
+      end: day(r, "end_date"),
+      manDays: effort === null ? null : effort / share,
+      progress: Number(r.progress ?? 0),
+      status: text(r, "status"),
+      effort: { kind: "EstimateSection", id: id(r, "assignment_id") },
+      ...scope(r),
     });
   }
   const projectById = new Map(projects.map((r) => [id(r, "id"), { number: text(r, "project_no"), customer: text(r, "customer_name"), scope: scope(r) }]));
@@ -196,12 +285,18 @@ export function workloadItems(sets: Row[][], holidays: ReadonlySet<string>): { i
     const project = projectById.get(projectId);
     if (!project) continue;
     let calculation: ReturnType<typeof resolveTasks>;
-    try { calculation = resolveTasks(rows, new Set(holidays)); } catch { warnings.push(project.number); continue; }
+    try {
+      calculation = resolveTasks(rows, new Set(holidays));
+    } catch {
+      warnings.push(project.number);
+      continue;
+    }
     const rowById = new Map(rows.map((row) => [row.id, row]));
     /** The task right under the heading that a row belongs to (itself, or the task its functions sit under). */
     const groupOf = (task: TaskRow) => {
       let top = task;
-      for (let parent = top.parentId === null ? undefined : rowById.get(top.parentId); parent && parent.kind !== "phase"; parent = top.parentId === null ? undefined : rowById.get(top.parentId)) top = parent;
+      for (let parent = top.parentId === null ? undefined : rowById.get(top.parentId); parent && parent.kind !== "phase"; parent = top.parentId === null ? undefined : rowById.get(top.parentId))
+        top = parent;
       return `Project-${top.id}`;
     };
     for (const task of rows) {
@@ -210,23 +305,82 @@ export function workloadItems(sets: Row[][], holidays: ReadonlySet<string>): { i
       // Effort is split across the PICs; a row with none is listed once, with no owner.
       const owners = picsByTask.get(task.id) ?? [];
       const shares: Array<number | null> = owners.length ? owners : [null];
-      for (const ownerId of shares) items.push({
-        key: `Project-${task.id}-${ownerId ?? "none"}`, workKey: `Project-${task.id}`, group: groupOf(task), type: "Project", entityId: projectId, ownerId,
-        reference: `${project.number} · ${resolved.wbs}`, title: task.name, customer: project.customer,
-        start: resolved.planStart, end: resolved.planFinish, manDays: task.planManDays / shares.length,
-        progress: resolved.percentComplete, status: resolved.status, ...project.scope,
-      });
+      // People typed per day (the People table) load each PIC with their share of each day. Outsourced manpower is the
+      // supplier's: the row's man-days are not its PIC's, who keeps it as plan work with no man-days of their own.
+      const outsourced = task.laborSource === "Outsourced",
+        people = task.peopleByDay ?? [];
+      const byDay = !outsourced && people.length && resolved.planStart ? peopleShares(resolved.planStart, people, shares.length) : null;
+      const manDays = outsourced ? null : byDay ? Math.round(Object.values(byDay).reduce((sum, share) => sum + share, 0) * 100) / 100 : task.planManDays / shares.length;
+      for (const ownerId of shares)
+        items.push({
+          key: `Project-${task.id}-${ownerId ?? "none"}`,
+          workKey: `Project-${task.id}`,
+          group: groupOf(task),
+          type: "Project",
+          entityId: projectId,
+          ownerId,
+          reference: `${project.number} · ${resolved.wbs}`,
+          title: task.name,
+          customer: project.customer,
+          start: resolved.planStart,
+          end: resolved.planFinish,
+          manDays,
+          progress: resolved.percentComplete,
+          status: resolved.status,
+          ...(byDay ? { byDay } : {}),
+          ...project.scope,
+          // The row's own id, and the discipline a row waiting for people asks for (migration 123): Allocation's queue.
+          taskId: task.id,
+          ...(task.discipline ? { discipline: task.discipline } : {}),
+          ...(outsourced ? { outsourced: true } : {}),
+        });
     }
   }
   // Team tasks are everyone's to see: they were added on the board for the team. One row per person, each with the
-  // whole effort (a site visit for two takes both their days).
-  for (const r of teamTasks) items.push({
-    key: `TeamTask-${id(r, "id")}-${text(r, "assignee_id") || "none"}`, workKey: `TeamTask-${id(r, "id")}`, type: "Task", entityId: id(r, "id"), ownerId: optional(r, "assignee_id"),
-    reference: "", title: text(r, "title"), customer: text(r, "customer_name"),
-    start: day(r, "start_date"), end: day(r, "end_date"), manDays: Number(r.man_days ?? 0), progress: 0, status: "Planned",
-    taskKind: r.kind === "Appointment" ? "Appointment" : "Task",
-  });
-  return { items: items.filter(isOpenWork), warnings, orderRows };
+  // whole effort (a site visit for two takes both their days). A repeat is one piece of work, TeamSeries-<series id>,
+  // whose entityId is its next day.
+  for (const r of teamTasks)
+    items.push({
+      ...(optional(r, "series_id") === null
+        ? { key: `TeamTask-${id(r, "id")}-${text(r, "assignee_id") || "none"}`, workKey: `TeamTask-${id(r, "id")}` }
+        : { key: `TeamSeries-${id(r, "series_id")}-${text(r, "assignee_id") || "none"}`, workKey: `TeamSeries-${id(r, "series_id")}` }),
+      type: "Task",
+      entityId: id(r, "id"),
+      ownerId: optional(r, "assignee_id"),
+      reference: "",
+      title: text(r, "title"),
+      customer: text(r, "customer_name"),
+      start: day(r, "start_date"),
+      end: day(r, "end_date"),
+      manDays: Number(r.man_days ?? 0),
+      progress: 0,
+      status: "Planned",
+      taskKind: r.kind === "Appointment" ? "Appointment" : "Task",
+    });
+  // A customer issue is its PIC's: plan hours as man-days (8 h = 1 MD); one with no hours yet loads nothing. Its
+  // entityId is the batch, which the Punchlist opens.
+  for (const r of issues) {
+    const hours = optional(r, "plan_hours"),
+      what = text(r, "description").replace(/\s+/g, " ").trim();
+    const start = day(r, "plan_start");
+    items.push({
+      key: `Issue-${id(r, "id")}`,
+      workKey: `Issue-${id(r, "id")}`,
+      type: "Issue",
+      entityId: id(r, "batch_id"),
+      ownerId: optional(r, "assignee_id"),
+      reference: `${text(r, "batch_no")} #${id(r, "line_no")}`,
+      title: [text(r, "function_name"), what.length > 120 ? `${what.slice(0, 119)}…` : what].filter(Boolean).join(" · "),
+      customer: [text(r, "project_ref"), text(r, "customer_name")].filter(Boolean).join(" · "),
+      start,
+      end: day(r, "plan_end") ?? start,
+      manDays: hours === null ? null : Math.round((hours / 8) * 100) / 100,
+      progress: 0,
+      status: r.state === "Doing" ? "In Progress" : "Not Started",
+      ...scope(r),
+    });
+  }
+  return { items: options.keepFinished ? items : items.filter(isOpenWork), warnings, orderRows };
 }
 
 export type WorkOrder = { userId: number; keys: string[] };
@@ -237,7 +391,8 @@ export function workOrders(rows: Row[], items: WorkloadItem[]): WorkOrder[] {
   for (const item of items) if (item.ownerId !== null) open.set(item.ownerId, (open.get(item.ownerId) ?? new Set()).add(item.workKey));
   const orders = new Map<number, string[]>();
   for (const r of rows) {
-    const userId = id(r, "user_id"), key = text(r, "work_key");
+    const userId = id(r, "user_id"),
+      key = text(r, "work_key");
     if (open.get(userId)?.has(key)) orders.set(userId, [...(orders.get(userId) ?? []), key]);
   }
   return [...orders].map(([userId, keys]) => ({ userId, keys }));

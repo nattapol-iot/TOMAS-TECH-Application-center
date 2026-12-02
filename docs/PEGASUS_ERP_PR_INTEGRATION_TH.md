@@ -45,8 +45,9 @@ Tools ที่ใช้:
 - `purchasing_options_get`: ดึงรายชื่อแผนก เพื่อแสดงตัวเลือกและเดาแผนกของผู้ขอ
 - `purchase_request_create`: ส่ง PR
 - `purchase_request_get` (ด้วย `external_ref`): อ่านสถานะ
+- `purchasing_projects_list`: ค้นโปรเจกต์ตอนพิมพ์เลขโปรเจกต์ในหน้าสร้างและแก้ไขโปรเจกต์ (ตั้งแต่ 2026-11-06 ดู `PEGASUS_ERP_PROJECTS_TH.md`)
 
-ยังไม่ได้ใช้: `purchasing_projects_list`, `purchasing_suppliers_list`, `whoami`
+ยังไม่ได้ใช้: `purchasing_suppliers_list`, `whoami`
 
 ### การเก็บ token
 
@@ -76,6 +77,7 @@ Tools ที่ใช้:
 
 รูปแบบของ `lines[].remark`:
 
+- งานจ้างภายนอก (หมวด 07 Outsource ของ Estimate ซึ่งอยู่ใน BOM ตั้งแต่ 2026-11-19): ขึ้นต้นด้วย `Outsource · Module <ชื่อ> · …` เพื่อให้ฝ่ายจัดซื้อรู้ว่าเป็นค่าแรงหรือบริการ ไม่ใช่สินค้า
 - รายการที่เปลี่ยนรุ่นจาก Estimate: `Substitute for <code เดิม> · Module Panel · …`
 - รายการนอก Estimate: `Not in the estimate · Module Panel · …`
 - ERP ไม่มีแนวคิด Module และรายการทดแทน เราจึงใส่ข้อมูลนี้ไว้ใน remark

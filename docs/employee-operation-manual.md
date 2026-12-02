@@ -20,7 +20,7 @@ Renderer and localized captions: `scripts/employee_manual_illustrated.py`.
 Capture provenance and hashes: `docs/manual/screenshots/manifest.json`.
 Application integration: `docs/employee-manual-integration.md`.
 
-The build verifies 43 chapters and matching identifiers for all 110 procedures in
+The build verifies 43 chapters and matching identifiers for all 112 procedures in
 each language. Screenshots were captured in Chrome from the real Team Test app
 on 2026-09-06, in TH/EN/JP. No business transactions were submitted for capture.
 Source UI strings that remain untranslated are preserved in the screenshots.
@@ -42,19 +42,19 @@ Images show accessible pages, not proof that every transaction was exercised.
 | 12 นำเข้า Excel Estimate และใช้ Module Templates | module-templates | `docs/estimate-excel-import.md`, `app/system/production/EstimateExcelImport.tsx`, `app/system/production/ModuleTemplateScreens.tsx`, `app/system/production/ModuleTemplateEditor.tsx` |
 | 13 มอบหมาย ตรวจสอบ อนุมัติ และ Revision ของ Estimate | Estimate → Assignment / Validation / Engineering Review | `app/system/production/EstimateScreens.tsx`, `docs/estimate-assignment-email.md`, `backend-node/src/routes/estimates.ts` |
 | 14 ราคาอ้างอิงและใบเสนอราคาผู้ขาย | price, quotations, missing | `app/system/production/PlanningPricingScreens.tsx` |
-| 15 Projects และเอกสารโครงการ | projects | `app/system/production/CoreScreens.tsx`, `app/system/production/ProjectPortfolioGantt.tsx`, `app/system/api-client.ts` |
+| 15 Projects และเอกสารโครงการ | projects | `app/system/production/CoreScreens.tsx`, `app/system/production/ProjectPortfolioGantt.tsx`, `app/system/production/ProjectCostScreen.tsx`, `app/system/api-client.ts` |
 | 16 แผนงานโครงการ (Plan) และ Baseline | Projects → Plan | `app/system/production/PlanningPricingScreens.tsx`, `app/system/production/GanttChart.tsx`, `docs/resource-task-workflow.md` |
 | 17 Resource Plan และ Project Timeline | resources, project-timeline | `app/system/production/ResourcePlanningScreen.tsx`, `app/system/production/ResourceTaskWorkspace.tsx`, `app/system/production/ProjectPortfolioGantt.tsx`, `app/system/production/GanttChart.tsx`, `docs/resource-planning.md`, `docs/resource-task-workflow.md` |
 | 18 My Work และ Team Activity: รับงาน รายงาน และติดตามคะแนน | my-work, activity | `app/system/production/ResourceTaskWorkspace.tsx`, `app/system/production/PlanningPricingScreens.tsx`, `app/system/production/TeamActivityScreen.tsx`, `app/system/ProductionApp.tsx` |
-| 19 Punchlist: ติดตาม Issue ของลูกค้าจนปิด | Projects → Punchlist · Issue ลูกค้า | `app/system/production/ResourceTaskWorkspace.tsx`, `docs/resource-task-workflow.md` |
-| 20 Procurement Dashboard และ BOM | procurement, boms | `app/system/production/MaterialScreens.tsx`, `backend-node/src/routes/boms.ts`, `backend-node/src/routes/stock-control.ts` |
+| 19 Punchlist: ใบแจ้ง Issue ของลูกค้าจนปิด | Projects → Punchlist · Issue ลูกค้า | `app/system/production/IssueBatchScreen.tsx`, `app/system/production/MyIssues.tsx` |
+| 20 BOM: รายการวัสดุในหน้า Purchase Requisition | procurement, boms | `app/system/production/MaterialScreens.tsx`, `backend-node/src/routes/boms.ts`, `backend-node/src/routes/stock-control.ts` |
 | 21 Purchase Requisition: ขอซื้อ อนุมัติ และส่งเข้า ERP | purchase | `app/system/production/MaterialScreens.tsx`, `app/system/production/PurchaseRequestEditor.tsx`, `backend-node/src/procurement-rules.ts`, `backend-node/src/routes/purchase-requisitions.ts`, `backend-node/src/erp-purchasing.ts`, `docs/PEGASUS_ERP_PR_INTEGRATION_TH.md` |
 | 22 PR ย้อนหลัง: นำเข้า เก็บประวัติ และเทียบงบ | Purchase Requisition → PR ย้อนหลัง | `docs/historical-pr-import.md`, `app/system/production/HistoricalPrPanel.tsx`, `backend-node/src/routes/historical-pr.ts` |
 | 23 Purchase Orders: PO เดิมในแอปและ PO จาก ERP | pos | `app/system/production/MaterialScreens.tsx`, `backend-node/src/routes/purchase-requisitions.ts` |
 | 24 Goods Receiving: รับของเต็มและบางส่วน | receiving | `app/system/production/MaterialScreens.tsx`, `backend-node/src/routes/goods-receipts.ts` |
 | 25 Inventory: ยอดคงเหลือ ปรับยอด และ Quarantine | inventory | `app/system/production/CoreScreens.tsx`, `app/system/production/MaterialScreens.tsx`, `backend-node/src/routes/inventory.ts`, `backend-node/src/routes/stock-control.ts` |
 | 26 Material Issues: ขอเบิก จ่าย รับ และคืน | issues | `app/system/production/MaterialScreens.tsx`, `backend-node/src/routes/material-issues.ts` |
-| 27 Approvals: รวมคิวอนุมัติวัสดุ | approvals | `app/system/production/MaterialScreens.tsx` |
+| 27 Purchase approvals (อนุมัติจัดซื้อ): รวมคิวอนุมัติวัสดุ | approvals | `app/system/production/MaterialScreens.tsx` |
 | 28 Knowledge Hub: ค้นหาและควบคุมความรู้ทีม | knowledge | `app/system/production/KnowledgeScreens.tsx`, `app/system/SolutionLibrary.tsx`, `docs/knowledge-sales-library.md`, `backend-node/src/routes/knowledge-workflow.ts` |
 | 29 Download Center: โปรแกรม Repository โค้ด และ Skill Hub | downloads | `app/system/production/DownloadCenterScreen.tsx`, `app/system/production/SourceRepositories.tsx`, `app/system/production/SkillHub.tsx`, `app/system/production/download-center-copy.ts` |
 | 30 Site Monitor: เฝ้าระวังโปรแกรมที่ Site ลูกค้า | site-monitor | `app/system/production/SiteMonitorScreen.tsx`, `app/system/production/site-monitor-copy.ts`, `backend-node/src/routes/site-monitor.ts` |

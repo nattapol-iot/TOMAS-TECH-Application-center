@@ -31,8 +31,17 @@ function ScreenLoading({ error, retry }: DynamicOptionsLoadingProps) {
     return (
       <div role="alert">
         <Panel>
-          <EmptyState icon="alertTriangle" title="Unexpected error" message={error.message || "Unexpected error"}
-            action={<button className="btn default" type="button" onClick={() => retry?.()}><Icon name="refresh" /><LocalizedText text={"Try again"} /></button>} />
+          <EmptyState
+            icon="alertTriangle"
+            title="Unexpected error"
+            message={error.message || "Unexpected error"}
+            action={
+              <button className="btn default" type="button" onClick={() => retry?.()}>
+                <Icon name="refresh" />
+                <LocalizedText text={"Try again"} />
+              </button>
+            }
+          />
         </Panel>
       </div>
     );
@@ -43,22 +52,42 @@ function ScreenLoading({ error, retry }: DynamicOptionsLoadingProps) {
     return (
       <div role="alert">
         <Panel>
-          <EmptyState icon="alertTriangle" title="Could not load" message="This screen could not be opened. Refresh the page to load the latest version."
-            action={<button className="btn default" type="button" onClick={() => window.location.reload()}><Icon name="refresh" /><LocalizedText text={"Refresh"} /></button>} />
+          <EmptyState
+            icon="alertTriangle"
+            title="Could not load"
+            message="This screen could not be opened. Refresh the page to load the latest version."
+            action={
+              <button className="btn default" type="button" onClick={() => window.location.reload()}>
+                <Icon name="refresh" />
+                <LocalizedText text={"Refresh"} />
+              </button>
+            }
+          />
         </Panel>
       </div>
     );
   }
-  return <div role="status" aria-live="polite" aria-busy="true"><Panel><EmptyState icon="clock" title="Loading…" message="Opening this screen…" /></Panel></div>;
+  return (
+    <div role="status" aria-live="polite" aria-busy="true">
+      <Panel>
+        <EmptyState icon="clock" title="Loading…" message="Opening this screen…" />
+      </Panel>
+    </div>
+  );
 }
 
 const screen = { loading: ScreenLoading };
 
 export const ProductionInquiries = dynamic(() => import("./InquiryScreens").then((m) => m.ProductionInquiries), screen);
 export const ProductionResourcePlan = dynamic(() => import("./ResourcePlanningScreen").then((m) => m.ProductionResourcePlan), screen);
+export const IssueBatchScreen = dynamic(() => import("./IssueBatchScreen").then((m) => m.IssueBatchScreen), screen);
+export const ProjectCostScreen = dynamic(() => import("./ProjectCostScreen").then((m) => m.ProjectCostScreen), screen);
+export const CeoSummaryScreen = dynamic(() => import("./CeoSummaryScreen").then((m) => m.CeoSummaryScreen), screen);
 export const ReportScreens = dynamic(() => import("./ReportScreens").then((m) => m.ReportScreens), screen);
 export const ProductionEstimates = dynamic(() => import("./EstimateScreens").then((m) => m.ProductionEstimates), screen);
 export const ProductionApprovals = dynamic(() => import("./MaterialScreens").then((m) => m.ProductionApprovals), screen);
+// The unified Approvals inbox, on @tomas-tc/ui; the kit and its island stylesheet load with it.
+export const ApprovalInbox = dynamic(() => import("../tomas-ui/ApprovalInbox").then((m) => m.ApprovalInbox), screen);
 export const ProductionBoms = dynamic(() => import("./MaterialScreens").then((m) => m.ProductionBoms), screen);
 export const ProductionGoodsReceiving = dynamic(() => import("./MaterialScreens").then((m) => m.ProductionGoodsReceiving), screen);
 export const ProductionInventoryOperations = dynamic(() => import("./MaterialScreens").then((m) => m.ProductionInventoryOperations), screen);
@@ -76,7 +105,14 @@ export const ProductionSalesIntake = dynamic(() => import("./SiteVisitScreens").
 export const ProductionSiteVisits = dynamic(() => import("./SiteVisitScreens").then((m) => m.ProductionSiteVisits), screen);
 export const ProductionVisitMasterData = dynamic(() => import("./SiteVisitScreens").then((m) => m.ProductionVisitMasterData), screen);
 export const DownloadCenterScreen = dynamic(() => import("./DownloadCenterScreen").then((m) => m.DownloadCenterScreen), screen);
+export const DesignSystemScreen = dynamic(() => import("./design-system/DesignSystemScreen").then((m) => m.DesignSystemScreen), screen);
+// The Design System's @tomas-tc/ui tab: the package and its samples load when that tab is first opened.
+export const TomasUiGallery = dynamic(() => import("./design-system/tomas-ui/TomasUiGallery").then((m) => m.TomasUiGallery), screen);
 export const SiteMonitorScreen = dynamic(() => import("./SiteMonitorScreen").then((m) => m.SiteMonitorScreen), screen);
+export const FleetScreen = dynamic(() => import("./FleetScreen").then((m) => m.FleetScreen), screen);
+// The wall-screen view; its dark stylesheet loads with it and stays scoped to .ops-center.
+export const CommandCenterScreen = dynamic(() => import("./CommandCenterScreen").then((m) => m.CommandCenterScreen), screen);
+export const MonitorScreen = dynamic(() => import("./MonitorScreen").then((m) => m.MonitorScreen), screen);
 export const InstalledBaseScreen = dynamic(() => import("./InstalledBaseScreen").then((m) => m.InstalledBaseScreen), screen);
 export const TeamActivityScreen = dynamic(() => import("./TeamActivityScreen").then((m) => m.TeamActivityScreen), screen);
 // The click-through guides: loaded after the shell, and quiet while loading or if the chunk fails, since no screen depends on them.

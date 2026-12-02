@@ -2,7 +2,7 @@
 
 [Context index](../../AGENTS.md)
 
-Evidence: repository migrations at `52ffa4f1`. Highest file number is not proof of the live DB version. No credentials or connection strings are stored here.
+Evidence: repository migrations at `2d675114`. Highest file number is not proof of the live DB version. No credentials or connection strings are stored here.
 
 | Migration | Objects mentioned (literal CREATE TABLE / VIEW only) |
 |---|---|
@@ -105,5 +105,46 @@ Evidence: repository migrations at `52ffa4f1`. Highest file number is not proof 
 | [097_pr_approval_route.sql](<../../database/migrations/097_pr_approval_route.sql>) | `dbo.pr_approval_settings`, `dbo.pr_department_approvers` |
 | [098_master_plan_headings.sql](<../../database/migrations/098_master_plan_headings.sql>) | Inspect migration SQL |
 | [099_erp_customer_supplier_sync.sql](<../../database/migrations/099_erp_customer_supplier_sync.sql>) | `dbo.erp_customers`, `dbo.erp_suppliers`, `dbo.erp_master_sync` |
+| [100_erp_customer_id.sql](<../../database/migrations/100_erp_customer_id.sql>) | `dbo.erp_customers` |
+| [101_estimate_approvers.sql](<../../database/migrations/101_estimate_approvers.sql>) | `dbo.estimate_approvers` |
+| [102_management_project_delete.sql](<../../database/migrations/102_management_project_delete.sql>) | Inspect migration SQL |
+| [103_team_task_repeat.sql](<../../database/migrations/103_team_task_repeat.sql>) | `dbo.team_task_series` |
+| [104_user_menu_favorites.sql](<../../database/migrations/104_user_menu_favorites.sql>) | `dbo.user_menu_favorites` |
+| [105_project_manhour_budget.sql](<../../database/migrations/105_project_manhour_budget.sql>) | Inspect migration SQL |
+| [106_schedule_people_plan.sql](<../../database/migrations/106_schedule_people_plan.sql>) | Inspect migration SQL |
+| [107_issue_batches.sql](<../../database/migrations/107_issue_batches.sql>) | `dbo.issue_batches`, `dbo.issue_items`, `dbo.issue_item_images` |
+| [108_bom_outsource_lines.sql](<../../database/migrations/108_bom_outsource_lines.sql>) | Inspect migration SQL |
+| [109_bom_revision_zero_based.sql](<../../database/migrations/109_bom_revision_zero_based.sql>) | Inspect migration SQL |
+| [110_bom_review_threshold.sql](<../../database/migrations/110_bom_review_threshold.sql>) | `dbo.procurement_settings` |
+| [111_erp_request_list.sql](<../../database/migrations/111_erp_request_list.sql>) | `dbo.mat_pr_line_erp_orders` |
+| [112_request_list_line_grants.sql](<../../database/migrations/112_request_list_line_grants.sql>) | Inspect migration SQL |
+| [113_purchase_units.sql](<../../database/migrations/113_purchase_units.sql>) | `dbo.project_purchase_units` |
+| [114_request_numbers.sql](<../../database/migrations/114_request_numbers.sql>) | Inspect migration SQL |
+| [115_pr_line_form_fields.sql](<../../database/migrations/115_pr_line_form_fields.sql>) | Inspect migration SQL |
+| [116_pr_discipline_approvers.sql](<../../database/migrations/116_pr_discipline_approvers.sql>) | `dbo.pr_discipline_approvers` |
+| [117_holiday_sync_grants.sql](<../../database/migrations/117_holiday_sync_grants.sql>) | Inspect migration SQL |
+| [118_holidays_from_master.sql](<../../database/migrations/118_holidays_from_master.sql>) | Inspect migration SQL |
+| [119_estimate_erp_sheet_per_revision.sql](<../../database/migrations/119_estimate_erp_sheet_per_revision.sql>) | Inspect migration SQL |
+| [120_employee_master_link.sql](<../../database/migrations/120_employee_master_link.sql>) | Inspect migration SQL |
+| [121_daily_work_hours.sql](<../../database/migrations/121_daily_work_hours.sql>) | `dbo.work_days`, `dbo.work_hours` |
+| [122_master_data_sync_account.sql](<../../database/migrations/122_master_data_sync_account.sql>) | Inspect migration SQL |
+| [123_plan_row_discipline.sql](<../../database/migrations/123_plan_row_discipline.sql>) | Inspect migration SQL |
+| [124_my_week_calendar.sql](<../../database/migrations/124_my_week_calendar.sql>) | `dbo.work_blocks`, `dbo.outlook_event_links` |
+| [125_plan_lag_work_days.sql](<../../database/migrations/125_plan_lag_work_days.sql>) | Inspect migration SQL |
+| [126_plan_extra_predecessors.sql](<../../database/migrations/126_plan_extra_predecessors.sql>) | Inspect migration SQL |
+| [127_vendor_hours.sql](<../../database/migrations/127_vendor_hours.sql>) | `dbo.schedule_vendor_hours` |
+| [128_outsource_pr_link.sql](<../../database/migrations/128_outsource_pr_link.sql>) | Inspect migration SQL |
+| [129_template_plan.sql](<../../database/migrations/129_template_plan.sql>) | Inspect migration SQL |
+| [130_holiday_over_work.sql](<../../database/migrations/130_holiday_over_work.sql>) | `dbo.schedule_holiday_decisions` |
+| [131_purchase_order_seen.sql](<../../database/migrations/131_purchase_order_seen.sql>) | Inspect migration SQL |
+| [132_project_ceo_notes.sql](<../../database/migrations/132_project_ceo_notes.sql>) | `dbo.project_ceo_notes` |
+| [133_monitor_fleet_command_center.sql](<../../database/migrations/133_monitor_fleet_command_center.sql>) | `dbo.monitor_agent_samples`, `dbo.monitor_script_jobs`, `dbo.monitor_script_targets`, `dbo.monitor_site_alert_channels` |
+| [134_estimate_historical_import.sql](<../../database/migrations/134_estimate_historical_import.sql>) | Inspect migration SQL |
+| [135_leader_role.sql](<../../database/migrations/135_leader_role.sql>) | Inspect migration SQL |
+| [136_sales_manager_crm.sql](<../../database/migrations/136_sales_manager_crm.sql>) | Inspect migration SQL |
+| [137_leader_team_work.sql](<../../database/migrations/137_leader_team_work.sql>) | Inspect migration SQL |
+| [138_leader_project_manager.sql](<../../database/migrations/138_leader_project_manager.sql>) | Inspect migration SQL |
+| [139_access_admin.sql](<../../database/migrations/139_access_admin.sql>) | Inspect migration SQL |
+| [140_menu_access_rules.sql](<../../database/migrations/140_menu_access_rules.sql>) | `dbo.menu_access_rules` |
 
 Read [backend-node/src/migration-validation.ts](<../../backend-node/src/migration-validation.ts>), [backend-node/src/startup-migrations.ts](<../../backend-node/src/startup-migrations.ts>) and [backend-node/src/migrate.ts](<../../backend-node/src/migrate.ts>) before planning a migration. Applied migration identities and environment flags matter; never rewrite an already applied migration.

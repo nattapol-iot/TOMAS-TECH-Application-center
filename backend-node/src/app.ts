@@ -3,9 +3,11 @@ import { registerEstimatePriceSetRoutes } from "./routes/estimate-price-sets.js"
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import { registerExecutiveDashboardRoutes } from "./routes/executive-dashboard.js";
+import { registerApprovalInboxRoutes } from "./routes/approval-inbox.js";
 import { registerActivityRoutes } from "./routes/activity.js";
 import { registerSupportRoutes } from "./routes/support.js";
 import { registerEstimateExcelImportRoutes } from "./routes/estimate-excel-import.js";
+import { registerEstimateHistoricalImportRoutes } from "./routes/estimate-historical-import.js";
 import { registerHistoricalPrRoutes } from "./routes/historical-pr.js";
 import { registerUnifiedReportRoutes } from "./routes/unified-reports.js";
 import { registerReportTemplateRoutes } from "./routes/report-templates.js";
@@ -13,6 +15,7 @@ import { registerPerformanceRoutes } from "./routes/performance.js";
 import { registerResourcePlanningRoutes } from "./routes/resource-planning.js";
 import { registerTeamBoardRoutes } from "./routes/team-board.js";
 import { registerResourceTaskRoutes } from "./routes/resource-tasks.js";
+import { registerIssueBatchRoutes } from "./routes/issue-batches.js";
 import multipart from "@fastify/multipart";
 import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance } from "fastify";
@@ -23,12 +26,16 @@ import { registerTmtIdAuthRoutes } from "./routes/auth-tmt-id.js";
 import { createUserProvisioning } from "./tmt-id/user-provisioning.js";
 import { TmtIdTokenVault } from "./tmt-id/token-vault.js";
 import { createErpGateway, PegasusMcp } from "./erp-purchasing.js";
+import { createMasterData } from "./master-data/services.js";
+import { registerExchangeRateRoutes } from "./routes/exchange-rates.js";
 import { Database } from "./db.js";
 import { EmailService } from "./email.js";
 import { ApiError, registerErrorHandler } from "./errors.js";
 import { registerEstimateRoutes } from "./routes/estimates.js";
 import { registerEstimateErpRoutes } from "./routes/estimate-erp.js";
 import { registerErpMasterDataRoutes } from "./routes/erp-master-data.js";
+import { createErpMasterSync } from "./erp-master-sync.js";
+import { registerErpProjectRoutes } from "./routes/erp-projects.js";
 import { registerOverheadPolicyRoutes } from "./routes/overhead-policies.js";
 import { registerEstimateWorkspaceReadRoute } from "./routes/estimate-workspace-read.js";
 import { registerEstimateOrderRoutes } from "./routes/estimate-order.js";
@@ -37,7 +44,8 @@ import { registerEstimateWorkspaceWriteRoutes } from "./routes/estimate-workspac
 import { registerEstimateCopyRoutes } from "./routes/estimate-copy.js";
 import { registerEstimateAssignmentReadRoutes } from "./routes/estimate-assignments-read.js";
 import { registerAdminRoutes } from "./routes/admin.js";
-import { registerBootstrapRoutes } from "./routes/bootstrap.js";
+import { MENU_VIEWS, registerBootstrapRoutes } from "./routes/bootstrap.js";
+import { registerMenuAccessRoutes } from "./routes/menu-access.js";
 import { registerBomRoutes } from "./routes/boms.js";
 import { registerHealthRoutes } from "./routes/health.js";
 import { registerGoodsReceiptRoutes } from "./routes/goods-receipts.js";
@@ -45,6 +53,10 @@ import { registerInventoryRoutes } from "./routes/inventory.js";
 import { registerInquiryRoutes } from "./routes/inquiries.js";
 import { registerRecordPresenceRoutes } from "./routes/record-presence.js";
 import { registerUserGuideRoutes } from "./routes/user-guides.js";
+import { registerVendorHourRoutes } from "./routes/vendor-hours.js";
+import { registerWorkDayRoutes } from "./routes/work-days.js";
+import { registerWorkBlockRoutes } from "./routes/work-blocks.js";
+import { registerTeamWeekRoutes } from "./routes/team-week.js";
 import { registerCrmRoutes } from "./routes/crm.js";
 import { registerCrmCustomerRoutes } from "./routes/crm-customers.js";
 import { registerCrmDocumentRoutes } from "./routes/crm-documents.js";
@@ -60,6 +72,7 @@ import { registerSkillHubRoutes } from "./routes/skill-hub.js";
 import { registerSourceRepositoryRoutes } from "./routes/source-repositories.js";
 import { registerTmthubRepositoryRoutes } from "./routes/tmthub-repositories.js";
 import { registerSiteMonitorRoutes } from "./routes/site-monitor.js";
+import { registerMonitorFleetRoutes } from "./routes/monitor-fleet.js";
 import { agentHostAllows } from "./site-monitor.js";
 import { registerInstalledAssetRoutes } from "./routes/installed-assets.js";
 import { registerReleaseDeploymentRoutes } from "./routes/release-deployments.js";
@@ -76,6 +89,7 @@ import { registerEstimateCostLookupRoutes } from "./routes/estimate-cost-lookup.
 import { registerProjectRoutes } from "./routes/projects.js";
 import { registerProjectDocumentRoutes } from "./routes/project-documents.js";
 import { registerPurchaseRequisitionRoutes } from "./routes/purchase-requisitions.js";
+import { registerPurchaseUnitRoutes } from "./routes/purchase-units.js";
 import { registerReportRoutes } from "./routes/reports.js";
 import { registerScheduleRoutes } from "./routes/schedule.js";
 import { registerScheduleTemplateRoutes } from "./routes/schedule-templates.js";
@@ -87,6 +101,8 @@ import { registerSiteVisitReportRoutes } from "./routes/site-visit-reports.js";
 import { registerSiteVisitWorkflowRoutes } from "./routes/site-visits-workflow.js";
 import { registerStockControlRoutes } from "./routes/stock-control.js";
 import { registerSupplierQuotationRoutes } from "./routes/supplier-quotations.js";
+import { registerBusinessCardRoutes } from "./routes/business-cards.js";
+import { createCopilotOcr } from "./copilot-ocr/client.js";
 import { registerVisitMasterRoutes } from "./routes/visit-master.js";
 import { rateLimitedError, requestAllowance } from "./rate-limits.js";
 import { CurrentUserService } from "./users.js";
@@ -126,21 +142,12 @@ export async function buildApp(config: AppConfig): Promise<Application> {
   const tmtId = createTmtIdRuntime(config, app.log);
   if (tmtId) await app.register(cookie);
   await app.register(cors, {
-    origin: (origin, callback) =>
-      callback(null, !origin || config.corsOrigins.includes(origin)),
+    origin: (origin, callback) => callback(null, !origin || config.corsOrigins.includes(origin)),
     // A split-origin deployment sends the session cookie cross-origin, which
     // the browser only does when the API also allows credentials.
     credentials: config.auth.mode === "TmtId",
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: [
-      "Authorization",
-      "Content-Type",
-      "X-Team-Test-Email",
-      "X-Team-Test-Code",
-      "X-Dev-User-Id",
-      "X-Dev-User-Email",
-      "If-Match",
-    ],
+    allowedHeaders: ["Authorization", "Content-Type", "X-Team-Test-Email", "X-Team-Test-Code", "X-Dev-User-Id", "X-Dev-User-Email", "If-Match"],
     maxAge: 3600,
   });
   // The per-person limit runs as a route preHandler, which Fastify places after the shared
@@ -158,21 +165,11 @@ export async function buildApp(config: AppConfig): Promise<Application> {
   });
 
   app.addHook("onRequest", async (request) => {
-    if (
-      config.database.readOnly === true &&
-      !["GET", "HEAD", "OPTIONS"].includes(request.method)
-    ) {
-      throw new ApiError(
-        403,
-        "local_read_only",
-        "This local API is connected in read-only mode. Database changes are disabled.",
-      );
+    if (config.database.readOnly === true && !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+      throw new ApiError(403, "local_read_only", "This local API is connected in read-only mode. Database changes are disabled.");
     }
     const host = request.hostname;
-    if (
-      config.environment !== "development" &&
-      !config.allowedHosts.includes(host)
-    ) {
+    if (config.environment !== "development" && !config.allowedHosts.includes(host)) {
       throw Object.assign(new Error("Host is not allowed."), {
         statusCode: 400,
       });
@@ -195,36 +192,58 @@ export async function buildApp(config: AppConfig): Promise<Application> {
     app.log.warn("TMT_ID_DEFAULT_ROLE_CODE is ignored: only people registered in Employee Master can sign in.");
   }
   // A read-only API cannot link anyone; people already linked still sign in.
-  // The Pegasus ERP takes a requisition only with its requester's own TMT ID token, so sign-in keeps their refresh token.
-  const tokenVault = tmtId && config.credentialVault && !config.database.readOnly && config.pegasusMcpUrl
-    ? new TmtIdTokenVault(database, config.credentialVault, tmtId.provider, (error) => app.log.warn({ err: error }, "TMT ID token refresh failed"))
-    : null;
-  const erp = tokenVault && tmtId && config.pegasusMcpUrl
-    ? { gateway: createErpGateway(new PegasusMcp(config.pegasusMcpUrl), tokenVault), appBaseUrl: tmtId.settings.appBaseUrl }
-    : null;
+  // The Pegasus ERP takes a requisition only with its requester's own TMT ID token, master data answers /me only for the token's
+  // own person, and copilot's OCR scans as the person, so sign-in keeps their refresh token when any of them is connected.
+  const tokenVault =
+    tmtId && config.credentialVault && !config.database.readOnly && (config.pegasusMcpUrl || tmtId.settings.masterDataUrl || config.copilotOcrUrl)
+      ? new TmtIdTokenVault(database, config.credentialVault, tmtId.provider, (error) => app.log.warn({ err: error }, "TMT ID token refresh failed"))
+      : null;
+  const masterData = tmtId && !config.database.readOnly ? createMasterData(tmtId.settings, database, tokenVault, (error, what) => app.log.warn({ err: error }, `Master data ${what} failed`)) : null;
+  if (masterData) {
+    masterData.holidays.start();
+    masterData.employees.start();
+    masterData.registerSchedule.start();
+    app.addHook("onClose", async () => {
+      masterData.holidays.stop();
+      masterData.employees.stop();
+      masterData.registerSchedule.stop();
+    });
+  }
+  const erp = tokenVault && tmtId && config.pegasusMcpUrl ? { gateway: createErpGateway(new PegasusMcp(config.pegasusMcpUrl), tokenVault), appBaseUrl: tmtId.settings.appBaseUrl } : null;
+  const copilotOcr = tokenVault && config.copilotOcrUrl ? createCopilotOcr(config.copilotOcrUrl, tokenVault) : null;
   if (tmtId) {
     registerTmtIdAuthRoutes(app, tmtId, config.database.readOnly ? null : createUserProvisioning(database, tmtId.settings.autoRegisterDomains), tokenVault);
   }
   registerHealthRoutes(app, config, database);
   registerGoodsReceiptRoutes(app, config, database, users);
-  registerBootstrapRoutes(app, database, users);
+  registerBootstrapRoutes(app, database, users, masterData, tokenVault);
+  registerMenuAccessRoutes(app, database, users, MENU_VIEWS);
+  registerExchangeRateRoutes(app, users, masterData);
   registerExecutiveDashboardRoutes(app, database, users);
+  registerApprovalInboxRoutes(app, config, database, users);
   registerBomRoutes(app, config, database, users);
   registerPricingRoutes(app, database, users);
-  app.addHook("preHandler", request => guardDocumentLifecycle(request, database, users));
+  app.addHook("preHandler", (request) => guardDocumentLifecycle(request, database, users));
   registerDocumentLifecycleRoutes(app, database, users, config);
   registerEstimateCostLookupRoutes(app, database, users);
-  registerEstimateRoutes(app, config, database, users, erp);
+  registerEstimateRoutes(app, config, database, users, erp, email);
   registerEstimateErpRoutes(app, database, users, erp);
-  registerErpMasterDataRoutes(app, database, users, erp);
+  // Master data owns customers and suppliers now (same ids as the ERP's); the ERP registers remain the fallback.
+  registerErpMasterDataRoutes(app, database, users, masterData ? { sync: masterData.registers, source: "master" } : { sync: createErpMasterSync(database, erp?.gateway ?? null), source: "erp" });
+  registerErpProjectRoutes(app, database, users, erp, masterData);
   registerOverheadPolicyRoutes(app, config, database, users);
   registerEstimateWorkspaceReadRoute(app, config, database, users);
   registerRecordPresenceRoutes(app, database, users);
   registerUserGuideRoutes(app, database, users);
+  registerWorkDayRoutes(app, database, users);
+  registerVendorHourRoutes(app, database, users);
+  registerWorkBlockRoutes(app, database, users, email);
+  registerTeamWeekRoutes(app, database, users);
   registerEstimateCostWriteRoutes(app, database, users);
   registerEstimateOrderRoutes(app, database, users);
   registerEstimatePriceSetRoutes(app, database, users);
   registerEstimateExcelImportRoutes(app, database, users, config);
+  registerEstimateHistoricalImportRoutes(app, database, users, config);
   registerEstimateWorkspaceWriteRoutes(app, config, database, users, email);
   registerEstimateCopyRoutes(app, config, database, users);
   registerEstimateAssignmentReadRoutes(app, database, users);
@@ -246,6 +265,7 @@ export async function buildApp(config: AppConfig): Promise<Application> {
   if (config.tmthub) registerTmthubRepositoryRoutes(app, config, database, users);
   else registerSourceRepositoryRoutes(app, config, database, users);
   registerSiteMonitorRoutes(app, config, database, users, email);
+  registerMonitorFleetRoutes(app, config, database, users);
   registerInstalledAssetRoutes(app, config, database, users);
   registerReleaseDeploymentRoutes(app, config, database, users);
   registerSiteCredentialRoutes(app, config, database, users);
@@ -261,6 +281,7 @@ export async function buildApp(config: AppConfig): Promise<Application> {
   registerSigningRoutes(app, config, database, users);
   registerSignatureMasterRoutes(app, config, database, users);
   registerPurchaseRequisitionRoutes(app, config, database, users, erp, email);
+  registerPurchaseUnitRoutes(app, database, users);
   registerHistoricalPrRoutes(app, database, users);
   registerReportRoutes(app, config, database, users);
   registerScheduleRoutes(app, database, users, config.businessTimeZone, email);
@@ -268,12 +289,14 @@ export async function buildApp(config: AppConfig): Promise<Application> {
   registerResourcePlanningRoutes(app, database, users);
   registerTeamBoardRoutes(app, database, users, email);
   registerResourceTaskRoutes(app, database, users, email);
+  registerIssueBatchRoutes(app, config, database, users);
   registerSalesIntakeRoutes(app, config, database, users);
   registerSiteVisitReadRoutes(app, config, database, users);
   registerSiteVisitWorkflowRoutes(app, config, database, users);
   registerSiteVisitReportRoutes(app, config, database, users);
   registerStockControlRoutes(app, config, database, users);
-  registerSupplierQuotationRoutes(app, config, database, users);
+  registerSupplierQuotationRoutes(app, config, database, users, copilotOcr);
+  registerBusinessCardRoutes(app, users, copilotOcr);
   registerVisitMasterRoutes(app, database, users);
   registerAdminRoutes(app, config, database, users);
   registerUnifiedReportRoutes(app, config, database, users);

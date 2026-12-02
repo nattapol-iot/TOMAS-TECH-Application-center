@@ -25,8 +25,17 @@ test("production entry is API-backed and has no demo fallback", async () => {
 
 test("the in-memory demo prototype stays removed and production imports no sample stores", async () => {
   // The /demo prototype ran on a bundled sample dataset and was reachable without sign-in.
-  for (const removed of ["app/demo/page.tsx", "app/system/App.tsx", "app/system/data.ts", "app/system/calc.ts",
-    "app/system/matstore.ts", "app/system/store.ts", "app/system/session.ts", "app/system/routes.ts", "app/system/screens/"]) {
+  for (const removed of [
+    "app/demo/page.tsx",
+    "app/system/App.tsx",
+    "app/system/data.ts",
+    "app/system/calc.ts",
+    "app/system/matstore.ts",
+    "app/system/store.ts",
+    "app/system/session.ts",
+    "app/system/routes.ts",
+    "app/system/screens/",
+  ]) {
     await assert.rejects(access(new URL(removed, root)), `${removed} must not come back`);
   }
 
@@ -42,16 +51,8 @@ test("the in-memory demo prototype stays removed and production imports no sampl
   await collectProductionSources(productionDirectory);
   for (const path of productionSources) {
     const source = await readFile(path, "utf8");
-    assert.doesNotMatch(
-      source,
-      /(?:from\s+|import\s*\(\s*)["'][^"']*screens\//,
-      `${path.pathname} must not import the demo screens`,
-    );
-    assert.doesNotMatch(
-      source,
-      /(?:from\s+|import\s*\(\s*)["'][^"']*(?:data|calc|store|matstore|session)["']/,
-      `${path.pathname} must not import demo data or in-memory stores`,
-    );
+    assert.doesNotMatch(source, /(?:from\s+|import\s*\(\s*)["'][^"']*screens\//, `${path.pathname} must not import the demo screens`);
+    assert.doesNotMatch(source, /(?:from\s+|import\s*\(\s*)["'][^"']*(?:data|calc|store|matstore|session)["']/, `${path.pathname} must not import demo data or in-memory stores`);
   }
 });
 
@@ -59,28 +60,63 @@ test("production workspace exposes API-backed menus with Inquiry as the intake e
   const productionApp = await readFile(new URL("app/system/ProductionApp.tsx", root), "utf8");
   const navSource = productionApp.slice(productionApp.indexOf("const NAV"), productionApp.indexOf("const IS_AUTH_CONFIGURED"));
   const menuLabels = [
-    "Dashboard", "My Work", "RFQ intake & estimating", "Estimate Cost", "Projects", "Knowledge Hub", "Download Center", "Site Monitor", "Installed Base",
+    "Dashboard",
+    // The unified Approvals inbox beside the Dashboard (owner design 2026-11-28).
+    "Nav.approvals",
+    "My Work",
+    "RFQ intake & estimating",
+    "Estimate Cost",
+    "Projects",
+    "Knowledge Hub",
+    "Download Center",
+    "Site Monitor",
+    // Fleet is a tab and Command Center is a separate route inside MonitorScreen (monitor consolidation).
+    "Installed Base",
     // Every label is a dictionary key, never a literal in one language: the
     // intake and opportunity entries once carried raw Thai and showed Thai to
     // English and Japanese readers.
     // Pipeline is the board mode inside CRM Opportunities, not a menu entry of its own.
-    "CRM Dashboard", "CRM Customers", "CRM Contacts", "CRM Opportunities", "CRM Activities",
-    "Site Visit", "My Assignments",
+    "CRM Dashboard",
+    // Customers and contacts are one directory (2026-11-27); the old Contacts link opens it on its contacts.
+    "CRM Customers & Contacts",
+    "CRM Opportunities",
+    "CRM Activities",
+    "Site Visit",
+    "My Assignments",
     // Timeline is a mode in Projects; old timeline links are covered by the shell behavior tests.
-    "Price Library", "Supplier Quotation", "Waiting Supplier Price",
+    "Price Library",
+    "Supplier Quotation",
+    "Waiting Supplier Price",
     // Team overview replaced Resource Plan (2026-10-21) and sits under My Work; the weekly workload is a tab in it.
     "Team overview",
-    "Procurement Dashboard", "BOM", "Purchase Requisition", "Purchase Orders", "Inventory",
-    "Goods Receiving", "Material Issues", "Approvals",
+    // Lean procurement (2026-11-19): BOM is a tab of Purchase Requisition; orders, receiving and stock are done in Pegasus ERP.
+    "Purchase Requisition",
+    // Named Purchase approvals since the unified inbox took the name Approvals (2026-11-28).
+    "Purchase approvals",
     // Document signing (DSN-TC-005). "My signature" is deliberately not here:
     // a specimen is a preference, reached from the user menu, because putting it
     // in the sidebar would imply the image is what authorises.
-    "Operational Reports", "Sign Inbox", "Signed Documents", "Company Stamps",
-    "Team Activity & Workload", "KPI & Growth", "Summary Reports",
-    "Customers", "Suppliers", "Employees", "Inventory items", "Site Visit Reference Data", "Master Schedule",
-    "Module Templates", "Labor Packages", "Engineering rates",
-    "User Accounts & Permissions", "Audit Log", "System Settings",
-    "Employee Manual", "Report & Track Issues",
+    "Operational Reports",
+    "Sign Inbox",
+    "Signed Documents",
+    "Company Stamps",
+    "Team Activity & Workload",
+    "KPI & Growth",
+    "Summary Reports",
+    "Customers",
+    "Suppliers",
+    "Employees",
+    "Site Visit Reference Data",
+    "Master Schedule",
+    "Module Templates",
+    "Labor Packages",
+    "Engineering rates",
+    "User Accounts & Permissions",
+    "Audit Log",
+    "System Settings",
+    "Design System",
+    "Employee Manual",
+    "Report & Track Issues",
   ];
   for (const label of menuLabels) {
     assert.ok(navSource.includes(`label: "${label}"`) || navSource.includes(`"label":"${label}"`), label);
@@ -101,12 +137,33 @@ test("production My Work keeps the Demo workflow on live API contracts", async (
     readFile(new URL("lib/my-work.ts", root), "utf8"),
   ]);
   for (const label of [
-    "Needs update", "Late", "Blocked", "Due this week", "Awaiting the PM",
-    "New Assignments", "My Active Work", "My Updates", "Needs your update",
-    "Forecast", "Request more days", "Add Personal Task", "Open plan",
-    "Search project, WBS or task", "All projects", "Priority first", "Update details",
-    "No work groups match these filters", "Clear filters", "Last update", "quiet days", "estimated man-days",
-    "Filter by source", "Inquiry / Estimate", "Service", "Personal", "More actions",
+    "Needs update",
+    "Late",
+    "Blocked",
+    "Due this week",
+    "Awaiting the PM",
+    "New Assignments",
+    "My Active Work",
+    "My Updates",
+    "Needs your update",
+    "Forecast",
+    "Request more days",
+    "Add Personal Task",
+    "Open plan",
+    "Search project, WBS or task",
+    "All projects",
+    "Priority first",
+    "Update details",
+    "No work groups match these filters",
+    "Clear filters",
+    "Last update",
+    "quiet days",
+    "estimated man-days",
+    "Filter by source",
+    "Inquiry / Estimate",
+    "Service",
+    "Personal",
+    "More actions",
   ]) {
     assert.match(screen, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
@@ -133,10 +190,10 @@ test("production My Work keeps the Demo workflow on live API contracts", async (
   assert.match(screen, /expansionOwner\.current !== expansionStorageKey/);
   assert.match(screen, /window\.localStorage\.setItem\(expansionStorageKey/);
   assert.match(screen, /item\.status === "Blocked"/);
-  assert.match(screen, /window\.confirm\(localizeCopy\("This task is at 0%/);
+  assert.match(screen, /confirmDialog\(localizeCopy\("This task is at 0%/);
   // One-click progress sits on the card face (no Quick update fold, no Start/Finish today, no forecast modal);
   // the forecast date is entered inline once a task is late.
-  assert.match(screen, /\{item\.canUpdate \? <ProductionWorkControls item=\{item\}/);
+  assert.match(screen, /\{item\.canUpdate \? \(?\s*<ProductionWorkControls item=\{item\}/);
   assert.doesNotMatch(screen, /function ProductionForecastModal|my-task-quick-update|"Start today"|"Finish today"/);
   assert.match(screen, /const patch = percentChangePatch\(target, value, today\);\s*if \(!patch\) return;/, "tapping the current percent sends nothing");
   // One personal-task dialog; a card opens it on its own task.
@@ -149,12 +206,13 @@ test("production My Work keeps the Demo workflow on live API contracts", async (
   assert.match(screen, /const activeLoading =/);
   assert.match(screen, /estimateQueue\.reload\(\)/);
   assert.match(screen, /taskFilter === "attention"/);
-  assert.match(screen, /useState<MyWorkTab>\("active"\)/);
+  // My week opens first since 2026-11-23: the calendar that replaces planning the week in Outlook.
+  assert.match(screen, /useState<MyWorkTab>\("week"\)/);
   assert.match(screen, /initialFilter="Acknowledgment"/);
-  assert.match(screen, /onViewActive=\{\(\) => setTab\("active"\)\}/);
+  assert.match(screen, /onViewActive=\{\(\) => pickTab\("active"\)\}/);
   assert.match(screen, /taskFilter !== "blocked"/);
   assert.match(screen, /taskFilter !== "waiting"/);
-  assert.match(screen, /onChanged=\{\(\) => \{ void load\(\); onNewAssignmentChanged\?\.\(\); \}\}/);
+  assert.match(screen, /onChanged=\{\(\) => \{\s*void load\(\);\s*onNewAssignmentChanged\?\.\(\);\s*\}\}/);
   assert.match(screen, /planManDays/);
   assert.match(screen, /actualManDays/);
   assert.match(screen, /workUserNote/, "import provenance must not be presented as the employee note");
@@ -166,11 +224,11 @@ test("production My Work keeps the Demo workflow on live API contracts", async (
   assert.match(shell, /allowed\.includes\("my-work"\) \? "my-work" : "dashboard"/);
   assert.match(shell, /initialVerifyCode \? "documents" : "my-work"/);
   assert.doesNotMatch(shell, /Task inbox · ตอบรับงาน|Project schedule tasks/);
-  assert.match(assignmentInbox, /variant==='new-assignments'/);
-  assert.match(assignmentInbox, /className=\{`new-assignment-card\$\{expanded\?' expanded':''\}`\}/);
-  assert.match(assignmentInbox, /const newAssignmentGroups=useMemo/);
-  assert.match(assignmentInbox, /query\.set\('source',sourceFilter\)/);
-  assert.match(assignmentInbox, /title=\{t\(variant==='new-assignments'\?'No new assignments'/);
+  assert.match(assignmentInbox, /variant === "new-assignments"/);
+  assert.match(assignmentInbox, /className=\{`new-assignment-card\$\{expanded \? " expanded" : ""\}`\}/);
+  assert.match(assignmentInbox, /const newAssignmentGroups = useMemo/);
+  assert.match(assignmentInbox, /query\.set\("source", sourceFilter\)/);
+  assert.match(assignmentInbox, /title=\{t\(variant === "new-assignments" \? "No new assignments"/);
   assert.match(assignmentInbox, /View My Active Work/);
 });
 
@@ -183,23 +241,25 @@ test("schedule screens follow the API's progress and Resource Plan flags", async
   assert.match(schedule, /const canProgress = canProgressScheduleRow\(task, \{/);
   const drawer = screen.slice(screen.indexOf("function PlanTaskDrawer"), screen.indexOf("function PriceAgeBadge"));
   assert.ok(drawer.length > 500, "PlanTaskDrawer moved");
-  assert.match(drawer, /\{leaf && canProgress \? <section/);
+  assert.match(drawer, /\{leaf && canProgress \? \(?\s*<section/);
   assert.doesNotMatch(drawer, /task\.pics\.some\(\(pic\) => pic\.id === bootstrap\.user\.id\)/, "the PIC-only rule must not bypass canProgress");
   // The server refuses plan edits and drawings on a managed row, so the screen does not offer them.
   assert.match(schedule, /const managed = Boolean\(task\.managedByResourcePlan\)/);
-  assert.match(schedule, /activeSchedule\.projectStatus !== "Closed" && !managed \? <button/);
+  assert.match(schedule, /activeSchedule\.projectStatus !== "Closed" && !managed \? \(?\s*<button/);
   // Import Drawing follows the drawing rule (assigned PIC), not canProgress: the PM/Admin may post
   // progress on a row they are not PIC of, but the server refuses them a drawing there.
-  assert.match(schedule, /const canImportDrawing = canImportDrawingRow\(task, \{\s*scheduleAllowsProgress: activeSchedule\.canUpdateProgress,\s*hasSigningRequest: bootstrap\.permissions\.includes\("signing\.request"\),\s*userId: bootstrap\.user\.id,/);
+  assert.match(
+    schedule,
+    /const canImportDrawing = canImportDrawingRow\(task, \{\s*scheduleAllowsProgress: activeSchedule\.canUpdateProgress,\s*hasSigningRequest: bootstrap\.permissions\.includes\("signing\.request"\),\s*userId: bootstrap\.user\.id,/,
+  );
   // The drawer's actions wait while a save or reload runs, so they never act on a row being replaced.
-  assert.match(schedule, /\{canImportDrawing \? <button className="btn sm default" type="button" disabled=\{saving\} onClick=\{onImportDrawing\}>/);
+  assert.match(schedule, /\{canImportDrawing \? \(?\s*<button className="btn sm default" type="button" disabled=\{saving\} onClick=\{onImportDrawing\}>/);
   assert.match(schedule, /saving=\{saving \|\| loadingSchedule\}/);
   assert.match(schedule, /onImportDrawing=\{\(\) => setDrawingTask\(\{ projectId: activeSchedule\.projectId, taskId: drawerTask\.id \}\)\}/);
-  // The plan is a Gantt on the shared component, and a reload keeps it on screen.
-  // The plan by row, or by member (owner request 2026-11-04).
-  assert.match(schedule, /const chartRows = memberView \? memberRows : ganttRows;/);
-  assert.match(schedule, /<GanttChart rows=\{chartRows\} range=\{range\}/);
-  assert.match(schedule, /onOpen: \(\) => setDrawerTaskId\(task\.id\)/);
+  // The plan is edited on the Sheet; By member (owner request 2026-11-04) is a Gantt on the shared component, and a
+  // reload keeps it on screen. Every view opens a row in the task drawer.
+  assert.match(schedule, /<GanttChart\s+rows=\{memberRows\}\s+range=\{range\}/);
+  assert.match(schedule, /onOpenTask=\{setDrawerTaskId\}/);
   assert.doesNotMatch(schedule.slice(schedule.indexOf("const loadSchedule"), schedule.indexOf("useEffect(")), /setSchedule\(null\);\s*if \(!selectedId\)/, "a reload must not blank the plan");
   // The project picker lists projects by number.
   assert.match(schedule, /\.sort\(byProjectNumber\)/);
@@ -207,19 +267,22 @@ test("schedule screens follow the API's progress and Resource Plan flags", async
   // Day-request answers follow the API's canAnswerRequests (canPlan on an older API), in both places.
   assert.match(screen, /canAnswerRequests\?: boolean;/);
   assert.match(schedule, /const canAnswerRequests = activeSchedule \? canAnswerDayRequests\(activeSchedule, bootstrap\.permissions\.includes\("schedule\.plan"\)\) : false;/);
-  assert.match(schedule, /\{canAnswerRequests && pendingDayRequests\.length \? <Panel/);
-  assert.match(schedule, /pendingRequest && requestedTask && canAnswerRequests \? <button/);
+  assert.match(schedule, /\{canAnswerRequests && pendingDayRequests\.length \? \(?\s*<Panel/);
+  assert.match(schedule, /pendingRequest && requestedTask && canAnswerRequests \? \(?\s*<button/);
   assert.doesNotMatch(schedule, /canPlan && pendingDayRequests|requestedTask && canPlan \?/);
   assert.match(schedule, /<ResourcePlanLock \/>/);
   // My Work: managed rows show the lock and offer neither a day request nor a personal task.
   assert.match(screen, /managedByResourcePlan\?: boolean;/);
   assert.match(screen, /canRequestDays\?: boolean;/);
   assert.match(screen, /canProgress\?: boolean;/);
-  assert.match(screen, /\{item\.managedByResourcePlan \? <ResourcePlanLock \/> : null\}/);
+  assert.match(screen, /\{item\.managedByResourcePlan \? \(?\s*<ResourcePlanLock \/> : null\}/);
   assert.match(screen, /items\.filter\(offersPersonalTask\)/);
-  assert.match(screen, /\{offersPersonalTask\(item\) \? <button/);
-  assert.equal((screen.match(/offersDayRequest\((?:item|focus)\) \? <button/g) ?? []).length, 3, "every Request more days button checks offersDayRequest");
-  assert.equal((screen.match(/!canRequestMoreDays\((?:item|focus)\)/g) ?? []).length, 3, "every Request more days button follows canRequestDays");
+  assert.match(screen, /\{offersPersonalTask\(item\) \? \(?\s*<button/);
+  // The task row offers it twice (the clock beside the progress controls, More actions); the work group header no longer
+  // repeats it since the lean My Work (2026-11-21).
+  assert.equal((screen.match(/offersDayRequest\((?:item|focus)\) \? \(?\s*<button/g) ?? []).length, 2, "every Request more days button checks offersDayRequest");
+  assert.doesNotMatch(screen, /onRequest\(focus\)/);
+  assert.equal((screen.match(/!canRequestMoreDays\((?:item|focus)\)/g) ?? []).length, 2, "every Request more days button follows canRequestDays");
   // The old Resource Plan screen and its loaders live in ResourcePlanningScreen.tsx now.
   assert.doesNotMatch(screen, /function ProductionResourcePlan|function useSchedules|const leafTasks/);
 });
@@ -227,19 +290,18 @@ test("schedule screens follow the API's progress and Resource Plan flags", async
 test("New Assignments source filtering is applied before SQL pagination", async () => {
   const route = await readFile(new URL("backend-node/src/routes/resource-tasks.ts", root), "utf8");
   assert.match(route, /invalid_source/);
-  assert.match(route, /\.input\('source',sql\.NVarChar\(20\),source\)/);
+  assert.match(route, /\.input\("source", sql\.NVarChar\(20\), source\)/);
   assert.match(route, /@source=N'estimate'.*t\.inquiry_id IS NOT NULL/);
   assert.match(route, /@source=N'project'.*t\.project_id IS NOT NULL/);
   assert.match(route, /@source=N'service'.*t\.is_issue=1/);
 });
 
 test("My Work exposes schedule effort without changing the audited update path", async () => {
-  const [nodeRoute] = await Promise.all([
-    readFile(new URL("backend-node/src/routes/schedule.ts", root), "utf8"),
-  ]);
-  assert.match(nodeRoute, /planManDays: task\.planManDays, actualManDays: task\.actualManDays/);
+  const [nodeRoute] = await Promise.all([readFile(new URL("backend-node/src/routes/schedule.ts", root), "utf8")]);
+  assert.match(nodeRoute, /planManDays: task\.planManDays,\s*actualManDays: task\.actualManDays/);
   assert.match(nodeRoute, /pendingAcknowledgmentTaskIds/);
-  assert.match(nodeRoute, /acknowledged_at IS NULL/);
+  // My Work reads a project in one batch (schedule-service readProjectWork); the unacknowledged-task read is one of its statements.
+  assert.match(await readFile(new URL("backend-node/src/schedule-service.ts", root), "utf8"), /assignee_id=@actor AND state=N'Approved' AND acknowledged_at IS NULL/);
   assert.match(nodeRoute, /!pendingAcknowledgmentTaskIds\.has\(item\.id\)/);
   assert.match(nodeRoute, /await appendUpdate\(transaction/);
   assert.match(nodeRoute, /await insertAudit\(transaction/);
@@ -247,17 +309,15 @@ test("My Work exposes schedule effort without changing the audited update path",
 
 test("production Projects table defaults to 10 rows and supports page-size selection", async () => {
   const screen = await readFile(new URL("app/system/production/CoreScreens.tsx", root), "utf8");
-  const projects = screen.slice(
-    screen.indexOf("export function ProductionProjects"),
-    screen.indexOf("function ProjectDocumentsModal"),
-  );
+  const projects = screen.slice(screen.indexOf("export function ProductionProjects"), screen.indexOf("function ProjectDocumentsModal"));
 
   assert.match(projects, /const \[pageSize, setPageSize\] = useLinkedState\("rows", 10, numberLink\)/);
   // The portfolio loads every project in scope once and pages in memory.
   assert.match(projects, /listProjectOverview\(\{ includeClosed \}\)/);
   assert.match(projects, /sorted\.slice\(\(currentPage - 1\) \* pageSize, currentPage \* pageSize\)/);
-  assert.match(projects, /<TablePageSize value=\{pageSize\}/);
-  assert.match(projects, /setPageSize\(value\); setPage\(1\)/);
+  // The list's paging is the @tomas-tc/ui Pagination with its rows-per-page choice (owner 2026-11-25).
+  assert.match(projects, /perPage=\{pageSize\}/);
+  assert.match(projects, /setPageSize\(value\);\s*setPage\(1\)/);
 });
 
 test("inquiry qualification persists probability and customer interest with audited concurrency", async () => {
@@ -305,10 +365,7 @@ test("legacy unauthenticated D1 routes, bindings and site-creator hosting are ab
 });
 
 test("production build validates identity and HTTPS configuration", async () => {
-  const [packageJson, validator] = await Promise.all([
-    readFile(new URL("package.json", root), "utf8"),
-    readFile(new URL("scripts/validate-production-env.mjs", root), "utf8"),
-  ]);
+  const [packageJson, validator] = await Promise.all([readFile(new URL("package.json", root), "utf8"), readFile(new URL("scripts/validate-production-env.mjs", root), "utf8")]);
   assert.match(packageJson, /validate-production-env\.mjs/);
   assert.match(validator, /NEXT_PUBLIC_ENTRA_TENANT_ID/);
   assert.match(validator, /NEXT_PUBLIC_ENTRA_CLIENT_ID/);
@@ -515,7 +572,10 @@ test("production baseline verifier checks schema, app role, and real identities"
 test("estimate revisions remain immutable and writes are record-scoped", async () => {
   // The labor sheet is part of the estimate screen; it lives in its own file.
   const [estimateScreen, workspaceApi, costs, workspaceWrites, immutabilityMigration, workspaceMigration, deployment, seed] = await Promise.all([
-    Promise.all(["EstimateScreens.tsx", "EstimateLaborSheet.tsx"].map((file) => readFile(new URL(`app/system/production/${file}`, root), "utf8"))).then((files) => files.join("\n")),
+    // The general table import has its own file since the UX audit of 2026-11-28 (EstimateFlatImport.tsx).
+    Promise.all(["EstimateScreens.tsx", "EstimateLaborSheet.tsx", "EstimateFlatImport.tsx"].map((file) => readFile(new URL(`app/system/production/${file}`, root), "utf8"))).then((files) =>
+      files.join("\n"),
+    ),
     readFile(new URL("backend-node/src/routes/estimate-workspace-read.ts", root), "utf8"),
     readFile(new URL("backend-node/src/routes/estimate-cost-write.ts", root), "utf8"),
     readFile(new URL("backend-node/src/routes/estimate-workspace-write.ts", root), "utf8"),
@@ -529,20 +589,32 @@ test("estimate revisions remain immutable and writes are record-scoped", async (
   assert.match(estimateScreen, /capabilities\.canEditExpenses/);
   assert.match(estimateScreen, /capabilities\.canEditOtherCosts/);
   assert.match(estimateScreen, /const \[pageSize, setPageSize\] = useState\(50\)/);
-  assert.match(estimateScreen, /<TablePageSize value=\{pageSize\}/);
-  // Status tabs replace the colour legend: they name the statuses and filter by them.
-  assert.match(estimateScreen, /ESTIMATE_STATUS_TABS\.map\(\(\[value, th, en, ja\]\)/);
+  assert.match(estimateScreen, /<TablePageSize\s+value=\{pageSize\}/);
+  // The status summary bar replaces the colour legend: its cells name the statuses and filter by them (one look since 2026-11-27).
+  assert.match(estimateScreen, /<EstimateStatusSummary\s+tabs=\{ESTIMATE_STATUS_TABS\}/);
   for (const tab of ["Cost summary", "Cost Items", "Labor", "Other costs", "Assignment", "Validation", "Revision history", "Compare Revision", "Engineering Review"]) {
     assert.match(estimateScreen, new RegExp(tab.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
-  for (const action of ["New Work Package", "Add activity", "Supplier man-hour", "Add travel, hotel or per diem", "Continue to activity", "Search Price Library", "Import Excel", "Copy Previous Estimate", "Add item to this module", "Add module"]) {
+  for (const action of [
+    "New Work Package",
+    "Add activity",
+    "Supplier man-hour",
+    "Add travel, hotel or per diem",
+    "Continue to activity",
+    "Search Price Library",
+    "Import Excel",
+    "Copy Previous Estimate",
+    "Add item to this module",
+    "Add module",
+  ]) {
     assert.match(estimateScreen, new RegExp(action));
   }
   assert.match(estimateScreen, /loadPriceLibraryRecords/);
   assert.match(estimateScreen, /readSpreadsheet/);
   assert.match(estimateScreen, /createCostItem\(estimateId, \{ \.\.\.seed, estimateRowVersion: rowVersion \}/);
   assert.match(estimateScreen, /Price selected from live Price Library/);
-  assert.match(estimateScreen, /written to SQL Server/);
+  // The message says how many lines were saved, in words people use (UX audit 2026-11-28: no "SQL Server" on the entry page).
+  assert.match(estimateScreen, /\$\{saved\} line\(s\) saved`/);
   // The row carries sheet-specific classes alongside this one, so match the
   // class inside the attribute rather than pinning the whole value.
   assert.match(estimateScreen, /className="[^"]*inline-draft-row/);
@@ -559,9 +631,10 @@ test("estimate revisions remain immutable and writes are record-scoped", async (
   assert.match(estimateScreen, /setExpenseSeed\(seed\)/);
   assert.match(estimateScreen, /EXPENSE_SECTION_BY_TYPE\[expenseType\]/);
   assert.match(estimateScreen, /issue\.severity\.trim\(\)\.toLowerCase\(\) === "error"/);
-  assert.match(estimateScreen, /warning\(s\) are advisory and do not block workflow/);
+  assert.match(estimateScreen, /Warnings do not block submitting or approving/);
   assert.doesNotMatch(estimateScreen, /priceDate:\s*""/);
-  assert.match(estimateScreen, /update\("priceDate", event\.target\.value \|\| undefined\)/);
+  // The material form (tomas-ui since the UX audit of 2026-11-28) sends an emptied price date as no date.
+  assert.match(await readFile(new URL("app/system/tomas-ui/EstimateItemDialogs.tsx", root), "utf8"), /priceDate: form\.priceDate \|\| undefined/);
   for (const warning of [
     "cost_reference_missing",
     "cost_price_stale",
@@ -659,15 +732,17 @@ test("audited supplier purchase history is read-only to the application and reus
   assert.match(estimateScreen, /Historical Purchase/);
   assert.match(estimateScreen, /Purchase Price/);
   assert.match(pricingScreen, /loadAllSupplierPriceHistory/);
-  assert.match(pricingScreen, /record\.sourceKind === "Estimate"/);
-  const priceLibrarySource = pricingScreen.slice(
-    pricingScreen.indexOf("export function ProductionPriceLibrary"),
-    pricingScreen.indexOf("const supplierQuotationCurrency"),
+  // The Price Library and Waiting Supplier Price lists are on @tomas-tc/ui since 2026-11-28 (tomas-ui/EstimatingLibraryPages.tsx):
+  // the same records, 50 to a page with the kit's pager, the table scrolling inside its card.
+  const libraryKit = await readFile(new URL("app/system/tomas-ui/EstimatingLibraryPages.tsx", root), "utf8");
+  assert.match(libraryKit, /record\.sourceKind === "Estimate"/);
+  const priceLibraryKit = libraryKit.slice(
+    libraryKit.indexOf("export function PriceLibraryView"),
+    libraryKit.indexOf("/* ------------------------------------------------------------------ supplier quotations */"),
   );
-  assert.match(priceLibrarySource, /useState\(50\)/);
-  assert.match(priceLibrarySource, /<TablePageSize value=\{pageSize\}/);
-  assert.match(priceLibrarySource, /<Pagination page=\{currentPage\}/);
-  assert.match(priceLibrarySource, /table style=\{\{ minWidth: 1580 \}\}/);
+  assert.match(priceLibraryKit, /const \[perPage, setPerPage\] = useState\(50\);/);
+  assert.match(priceLibraryKit, /paging=\{paging\}/);
+  assert.match(pricingScreen, /<KitPriceLibrary\s+records=\{records\}/);
   assert.match(grants, /GRANT SELECT ON OBJECT::dbo\.supplier_price_history/);
   assert.match(grants, /REVOKE INSERT, UPDATE, DELETE ON OBJECT::dbo\.supplier_price_history/);
   assert.match(verifier, /\(N'supplier_price_history', N'SELECT'\)/);
@@ -687,9 +762,10 @@ test("supplier quotations are uploaded to secure storage and listed in the stand
   assert.match(client, /createSupplierQuotation/);
   assert.match(client, /downloadSupplierQuotation/);
   assert.match(screen, /function SupplierQuotationUploadModal/);
-  assert.match(screen, /<TablePageSize value=\{pageSize\}/);
-  assert.match(screen, /<Pagination page=\{page\}/);
+  // The register is drawn on @tomas-tc/ui since 2026-11-28; the server query still pages 50 at a time.
+  assert.match(screen, /paging=\{\{ page, perPage: pageSize, total: result\.total, onPage: setPage,/);
   assert.match(screen, /useState\(50\)/);
+  assert.match(await readFile(new URL("app/system/tomas-ui/EstimatingLibraryPages.tsx", root), "utf8"), /export function SupplierQuotationsView/);
   assert.match(grants, /GRANT SELECT ON OBJECT::dbo\.supplier_quotations/);
   assert.match(grants, /GRANT INSERT ON OBJECT::dbo\.supplier_quotations/);
   assert.match(verifier, /\(N'supplier_quotations', N'SELECT'\), \(N'supplier_quotations', N'INSERT'\)/);
@@ -710,10 +786,7 @@ test("a quotation's price lines reach the Price Library or the screen says they 
   assert.ok(createStart > 0 && createEnd > createStart, "the create handler moved");
   const create = route.slice(createStart, createEnd);
   assert.match(create, /await writeQuotationLines\(transaction, Number\(row\.id\), lines, actor\.id\);/);
-  assert.ok(
-    create.indexOf("parseLineArray(payload)") < create.indexOf("writeStoredFile("),
-    "lines must be validated before the file is written, or a rejected payload leaves an orphan file",
-  );
+  assert.ok(create.indexOf("parseLineArray(payload)") < create.indexOf("writeStoredFile("), "lines must be validated before the file is written, or a rejected payload leaves an orphan file");
   assert.match(client, /body\.set\("lines", JSON\.stringify\(input\.lines\)\)/);
   assert.match(screen, /onCreated\(created\.quotationNumber, created\.lineCount\)/);
   // The old failure: the line write was fired separately and its error thrown away.
@@ -723,7 +796,7 @@ test("a quotation's price lines reach the Price Library or the screen says they 
   // A document that carries no price says so, in the register and before uploading.
   assert.match(route, /FROM dbo\.supplier_quotation_lines l WHERE l\.quotation_id=q\.id\) line_count/);
   assert.match(client, /lineCount: number;/);
-  assert.match(screen, /text=\{"No price line"\}/);
+  assert.match(await readFile(new URL("app/system/tomas-ui/EstimatingLibraryPages.tsx", root), "utf8"), /tri\("ยังไม่มีบรรทัดราคา", "No price line", "価格行なし"\)/);
   assert.match(screen, /ยังไม่มีรายการราคา/);
 
   // Lines stay correctable after the upload, and a failed load never saves as "none".
@@ -731,19 +804,17 @@ test("a quotation's price lines reach the Price Library or the screen says they 
   assert.match(screen, /if \(linesLoaded\) await saveQuotationLines\(record\.id, lines\);/);
 
   // The Price Library offers the add path itself rather than sending people elsewhere.
-  const priceLibrary = screen.slice(
-    screen.indexOf("export function ProductionPriceLibrary"),
-    screen.indexOf("const supplierQuotationCurrency"),
-  );
+  const priceLibrary = screen.slice(screen.indexOf("export function ProductionPriceLibrary"), screen.indexOf("const supplierQuotationCurrency"));
   assert.match(priceLibrary, /<SupplierQuotationUploadModal/);
-  assert.match(priceLibrary, /text=\{"Add price"\}/);
+  assert.match(priceLibrary, /onAddPrice=\{\(\) => setShowLink\(true\)\}/);
+  assert.match(await readFile(new URL("app/system/tomas-ui/EstimatingLibraryPages.tsx", root), "utf8"), /tri\("เพิ่มราคา", "Add price", "価格を追加"\)/);
 
   assert.match(styles, /\.quotation-lines-grid \{/);
   assert.match(styles, /\.quotation-lines-empty \{/);
   // A JSON body carries real numbers; positiveLong only reads path and query strings.
   assert.doesNotMatch(route, /positiveLong\(body\./);
   for (const key of ["Price lines", "Add line", "Add the first price line", "Lines total", "No price line", "Currency", "Add price"]) {
-    assert.match(dictionary, new RegExp(`"${key}": \\{"th":`), `${key} has no dictionary entry`);
+    assert.match(dictionary, new RegExp(`"?${key}"?: \\{\\s*"?th"?:`), `${key} has no dictionary entry`);
   }
 });
 
@@ -811,7 +882,7 @@ test("an imported quotation is checked against what the company already paid", a
   assert.match(screen, /itemCode: line\.itemCode\.trim\(\) \|\| row\.match\.itemCode/);
   assert.match(styles, /\.catalogue-match \{/);
   for (const key of ["Previous price", "This quotation", "Source / Reference"]) {
-    assert.match(dictionary, new RegExp(`"${key}": \\{"th":`), `${key} has no dictionary entry`);
+    assert.match(dictionary, new RegExp(`"?${key}"?: \\{\\s*"?th"?:`), `${key} has no dictionary entry`);
   }
 });
 
@@ -834,10 +905,9 @@ test("the quotation route writes only columns supplier_quotations actually has",
   assert.ok(createStart > 0, "the supplier_quotations table declaration moved");
   const declaration = base.slice(createStart, base.indexOf("\n);", createStart));
   const columnType = "bigint|nvarchar|char|varchar|date|datetimeoffset|decimal|int|bit|rowversion";
-  const declared = new Set([
-    ...declaration.matchAll(new RegExp(`^\\s+(\\w+)\\s+(?:${columnType})\\b`, "gm")),
-    ...extension.matchAll(new RegExp(`\\bADD (\\w+) (?:${columnType})\\b`, "g")),
-  ].map((match) => match[1]));
+  const declared = new Set(
+    [...declaration.matchAll(new RegExp(`^\\s+(\\w+)\\s+(?:${columnType})\\b`, "gm")), ...extension.matchAll(new RegExp(`\\bADD (\\w+) (?:${columnType})\\b`, "g"))].map((match) => match[1]),
+  );
   assert.ok(declared.has("quotation_no") && declared.has("source_url"), "column extraction stopped working");
 
   const written = new Set();
@@ -889,7 +959,7 @@ test("a price with no document cites the page it came from, and the database kee
   assert.match(screen, /function ReferencePriceModal/);
   // The Price Library must never show a page someone read as a price a supplier sent.
   assert.match(screen, /"Web Reference" : "Supplier Quotation"/);
-  assert.match(dictionary, /"Web reference": \{"th":/);
+  assert.match(dictionary, /"Web reference": \{\s*"?th"?:/);
 });
 
 test("employee master backs assignment identities without granting login access", async () => {
@@ -933,7 +1003,7 @@ test("customer master editing is audited, concurrent, and narrowly permissioned"
   ]);
   assert.match(screen, /title=\{customer \? "Edit customer" : "New customer"\}/);
   assert.match(screen, /method: customer \? "PUT" : "POST"/);
-  assert.match(screen, /<TablePageSize value=\{pageSize\}/);
+  assert.match(screen, /<TablePageSize\s+value=\{pageSize\}/);
   assert.match(ui, /export function TablePageSize/);
   assert.match(ui, /\[10, 25, 50, 100\]/);
   assert.match(grants, /GRANT INSERT, UPDATE ON OBJECT::dbo\.customers/);
@@ -958,20 +1028,13 @@ test("schedule day-request answers are atomic and narrowly permissioned", async 
   assert.match(verifier, /answer_schedule_day_request/);
   assert.match(deployment, /007_schedule_day_request_answers\.sql/);
   assert.ok(
-    migration.indexOf("FROM dbo.schedule_tasks WITH (UPDLOCK, HOLDLOCK)")
-      < migration.indexOf("FROM dbo.schedule_updates WITH (UPDLOCK, HOLDLOCK)"),
+    migration.indexOf("FROM dbo.schedule_tasks WITH (UPDLOCK, HOLDLOCK)") < migration.indexOf("FROM dbo.schedule_updates WITH (UPDLOCK, HOLDLOCK)"),
     "owner procedure must lock task before request",
   );
 });
 
 test("project documents use fail-closed NAS storage, scoped access, and append-only metadata", async () => {
-  const [
-    grants,
-    verifier,
-    probe,
-    deployment,
-    gitignore,
-  ] = await Promise.all([
+  const [grants, verifier, probe, deployment, gitignore] = await Promise.all([
     readFile(new URL("database/scripts/010_application_login.sql", root), "utf8"),
     readFile(new URL("database/scripts/080_verify_production_baseline.sql", root), "utf8"),
     readFile(new URL("scripts/Test-NasStorage.ps1", root), "utf8"),
@@ -1078,15 +1141,9 @@ test("document signing keeps files immutable, marks append-only, and the seal ac
 
   // A signature points at one exact byte sequence, so the file row cannot change
   // and the marks, the output and the chain cannot be rewritten.
-  for (const trigger of [
-    "trg_document_files_immutable",
-    "trg_signature_marks_append_only",
-    "trg_signed_documents_append_only",
-    "trg_sign_events_append_only",
-  ]) {
+  for (const trigger of ["trg_document_files_immutable", "trg_signature_marks_append_only", "trg_signed_documents_append_only", "trg_sign_events_append_only"]) {
     assert.ok(migration.includes(`CREATE OR ALTER TRIGGER dbo.${trigger}`), `${trigger} must exist`);
-    assert.match(migration.slice(migration.indexOf(trigger)).slice(0, 400), /INSTEAD OF UPDATE, DELETE/,
-      `${trigger} must refuse update and delete`);
+    assert.match(migration.slice(migration.indexOf(trigger)).slice(0, 400), /INSTEAD OF UPDATE, DELETE/, `${trigger} must refuse update and delete`);
   }
 
   // A frozen revision points at the stored bytes instead of copying them, so two
@@ -1147,8 +1204,7 @@ test("document signing keeps files immutable, marks append-only, and the seal ac
 
   // The application role can append to the ledgers but never rewrite them.
   for (const table of ["document_files", "signature_marks", "signed_documents", "sign_events"]) {
-    assert.ok(grants.includes(`GRANT INSERT ON OBJECT::dbo.${table} TO [iot_team_app_role];`),
-      `${table} must be append-only for the application role`);
+    assert.ok(grants.includes(`GRANT INSERT ON OBJECT::dbo.${table} TO [iot_team_app_role];`), `${table} must be append-only for the application role`);
     assert.ok(!grants.includes(`GRANT INSERT, UPDATE ON OBJECT::dbo.${table} TO`), `${table} must not receive UPDATE`);
     assert.ok(!grants.includes(`GRANT DELETE ON OBJECT::dbo.${table} TO`), `${table} must not receive DELETE`);
   }
@@ -1176,10 +1232,7 @@ test("document signing keeps files immutable, marks append-only, and the seal ac
   // Loading a project, its stored files, and the assigned Design task are
   // separate requests. A transient API restart must not turn an endpoint
   // failure into a fake form field or leave the user without a retry action.
-  const createModal = screens.slice(
-    screens.indexOf("export function CreateSignableDocumentModal"),
-    screens.indexOf("function FreezeRevisionModal"),
-  );
+  const createModal = screens.slice(screens.indexOf("export function CreateSignableDocumentModal"), screens.indexOf("function FreezeRevisionModal"));
   assert.match(createModal, /size="lg"/);
   assert.match(createModal, /className="form-grid two"/);
   for (const endpoint of ["projects", "attachments", "tasks"]) {
@@ -1203,8 +1256,7 @@ test("the verification code on a certificate resolves to a real, authenticated p
 
   // The printed link and QR have to land somewhere that exists. The code goes in
   // the query string because that is what the page reads.
-  assert.ok(routes.includes("verifyUrl: `${verifyBaseUrl}?code=${verifyCode}`"),
-    "the certificate link must carry the code in the query string the page reads");
+  assert.ok(routes.includes("verifyUrl: `${verifyBaseUrl}?code=${verifyCode}`"), "the certificate link must carry the code in the query string the page reads");
   assert.ok(page.includes('import("../system/VerifyEntry")'), "the verify route must load the entry component");
   assert.match(page, /ssr: false/);
   assert.match(entry, /searchParams|URLSearchParams/);
@@ -1231,8 +1283,7 @@ test("a signature specimen is every signed-in user own preference, by design", a
   assert.match(migration, /CREATE TABLE dbo\.signature_specimens/);
   assert.match(migration, /UNIQUE \(user_id, version\)/);
   const meRoutes = master.slice(master.indexOf("/api/v1/me/signature"), master.indexOf("/api/v1/master/company-stamps"));
-  assert.ok(!meRoutes.includes('demandPermission(request, "signing.'),
-    "the specimen routes must not gain a signing permission without changing DSN-TC-005 s8");
+  assert.ok(!meRoutes.includes('demandPermission(request, "signing.'), "the specimen routes must not gain a signing permission without changing DSN-TC-005 s8");
   assert.ok(meRoutes.includes("users.required(request)"));
 
   // Which is why "My signature" sits in the user menu beside Permissions rather
@@ -1244,14 +1295,11 @@ test("a signature specimen is every signed-in user own preference, by design", a
 
 test("Master Data Customers table defaults to 10 rows and supports page-size selection", async () => {
   const screen = await readFile(new URL("app/system/production/AdminAnalyticsScreens.tsx", root), "utf8");
-  const customers = screen.slice(
-    screen.indexOf("export function ProductionCustomers"),
-    screen.indexOf("function LocalizedNameStack"),
-  );
+  const customers = screen.slice(screen.indexOf("export function ProductionCustomers"), screen.indexOf("function LocalizedNameStack"));
 
   assert.match(customers, /const \[pageSize, setPageSize\] = useState\(10\)/);
-  assert.match(customers, /<TablePageSize value=\{pageSize\}/);
-  assert.match(customers, /setPageSize\(value\); setPage\(1\)/);
+  assert.match(customers, /<TablePageSize\s+value=\{pageSize\}/);
+  assert.match(customers, /setPageSize\(value\);\s*setPage\(1\)/);
 });
 
 test("project members can be managed after creation, not only assigned at creation time", async () => {
@@ -1293,14 +1341,14 @@ test("preparers can discard their own never-submitted report draft, and duplicat
   // 'discard' is a distinct action from the approver-only 'void': the preparer can
   // use it on their own DRAFT only, with no note requirement, since nobody else has
   // ever seen an unsubmitted draft.
-  assert.match(routes, /'submit','review','approve','return','revise','void','discard','customer-link','revoke-customer-link'/);
-  assert.match(routes, /action==='discard'[\s\S]{0,600}r\.state!=='DRAFT'\|\|Number\(r\.prepared_by\)!==actor\.id/);
-  assert.match(service, /allowedActions\.push\('edit','discard'\)/);
+  assert.match(routes, /"submit", "review", "approve", "return", "revise", "void", "discard", "customer-link", "revoke-customer-link"/);
+  assert.match(routes, /action === "discard"[\s\S]{0,600}r\.state !== "DRAFT" \|\| Number\(r\.prepared_by\) !== actor\.id/);
+  assert.match(service, /allowedActions\.push\("edit", "discard"\)/);
 
   // Creating a report inserts a real DRAFT row immediately (before any body content is
   // entered) -- this endpoint lets the "new report" wizard warn about an existing one
   // of the same preparer/type/source instead of silently letting drafts pile up.
-  assert.match(routes, /app\.get\('\/api\/v1\/reports\/workspace\/existing-draft'/);
+  assert.match(routes, /app\.get\("\/api\/v1\/reports\/workspace\/existing-draft"/);
   assert.match(routes, /r\.state='DRAFT' AND r\.prepared_by=@actor/);
 
   assert.match(screens, /\$\{BASE\}\/existing-draft\?/);
@@ -1430,13 +1478,14 @@ test("the ERP sheet tab classifies and writes, and never invents a selling figur
   // Contingency has no row on the sheet and still has to reach the file, or it stops adding up.
   assert.match(exportBlock, /sourceType === "Contingency"/);
   // The ERP sheet is now the only primary summary; secondary workflows remain available.
-  // Always mounted, so an unsaved classification survives a tab switch; in review it opens under the reviewer's overview.
-  assert.match(screens, /hidden=\{!onSummary \|\| \(inReview && !sheetOpen\)\}><EstimateErpSheetPanel/);
+  // Always mounted, so an unsaved classification survives a tab switch; in review it opens above the reviewer's overview.
+  assert.match(screens, /const showErpSheet = onSummary && \(!inReview \|\| sheetOpen\);/);
+  assert.match(screens, /hidden=\{!showErpSheet\}>\s*<EstimateErpSheetPanel/);
   assert.doesNotMatch(screens, /id: "erp"|<EstimateErpSummaryPanel/);
   // They are tabs now, visible on every estimate, rather than entries in a "More" menu.
   for (const id of ["assignment", "validation", "revision"]) assert.ok(screens.includes(`{ id: "${id}", label: copy(`), `the ${id} tab is missing from the workspace tabs`);
   // The reviewer's overview is the summary while an estimate is in review; "review" links land there.
-  assert.match(screens, /onSummary && inReview \? <EstimateReviewSummary/);
+  assert.match(screens, /onSummary && inReview \? \(?\s*<EstimateReviewSummary/);
   assert.match(screens, /const onSummary = tab === "summary" \|\| tab === "review";/);
   assert.match(sheet, /classify\(\[\.\.\.selected\], bulkCategory\)/);
   assert.match(sheet, /visibleRows\.map/);
@@ -1445,9 +1494,9 @@ test("the ERP sheet tab classifies and writes, and never invents a selling figur
 test("the ERP sheet renames the lines whose wording it owns, and leaves the purchased ones alone", async () => {
   const sheet = await readFile(new URL("app/system/production/EstimateErpSheet.tsx", root), "utf8");
   // A Hardware line is the purchased item; its name belongs to whoever buys it.
-  assert.match(sheet, /const nameEditable = canEdit && !unsaved\.length && heading\.category !== "Hardware"/);
+  assert.match(sheet, /const nameEditable =\s*canEdit &&\s*!unsaved\.length &&\s*heading\.category !== "Hardware"/);
   // A standalone item has no module behind it to rename, so only modules and merged lines are offered.
-  assert.match(sheet, /\(merged !== null \|\| \(!row\.standalone/);
+  assert.match(sheet, /\(merged !== null \|\|\s*\(!row\.standalone/);
   /* A rename sends no quantity and no unit, so the server keeps the ones it holds
      — sending them would re-run the scaling path on a cost module. */
   const rename = sheet.slice(sheet.indexOf("const renameRow"), sheet.indexOf("const splitMerged"));
@@ -1455,18 +1504,27 @@ test("the ERP sheet renames the lines whose wording it owns, and leaves the purc
   assert.doesNotMatch(rename, /quantity: next|unit: next/);
   /* The remark belongs to the estimate, not to a line, and is written through the
      editor the estimate already uses for it rather than a second one of our own. */
-  assert.match(sheet, /<EstimateModuleEditor workspace={workspace} moduleKey="summary"/);
+  assert.match(sheet, /<EstimateModuleEditor\s+workspace={workspace}\s+moduleKey="summary"/);
   assert.doesNotMatch(sheet, /moduleKey: "summary"/);
 });
 
 test("the summary sheet shows what one Hardware set costs, on screen only", async () => {
   const sheet = await readFile(new URL("app/system/production/EstimateErpSheet.tsx", root), "utf8");
   // Owner request 2026-10-27: the amount divided by the quantity, for Hardware rows only.
-  assert.match(sheet, /<th className="num cb-money-col"><LocalizedText text=\{"Unit cost"\} \/><\/th>/);
-  assert.match(sheet, /heading\.category === "Hardware" && rowQuantity > 0 \? <>\{money\(row\.amount \/ rowQuantity\)\}/);
+  assert.match(sheet, /<th className="num cb-money-col">\s*<LocalizedText text=\{"Unit cost"\} \/>\s*<\/th>/);
+  assert.match(sheet, /heading\.category === "Hardware" && rowQuantity > 0 \? \(?\s*<>\s*\{money\(row\.amount \/ rowQuantity\)\}/);
   // Every spanning row and footer counts the new column.
   assert.doesNotMatch(sheet, /colSpan=\{4\}|colSpan=\{6\}/);
   // The ERP workbook is imported into another system; its layout does not change.
   const workbook = await readFile(new URL("lib/erp-estimate-workbook.ts", root), "utf8");
   assert.doesNotMatch(workbook, /Unit cost|unitCostPerSet/);
+});
+
+test("the app and API sites compress what they send; the git site is left alone (owner 2026-11-20)", async () => {
+  const caddy = await readFile(new URL("deploy/caddy/Caddyfile", root), "utf8");
+  const site = (start) => caddy.slice(caddy.indexOf(start), caddy.indexOf("\n}", caddy.indexOf(start)));
+  assert.match(site("{$PUBLIC_HOST}:{$TLS_FRONTEND_PORT} {"), /\n\tencode zstd gzip\r?\n/);
+  assert.match(site("{$PUBLIC_HOST}:{$TLS_API_PORT} {"), /\n\tencode zstd gzip\r?\n/);
+  // A git push is a full-duplex stream of an already packed body.
+  assert.doesNotMatch(site("{$TMTHUB_HOST}:{$TMTHUB_PORT} {"), /encode/);
 });

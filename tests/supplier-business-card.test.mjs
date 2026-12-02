@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import ts from "typescript";
+import ts from "typescript-api";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -47,8 +47,8 @@ test("the supplier form scans a card and only fills blank fields", async () => {
   assert.doesNotMatch(form, /key: "category", value: result\./);
   // Typed values always win over scanned ones.
   assert.match(form, /fields\.filter\(\(field\) => field\.value && !form\[field\.key\]\.trim\(\)\)/);
-  // The controlled form has to be cleared explicitly after a successful save.
-  assert.match(form, /setForm\(\{ \.\.\.BLANK_SUPPLIER \}\)\)/);
+  // The controlled form has to be cleared explicitly after a successful save, and so does its draft (Pegasus 0.6).
+  assert.match(form, /\(\) => \{\s*setForm\(\{ \.\.\.BLANK_SUPPLIER \}\);\s*clearDraft\("supplier:new"\);\s*\},?\s*\)/);
 });
 
 test("the scanner accepts a dragged card everywhere it is used", async () => {
@@ -58,7 +58,7 @@ test("the scanner accepts a dragged card everywhere it is used", async () => {
   assert.match(scanner, /onDrop=\{dropped\}/);
   // Only an image is scanned; anything else reports why instead of failing silently.
   assert.match(scanner, /dataTransfer\?\.files \?\? \[\]\)\].find\(\(item\) => item\.type\.startsWith\("image\/"\)\)/);
-  assert.match(scanner, /if \(!file\) \{ setError/);
+  assert.match(scanner, /if \(!file\) \{\s*setError/);
   // A drop while a scan is running must not start a second one.
   assert.match(scanner, /if \(disabled \|\| busy\) return;/);
   // Dragging over a child element must not flicker the highlight off.
@@ -66,10 +66,7 @@ test("the scanner accepts a dragged card everywhere it is used", async () => {
 });
 
 test("an engineer can register the supplier an estimate needs, but not edit the master record", async () => {
-  const [route, screens] = await Promise.all([
-    read("../backend-node/src/routes/master.ts"),
-    read("../app/system/production/CoreScreens.tsx"),
-  ]);
+  const [route, screens] = await Promise.all([read("../backend-node/src/routes/master.ts"), read("../app/system/production/CoreScreens.tsx")]);
   const createStart = route.indexOf('app.post("/api/v1/master/suppliers"');
   assert.ok(createStart > -1, "supplier create route not found");
   // Stop at the next route registration; several master routes sit between this one
@@ -87,5 +84,5 @@ test("an engineer can register the supplier an estimate needs, but not edit the 
 
   // The button follows the same rule the API enforces.
   assert.match(screens, /canCreate=\{canWrite \|\| bootstrap\.permissions\.includes\("estimate\.write"\)\}/);
-  assert.match(screens, /\{canCreate \? <button className="btn primary" type="button" onClick=\{\(\) => setCreateOpen\(true\)\}/);
+  assert.match(screens, /\{canCreate \? \(\s*<button className="btn primary" type="button" onClick=\{\(\) => setCreateOpen\(true\)\}/);
 });

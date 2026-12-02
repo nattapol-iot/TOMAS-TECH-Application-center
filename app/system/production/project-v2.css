@@ -1,0 +1,50 @@
+/*
+ * Projects screens: the Pegasus ERP look (owner 2026-11-22, tomastech-ui-design-system), the only look since 2026-11-25.
+ * ProjectScope.tsx wraps the Projects tabs (Overview, Plan, Punchlist, Cost) in "pg-skin pg-screen project-v2".
+ * pegasus-skin.css and pegasus-screens.css already draw the shared parts and set the app's tokens to Pegasus values: page
+ * header, buttons, panels, tables, badges, tabs, dialogs, summary bar, header funnels. So most of project-portfolio.css,
+ * gantt.css and globals.css takes the look without a rule here.
+ *
+ * The Projects list and a project's page head are drawn on @tomas-tc/ui (app/system/tomas-ui, owner 2026-11-25); this
+ * file holds only the frame and what the Plan tab and Edit project add. Every rule sits under .project-v2, so nothing
+ * here reaches another screen.
+ */
+
+/*
+ * Two classes, not one: the build may link pegasus-skin.css after this sheet (it did on 2026-11-22), and a tie with its
+ * ".pg-skin" rule would then decide the layout. The tab's content is a 12px column, the rhythm the Pegasus skin gives its
+ * own children: the content sits one level down, so that rhythm does not reach it.
+ */
+.pg-skin.project-v2 {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.project-v2 > * {
+  min-width: 0;
+}
+.project-v2 > .project-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Plan tab: the project box is as tall as the buttons beside it (h-9), and the row centres them. */
+.project-v2 .toolbar:has(> .plan-project-picker) {
+  align-items: center;
+}
+.project-v2 .plan-project-picker .search-select > input {
+  height: 36px;
+  padding-left: 10px;
+}
+
+/* Edit project, V2: the plan lives on the Plan tab; the dialog says where. */
+.project-v2 .project-plan-elsewhere {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.project-v2 .project-plan-elsewhere .btn {
+  margin-left: auto;
+}

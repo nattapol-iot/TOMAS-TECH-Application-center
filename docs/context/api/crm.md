@@ -2,36 +2,38 @@
 
 [Module](../modules/crm.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `52ffa4f1`; generated, do not edit. [backend-node/src/routes/crm.ts](<../../../backend-node/src/routes/crm.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `e6e7a138`; generated, do not edit. [backend-node/src/routes/crm.ts](<../../../backend-node/src/routes/crm.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 
 | Method | Path | Source lines |
 |---|---|---|
-| POST | `/api/v1/crm/inquiries/:id/opportunity` | 34–78 |
-| GET | `/api/v1/crm/dashboard` | 80–136 |
-| GET | `/api/v1/crm/options` | 138–141 |
-| PUT | `/api/v1/crm/options/:kind/:code` | 142–157 |
-| GET | `/api/v1/crm/opportunities` | 159–189 |
-| POST | `/api/v1/crm/opportunities` | 191–208 |
-| GET | `/api/v1/crm/opportunity-duplicates` | 210–218 |
-| PUT | `/api/v1/crm/opportunities/:id` | 220–236 |
-| GET | `/api/v1/crm/opportunities/:id` | 238–255 |
-| POST | `/api/v1/crm/opportunities/:id/followups` | 257–260 |
-| PUT | `/api/v1/crm/opportunities/:id/followups/:followupId` | 261–276 |
-| GET | `/api/v1/crm/activities` | 278–291 |
-| POST | `/api/v1/crm/activities` | 292–319 |
-| GET | `/api/v1/crm/my-work` | 321–326 |
+| POST | `/api/v1/crm/inquiries/:id/opportunity` | 108–174 |
+| GET | `/api/v1/crm/dashboard` | 176–267 |
+| GET | `/api/v1/crm/options` | 269–272 |
+| PUT | `/api/v1/crm/options/:kind/:code` | 273–302 |
+| GET | `/api/v1/crm/opportunities` | 304–358 |
+| POST | `/api/v1/crm/opportunities` | 360–383 |
+| GET | `/api/v1/crm/opportunity-duplicates` | 385–400 |
+| PUT | `/api/v1/crm/opportunities/:id` | 402–429 |
+| GET | `/api/v1/crm/opportunities/:id` | 431–479 |
+| POST | `/api/v1/crm/opportunities/:id/followups` | 481–490 |
+| PUT | `/api/v1/crm/opportunities/:id/followups/:followupId` | 491–521 |
+| GET | `/api/v1/crm/activities` | 526–576 |
+| POST | `/api/v1/crm/activities` | 577–648 |
+| GET | `/api/v1/crm/my-work` | 650–670 |
 
 ## Named functions
 
 | Symbol | Source | Lines |
 |---|---|---|
-| `column` | [backend-node/src/routes/crm.ts](<../../../backend-node/src/routes/crm.ts>) | 14–14 |
-| `stale` | [backend-node/src/routes/crm.ts](<../../../backend-node/src/routes/crm.ts>) | 15–17 |
-| `activeOwner` | [backend-node/src/routes/crm.ts](<../../../backend-node/src/routes/crm.ts>) | 18–21 |
-| `addFollowup` | [backend-node/src/routes/crm.ts](<../../../backend-node/src/routes/crm.ts>) | 22–29 |
-| `registerCrmRoutes` | [backend-node/src/routes/crm.ts](<../../../backend-node/src/routes/crm.ts>) | 31–327 |
+| `column` | [backend-node/src/routes/crm.ts](<../../../backend-node/src/routes/crm.ts>) | 56–56 |
+| `stale` | [backend-node/src/routes/crm.ts](<../../../backend-node/src/routes/crm.ts>) | 57–59 |
+| `businessDayStart` | [backend-node/src/routes/crm.ts](<../../../backend-node/src/routes/crm.ts>) | 61–66 |
+| `closeWindow` | [backend-node/src/routes/crm.ts](<../../../backend-node/src/routes/crm.ts>) | 71–81 |
+| `activeOwner` | [backend-node/src/routes/crm.ts](<../../../backend-node/src/routes/crm.ts>) | 82–85 |
+| `addFollowup` | [backend-node/src/routes/crm.ts](<../../../backend-node/src/routes/crm.ts>) | 86–103 |
+| `registerCrmRoutes` | [backend-node/src/routes/crm.ts](<../../../backend-node/src/routes/crm.ts>) | 105–671 |
 
 ## Direct local dependencies
 

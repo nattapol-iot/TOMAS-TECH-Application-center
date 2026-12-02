@@ -1,0 +1,1443 @@
+/* Projects > Plan, the Sheet view (PlanSheet.tsx, V2), laid out as the approved plan-grid mockup
+   (artifact K9ySwjytLc7dvgVrjbEisu): toolbar, colour key, frozen columns, a Gantt in 20 px days, add row, status bar.
+   Colours come from the Pegasus tokens the V2 screens carry (--pg-*, the mockup's own palette) with the app tokens
+   behind them; the few shades the mockup mixes are mixed here from those tokens. */
+.plan-sheet {
+  --sh-card: var(--pg-background, var(--surface));
+  --sh-fg: var(--pg-foreground, var(--ink));
+  --sh-muted: var(--pg-muted-fg, var(--muted));
+  --sh-border: var(--pg-input, var(--line));
+  --sh-line: var(--pg-border, var(--line-soft));
+  --sh-input: color-mix(in srgb, var(--sh-border) 85%, var(--sh-fg) 15%);
+  --sh-head-bg: color-mix(in srgb, var(--navy-600) 2%, var(--sh-card));
+  --sh-primary: var(--pg-primary, var(--blue));
+  --sh-primary-dark: color-mix(in srgb, var(--sh-primary) 66%, black);
+  --sh-primary-soft: var(--pg-accent, var(--blue-soft));
+  --sh-sel: color-mix(in srgb, var(--sh-primary) 10%, var(--sh-card));
+  --sh-band: color-mix(in srgb, var(--navy-600) 10%, var(--sh-card));
+  --sh-weekend: color-mix(in srgb, var(--navy-600) 5%, var(--sh-card));
+  --sh-weekend-ov: color-mix(in srgb, var(--n-500) 7%, transparent);
+  --sh-holiday: color-mix(in srgb, var(--red) 9%, var(--sh-card));
+  --sh-holiday-fg: var(--red-text);
+  --sh-today: var(--red);
+  --sh-today-soft: color-mix(in srgb, var(--red) 7%, transparent);
+  --sh-done: color-mix(in srgb, var(--navy-600) 50%, var(--sh-card));
+  --sh-pct: color-mix(in srgb, var(--navy-600) 17%, var(--sh-card));
+  --sh-head-bar: var(--navy-700);
+  --sh-red: var(--red-text);
+  --sh-green-bg: var(--green-soft);
+  --sh-green-fg: var(--green-text);
+  --sh-out: var(--violet);
+  --sh-link: color-mix(in srgb, var(--navy-600) 85%, var(--sh-card));
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--sh-border);
+  border-radius: 10px;
+  background: var(--sh-card);
+  color: var(--sh-fg);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.plan-sheet button {
+  color: inherit;
+  font: inherit;
+}
+
+/* Toolbar */
+.plan-sheet .tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--sh-border);
+}
+.plan-sheet .grp {
+  display: flex;
+  gap: 4px;
+}
+.plan-sheet .grow {
+  flex: 1;
+}
+.plan-sheet .tools .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--sh-input);
+  border-radius: 6px;
+  background: var(--sh-card);
+  box-shadow: none;
+  color: var(--sh-fg);
+  font-size: 12.5px;
+  font-weight: 400;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.plan-sheet .tools .btn:hover:not(:disabled) {
+  background: var(--sh-head-bg);
+}
+.plan-sheet .tools .btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.plan-sheet .tools .btn.ic {
+  justify-content: center;
+  width: 32px;
+  padding: 0;
+}
+.plan-sheet .tools .btn svg {
+  flex: none;
+}
+.plan-sheet .seg {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--sh-input);
+  border-radius: 6px;
+}
+.plan-sheet .seg button {
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  background: var(--sh-card);
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.plan-sheet .seg button + button {
+  border-left: 1px solid var(--sh-input);
+}
+.plan-sheet .seg button.on {
+  background: var(--sh-primary-soft);
+  color: var(--sh-primary);
+  font-weight: 600;
+}
+
+/* Colour key */
+.plan-sheet .legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--sh-border);
+  background: var(--sh-head-bg);
+  color: var(--sh-muted);
+  font-size: 11.5px;
+}
+.plan-sheet .legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.plan-sheet .sw {
+  display: inline-block;
+  width: 18px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--sh-primary);
+}
+.plan-sheet .sw.part {
+  background: linear-gradient(90deg, var(--sh-primary-dark) 50%, var(--sh-primary) 50%);
+}
+.plan-sheet .sw.full {
+  background: var(--sh-done);
+}
+.plan-sheet .sw.head {
+  height: 6px;
+  background: var(--sh-head-bar);
+}
+/* Hours by discipline (task doc 3.1): each one filters the sheet to its rows. */
+.plan-sheet .ps-budget {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--sh-line);
+  font-size: 12px;
+}
+.plan-sheet .ps-budget-lbl {
+  color: var(--sh-muted);
+}
+.plan-sheet .ps-budget button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 8px;
+  border: 1px solid var(--sh-line);
+  border-radius: 4px;
+  background: var(--sh-card);
+  color: var(--sh-fg);
+  font: inherit;
+  cursor: pointer;
+}
+.plan-sheet .ps-budget button[aria-pressed="true"] {
+  border-color: var(--sh-primary);
+  box-shadow: inset 0 0 0 1px var(--sh-primary);
+}
+.plan-sheet .ps-budget-item.over b {
+  color: var(--sh-red);
+}
+.plan-sheet .ps-budget-bar {
+  position: relative;
+  width: 56px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--sh-line);
+}
+.plan-sheet .ps-budget-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--sh-primary);
+  opacity: 0.45;
+}
+.plan-sheet .ps-budget-bar i.act {
+  top: 2px;
+  bottom: 2px;
+  background: var(--sh-primary-dark);
+  opacity: 1;
+}
+.plan-sheet .ps-budget-item.over .ps-budget-bar i:not(.act) {
+  background: var(--sh-red);
+}
+/* Task doc 4.1-4.3: the Master schedule dialog. */
+.ps-tpl {
+  display: grid;
+  gap: 16px;
+}
+.ps-tpl h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.ps-tpl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.ps-tpl-row select,
+.ps-tpl-row input:not([type="date"]) {
+  min-width: 220px;
+  flex: 1;
+}
+.ps-tpl-note {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+/* Task doc 3.8: the follow-up list, each item a way to its row. */
+.plan-sheet .ps-follow-wrap {
+  position: relative;
+}
+.plan-sheet .btn.ps-follow-on b {
+  color: var(--sh-red);
+}
+.plan-sheet .ps-follow {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  display: grid;
+  gap: 8px;
+  width: min(360px, 90vw);
+  max-height: min(60vh, 320px);
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--sh-line);
+  border-radius: 6px;
+  background: var(--sh-card);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--sh-fg) 18%, transparent);
+}
+.plan-sheet .ps-follow h4 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.plan-sheet .ps-follow ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plan-sheet .ps-follow li button {
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--sh-fg);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.plan-sheet .ps-follow li button:hover {
+  background: var(--sh-sel);
+}
+/* Task doc 4.4-4.5: a new holiday on a row, with its two answers; the legend's holiday opens the holidays dialog. */
+.plan-sheet .ps-follow li.ps-follow-hol,
+.plan-sheet .ps-follow li.ps-follow-note {
+  display: grid;
+  gap: 2px;
+}
+.plan-sheet .ps-follow li.ps-follow-hol small,
+.plan-sheet .ps-follow li.ps-follow-note small {
+  display: block;
+  color: var(--sh-muted, var(--muted));
+}
+/* Which of these the project list and Overview count as rows to chase (QA 2026-11-26). */
+.plan-sheet .ps-follow .ps-follow-rows {
+  margin: 0;
+  padding: 0 6px 6px;
+  border-bottom: 1px solid var(--sh-line, var(--line));
+  color: var(--sh-muted, var(--muted));
+}
+/* Task doc 3.8: the customer file the changes are counted from, and a way to send a new one. */
+.plan-sheet .ps-follow .ps-follow-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0 0 4px;
+  padding: 0 6px;
+  color: var(--sh-muted, var(--muted));
+}
+.plan-sheet .ps-follow .ps-follow-file button {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--sh-line, var(--line));
+  border-radius: 4px;
+  background: var(--sh-bg, #fff);
+  color: var(--sh-fg);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.plan-sheet .ps-follow-acts {
+  display: flex;
+  gap: 4px;
+  padding: 0 6px 4px;
+}
+.plan-sheet .ps-follow .ps-follow-acts button {
+  width: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--sh-line, var(--line));
+  background: var(--sh-bg, #fff);
+}
+.plan-sheet .legend .ps-legend-hol {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+.ps-hol-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.ps-hol-table th,
+.ps-hol-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.ps-hol-table th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.ps-hol-new {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--primary-soft, #e8f0fe);
+  color: var(--primary, #1a56db);
+  font-size: 11px;
+  font-weight: 600;
+}
+.ps-hol-table .ps-hol-new {
+  margin-left: 6px;
+}
+.ps-hol-row {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary, inherit);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ps-hol-row:hover {
+  text-decoration: underline;
+}
+/* Task doc 3.7: an outsourced row's purchase request, or the lack of one. */
+.plan-sheet .tag.pr {
+  background: var(--sh-primary-soft);
+  color: var(--sh-primary-dark);
+}
+.plan-sheet .tag.nopr {
+  background: var(--red-soft);
+  color: var(--sh-red);
+}
+.plan-sheet .sw.promised {
+  border: 1.5px dashed var(--sh-head-bar);
+  background: transparent;
+}
+.plan-sheet .sw.hol {
+  border: 1px solid var(--sh-holiday-fg);
+  background: var(--sh-holiday);
+}
+.plan-sheet .sw.now {
+  width: 3px;
+  background: var(--sh-today);
+}
+.plan-sheet .sw.late {
+  box-shadow: 0 0 0 1.5px var(--sh-red);
+}
+.plan-sheet .sw.blk {
+  background: var(--sh-red);
+}
+.plan-sheet .sw.out {
+  background: var(--sh-out);
+}
+.plan-sheet .legend .ln,
+.plan-sheet svg.links .ln {
+  fill: none;
+  stroke: var(--sh-link);
+  stroke-width: 1.3;
+}
+.plan-sheet svg.links .ln-head {
+  fill: var(--sh-link);
+}
+
+/* The sheet: frozen header and columns, cells like Excel */
+.plan-sheet .ps-scroll {
+  position: relative;
+  height: clamp(380px, calc(100vh - 290px), 880px);
+  overflow: auto;
+  outline: none;
+}
+.plan-sheet .ps-scroll:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--sh-sel);
+}
+.plan-sheet .grid {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 12.5px;
+}
+.plan-sheet .grid th,
+.plan-sheet .grid td {
+  box-sizing: border-box;
+  height: 26px;
+  padding: 0 6px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--sh-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plan-sheet .grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  border-bottom: 1px solid var(--sh-border);
+  background: var(--sh-head-bg);
+  color: var(--sh-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-align: left;
+  text-transform: none;
+}
+.plan-sheet .grid thead tr.h2 th {
+  top: 24px;
+}
+.plan-sheet .grid thead tr.h3 th {
+  top: 42px;
+}
+.plan-sheet .grid thead th.lh {
+  height: 60px;
+  padding-bottom: 6px;
+  border-right: 1px solid var(--sh-line);
+  line-height: 1.15;
+  vertical-align: bottom;
+  white-space: normal;
+}
+.plan-sheet .grid thead th.lh small {
+  display: block;
+  color: var(--sh-muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  opacity: 0.85;
+}
+.plan-sheet .grid thead th.lh.r {
+  text-align: right;
+}
+.plan-sheet .grid .stk {
+  position: sticky;
+  z-index: 2;
+}
+.plan-sheet .grid thead .stk {
+  z-index: 5;
+}
+.plan-sheet .grid .stk-last {
+  border-right: 1px solid var(--sh-border) !important;
+}
+.plan-sheet td.c {
+  border-right: 1px solid var(--sh-line);
+  background: var(--sh-card);
+  cursor: cell;
+}
+.plan-sheet td.c.r {
+  text-align: right;
+}
+.plan-sheet td.c.ps-mono {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.plan-sheet td.calc {
+  color: var(--sh-muted);
+}
+.plan-sheet tr.lvl1 td.c {
+  background-color: var(--sh-band);
+  font-weight: 600;
+}
+.plan-sheet tr.lvl3 td.c {
+  color: color-mix(in srgb, var(--sh-fg) 80%, var(--sh-card));
+}
+.plan-sheet td.c.insel {
+  background-color: var(--sh-sel) !important;
+}
+.plan-sheet td.c.act {
+  outline: 2px solid var(--sh-primary);
+  outline-offset: -2px;
+}
+.plan-sheet td.c.editing {
+  padding: 0;
+  overflow: visible;
+}
+.plan-sheet .ed {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 25px;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  background: var(--sh-card);
+  color: var(--sh-fg);
+  font: inherit;
+  outline: 2px solid var(--sh-primary);
+  outline-offset: -2px;
+}
+.plan-sheet select.ed {
+  padding: 0 2px;
+}
+.plan-sheet .nmw {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.plan-sheet .nmw .ed {
+  flex: 1;
+  min-width: 0;
+}
+.plan-sheet .nt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plan-sheet .ph {
+  color: var(--sh-muted);
+  font-style: italic;
+  font-weight: 400;
+}
+.plan-sheet .caret {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--sh-muted);
+  cursor: pointer;
+}
+.plan-sheet .caret:hover {
+  background: color-mix(in srgb, var(--sh-fg) 6%, transparent);
+}
+.plan-sheet .sp {
+  flex: none;
+  width: 16px;
+}
+.plan-sheet .grid td.gut,
+.plan-sheet .grid th.gut {
+  padding: 0;
+  border-right: 1px solid var(--sh-line);
+  background: var(--sh-card);
+  text-align: center;
+}
+.plan-sheet .grid thead th.gut {
+  background: var(--sh-head-bg);
+}
+.plan-sheet tr.lvl1 td.gut {
+  background: var(--sh-band);
+}
+.plan-sheet .add {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--sh-primary);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+  opacity: 0.3;
+  cursor: pointer;
+}
+.plan-sheet tr:hover .add,
+.plan-sheet tr.cur-row .add,
+.plan-sheet tr.foot .add,
+.plan-sheet .add:focus-visible {
+  opacity: 1;
+}
+.plan-sheet .add:hover {
+  background: var(--sh-primary-soft);
+}
+.plan-sheet .lnk {
+  padding: 2px 5px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--sh-primary);
+  font-style: normal;
+  font-weight: 600;
+  cursor: pointer;
+}
+.plan-sheet .lnk:hover {
+  background: var(--sh-primary-soft);
+}
+.plan-sheet .subadd {
+  flex: none;
+  margin-left: auto;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--sh-primary-soft);
+  color: var(--sh-primary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  opacity: 0;
+  cursor: pointer;
+}
+.plan-sheet tr:hover .subadd,
+.plan-sheet tr.cur-row .subadd,
+.plan-sheet .subadd:focus-visible {
+  opacity: 1;
+}
+.plan-sheet tr.foot td.c {
+  background: var(--sh-card);
+  color: var(--sh-muted);
+  font-style: italic;
+}
+.plan-sheet tr.saving td.c {
+  color: var(--sh-muted);
+}
+.plan-sheet tr.saving .spinner {
+  flex: none;
+  margin-left: 6px;
+}
+.plan-sheet td.c.hint {
+  color: var(--sh-muted);
+  font-size: 11.5px;
+}
+.plan-sheet tr.drafting td.c {
+  background-color: var(--sh-primary-soft);
+}
+
+/* Status chips and flags */
+.plan-sheet .ps-chip {
+  display: inline-block;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 17px;
+}
+.plan-sheet .s-ns {
+  background: color-mix(in srgb, var(--sh-fg) 6%, var(--sh-card));
+  color: var(--sh-muted);
+}
+.plan-sheet .s-ip {
+  background: var(--sh-primary-soft);
+  color: var(--sh-primary);
+}
+.plan-sheet .s-bl,
+.plan-sheet .s-late {
+  background: color-mix(in srgb, var(--red) 8%, var(--sh-card));
+  color: var(--sh-red);
+}
+.plan-sheet .s-dn {
+  background: var(--sh-green-bg);
+  color: var(--sh-green-fg);
+}
+.plan-sheet .flag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 4px;
+  color: var(--sh-card);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 16px;
+}
+.plan-sheet .flag.late {
+  background: var(--sh-red);
+}
+.plan-sheet .flag.due {
+  background: var(--amber);
+}
+.plan-sheet .tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--sh-out) 10%, var(--sh-card));
+  color: var(--sh-out);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 15px;
+}
+
+/* The Gantt: weeks, day numbers and weekdays on top; weekends, holidays and today down the rows */
+.plan-sheet th.th-tl {
+  padding: 0 !important;
+  text-align: left;
+}
+.plan-sheet .tlh {
+  display: flex;
+  height: 100%;
+}
+.plan-sheet .tlh > div {
+  flex: none;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.plan-sheet .wkc {
+  box-sizing: border-box;
+  height: 24px;
+  padding: 5px 6px 0;
+  border-left: 1px solid var(--sh-border);
+  color: var(--sh-fg);
+  font-size: 11px;
+  letter-spacing: 0;
+}
+.plan-sheet .wkc span {
+  margin-left: 4px;
+  color: var(--sh-muted);
+  font-weight: 400;
+}
+.plan-sheet .dc {
+  box-sizing: border-box;
+  width: var(--dw);
+  height: 18px;
+  color: var(--sh-muted);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 18px;
+  text-align: center;
+}
+.plan-sheet .dc.mon {
+  border-left: 1px solid var(--sh-border);
+}
+.plan-sheet .dc.we {
+  background: var(--sh-weekend);
+}
+.plan-sheet .dc.hol {
+  background: var(--sh-holiday);
+  color: var(--sh-holiday-fg);
+}
+.plan-sheet .dc.td {
+  background: var(--sh-today);
+  color: var(--sh-card);
+}
+.plan-sheet td.tl {
+  padding: 0 !important;
+  background-color: var(--sh-card);
+  background-image:
+    repeating-linear-gradient(90deg, transparent 0, transparent calc(var(--dw) * 5), var(--sh-weekend-ov) calc(var(--dw) * 5), var(--sh-weekend-ov) calc(var(--dw) * 7)),
+    repeating-linear-gradient(90deg, var(--sh-border) 0, var(--sh-border) 1px, transparent 1px, transparent calc(var(--dw) * 7)),
+    repeating-linear-gradient(90deg, var(--sh-line) 0, var(--sh-line) 1px, transparent 1px, transparent var(--dw));
+}
+.plan-sheet tr.lvl1 td.tl {
+  background-color: var(--sh-band);
+}
+.plan-sheet .tli {
+  position: relative;
+  height: 25px;
+  overflow: hidden;
+}
+.plan-sheet .tli .hol {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--sh-holiday);
+}
+.plan-sheet .tli .today {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 2px solid var(--sh-today);
+  background: var(--sh-today-soft);
+}
+.plan-sheet .gb {
+  position: absolute;
+  top: 6px;
+  height: 13px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--sh-primary);
+  cursor: pointer;
+}
+.plan-sheet .gb .dn {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--sh-primary-dark);
+}
+.plan-sheet .gb.full {
+  background: var(--sh-done);
+}
+.plan-sheet .gb.full .dn {
+  display: none;
+}
+.plan-sheet .gb.out {
+  background: var(--sh-out);
+}
+.plan-sheet .gb.out .dn {
+  background: color-mix(in srgb, var(--sh-out) 66%, black);
+}
+.plan-sheet .gb.late {
+  box-shadow: 0 0 0 1.5px var(--sh-red);
+}
+.plan-sheet .gb.blk {
+  background-color: var(--sh-red);
+  background-image: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--sh-card) 35%, transparent) 4px 7px);
+}
+.plan-sheet .gb.cur {
+  box-shadow:
+    0 0 0 2px var(--sh-card),
+    0 0 0 3.5px var(--sh-primary);
+}
+.plan-sheet .gb.head {
+  top: 8px;
+  height: 8px;
+  overflow: visible;
+  border-radius: 1px;
+  background: var(--sh-head-bar);
+}
+.plan-sheet .gb.head::before,
+.plan-sheet .gb.head::after {
+  position: absolute;
+  top: 100%;
+  border-style: solid;
+  content: "";
+}
+.plan-sheet .gb.head::before {
+  left: 0;
+  border-width: 4px 4px 0 0;
+  border-color: var(--sh-head-bar) transparent transparent transparent;
+}
+.plan-sheet .gb.head::after {
+  right: 0;
+  border-width: 4px 0 0 4px;
+  border-color: var(--sh-head-bar) transparent transparent transparent;
+}
+/* The customer's promised dates of a heading, kept to compare with the dates its rows now give it. */
+.plan-sheet .gb.promised {
+  top: 4px;
+  height: 16px;
+  border: 1.5px dashed var(--sh-head-bar);
+  background: transparent;
+  cursor: default;
+  pointer-events: none;
+}
+.plan-sheet .gb.ms {
+  top: 6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--amber);
+  transform: rotate(45deg);
+}
+.plan-sheet .ext {
+  position: absolute;
+  top: 6px;
+  height: 13px;
+  border: 1.5px dashed var(--sh-red);
+  border-left: 0;
+  border-radius: 0 3px 3px 0;
+  background: color-mix(in srgb, var(--red) 8%, transparent);
+  pointer-events: none;
+}
+.plan-sheet .gl {
+  position: absolute;
+  top: 5px;
+  color: var(--sh-muted);
+  font-size: 11px;
+  line-height: 15px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.plan-sheet .gl.hint {
+  font-style: italic;
+  opacity: 0.75;
+}
+.plan-sheet svg.links {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Status bar */
+.plan-sheet .status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--sh-border);
+  color: var(--sh-muted);
+  font-size: 12px;
+}
+.plan-sheet .status .save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sh-green-fg);
+}
+.plan-sheet .status .save.error {
+  color: var(--sh-red);
+}
+.plan-sheet .status .keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-left: auto;
+}
+.plan-sheet kbd {
+  padding: 0 4px;
+  border: 1px solid var(--sh-input);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--sh-card);
+  color: var(--sh-fg);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+@media (max-width: 720px) {
+  .plan-sheet .tools {
+    padding: 8px;
+  }
+  .plan-sheet .legend {
+    display: none;
+  }
+  .plan-sheet .status .keys {
+    display: none;
+  }
+}
+
+/* Inside the Plan panel the panel is the card. */
+.plan-gantt > .plan-sheet {
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+
+/* Mouse: drag a header edge to resize a column, drag a row by its WBS, right-click a row for its actions. */
+.plan-sheet .rsz {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  z-index: 1;
+  width: 7px;
+  cursor: col-resize;
+}
+.plan-sheet .rsz:hover {
+  background: color-mix(in srgb, var(--sh-primary) 35%, transparent);
+}
+.plan-sheet td.c.grab {
+  cursor: grab;
+}
+.plan-sheet .ps-scroll.dragging,
+.plan-sheet .ps-scroll.dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+.plan-sheet tr.drop-before > td {
+  box-shadow: inset 0 2px 0 var(--sh-primary);
+}
+.plan-sheet tr.drop-after > td {
+  box-shadow: inset 0 -2px 0 var(--sh-primary);
+}
+.plan-sheet tr.drop-into > td.c {
+  background-color: var(--sh-sel) !important;
+  box-shadow: inset 0 0 0 1px var(--sh-primary);
+}
+.plan-sheet .ps-row-menu {
+  flex: none;
+  margin-inline-end: 2px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--sh-muted);
+  cursor: pointer;
+}
+.plan-sheet .ps-row-menu:hover,
+.plan-sheet .ps-row-menu:focus-visible,
+.plan-sheet .ps-row-menu[aria-expanded="true"] {
+  background: var(--sh-primary-soft);
+  color: var(--sh-primary);
+}
+.plan-sheet .ps-menu {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  width: min(280px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--sh-border);
+  border-radius: 8px;
+  background: var(--sh-card);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--sh-fg) 14%, transparent);
+  font-size: 12.5px;
+}
+.plan-sheet .ps-menu-head {
+  overflow: hidden;
+  padding: 6px 8px 4px;
+  color: var(--sh-muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plan-sheet .ps-menu button {
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.plan-sheet .ps-menu button:hover:not(:disabled) {
+  background: var(--sh-primary-soft);
+}
+.plan-sheet .ps-menu button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.plan-sheet .ps-menu button.danger {
+  color: var(--sh-red);
+}
+
+/* Folded columns (PIC to Status): zero width, nothing drawn. */
+.plan-sheet .grid th.fold,
+.plan-sheet .grid td.fold {
+  padding: 0 !important;
+  border: 0 !important;
+  visibility: hidden;
+}
+.plan-sheet .colfold {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  width: 20px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--sh-border);
+  border-radius: 4px;
+  background: var(--sh-card);
+  color: var(--sh-muted);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+.plan-sheet .colfold:hover {
+  background: var(--sh-primary-soft);
+  color: var(--sh-primary);
+}
+.plan-sheet .tools .btn[aria-pressed="true"] {
+  border-color: var(--sh-primary);
+  background: var(--sh-primary-soft);
+  color: var(--sh-primary);
+}
+
+/* The customer file dialog: options, then a picture of the .xlsx (lib/customer-schedule-workbook.ts). */
+.ps-xl-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-items: center;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+}
+.ps-xl-opts select {
+  height: 30px;
+  margin-left: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  font: inherit;
+}
+.ps-xl-opts .chk {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+}
+.ps-xl-note {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ps-xl-box {
+  max-height: 60vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.ps-xl-head {
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ps-xl-head .xt {
+  font-size: 14px;
+  font-weight: 700;
+}
+.ps-xl {
+  border-collapse: collapse;
+  table-layout: auto;
+  font-size: 11px;
+}
+.ps-xl th,
+.ps-xl td {
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--line-soft);
+  white-space: nowrap;
+}
+.ps-xl th {
+  background: var(--n-50);
+  color: var(--ink-soft);
+  font-weight: 600;
+  text-align: center;
+}
+.ps-xl th.wk {
+  text-align: left;
+}
+.ps-xl th.dn {
+  width: 11px;
+  min-width: 11px;
+  max-width: 11px;
+  padding: 0;
+  font-size: 9px;
+  font-weight: 400;
+}
+.ps-xl th.dn.td {
+  background: var(--red);
+  color: var(--surface);
+}
+.ps-xl td.g {
+  width: 11px;
+  min-width: 11px;
+  max-width: 11px;
+  padding: 0;
+}
+/* The narrow blank column between WORK DAYS and the days, as in the team's file. */
+.ps-xl th.sp,
+.ps-xl td.x29 {
+  width: 4px;
+  min-width: 4px;
+  max-width: 4px;
+  padding: 0;
+  background: var(--surface);
+}
+.ps-xl td.x11,
+.ps-xl td.x15,
+.ps-xl td.x17,
+.ps-xl td.x23 {
+  background: var(--n-150);
+  font-weight: 600;
+}
+.ps-xl td.x12 {
+  padding-left: 12px;
+}
+.ps-xl td.x13 {
+  padding-left: 20px;
+}
+.ps-xl td.x14,
+.ps-xl td.x15 {
+  font-family: var(--font-mono);
+  text-align: center;
+}
+.ps-xl td.x16,
+.ps-xl td.x17,
+.ps-xl td.x18 {
+  font-family: var(--font-mono);
+  text-align: right;
+}
+.ps-xl td.x20 {
+  background: var(--n-50);
+}
+.ps-xl td.x21 {
+  background: var(--blue);
+}
+.ps-xl td.x22 {
+  background: var(--n-400);
+}
+.ps-xl td.x24 {
+  background: var(--navy-700);
+}
+.ps-xl td.x25 {
+  background: color-mix(in srgb, var(--red) 12%, var(--surface));
+}
+.ps-xl td.x26 {
+  background: color-mix(in srgb, var(--red) 8%, var(--surface));
+}
+.ps-xl-error {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--red-line);
+  border-radius: 6px;
+  background: var(--red-soft);
+  color: var(--red-text);
+  font-size: 12.5px;
+}
+.ps-xl-cap {
+  margin: 0 0 8px;
+  color: var(--amber-text);
+  font-size: 12px;
+}
+.ps-xl td {
+  line-height: 16px;
+}
+
+/* Import from Excel: pick the file, then a summary, warnings and what each row will do. */
+.ps-im-drop {
+  display: grid;
+  gap: 4px;
+  place-items: center;
+  padding: 28px 16px;
+  border: 1.5px dashed var(--line);
+  border-radius: 8px;
+  background: var(--n-25);
+  color: var(--ink);
+  text-align: center;
+  cursor: pointer;
+}
+.ps-im-drop:hover {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+.ps-im-drop small {
+  color: var(--muted);
+}
+.ps-im-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+}
+.ps-im-sum span {
+  color: var(--muted);
+}
+.ps-im-sum .warn {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--amber-soft);
+  color: var(--amber-text);
+}
+.ps-im-warn {
+  margin: 0 0 8px;
+  padding: 6px 10px 6px 26px;
+  border-radius: 6px;
+  background: var(--amber-soft);
+  color: var(--amber-text);
+  font-size: 12px;
+}
+.ps-im-counts {
+  margin: 0 0 8px;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+}
+.ps-im-prev {
+  max-height: 46vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.ps-im-prev table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.ps-im-prev th,
+.ps-im-prev td {
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+  white-space: nowrap;
+}
+.ps-im-prev th {
+  position: sticky;
+  top: 0;
+  background: var(--n-50);
+  color: var(--ink-soft);
+}
+.ps-im-prev tr.l1 td {
+  background: var(--n-100);
+  font-weight: 600;
+}
+.ps-im-prev .mono {
+  font-family: var(--font-mono);
+}
+.ps-im-prev .st {
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.ps-im-prev .st.add {
+  background: var(--green-soft);
+  color: var(--green-text);
+}
+.ps-im-prev .st.update {
+  background: var(--blue-soft);
+  color: var(--blue-text);
+}
+.ps-im-prev .st.same {
+  background: var(--n-100);
+  color: var(--muted);
+}
+.ps-im-prev .was {
+  margin-right: 6px;
+  color: var(--red-text);
+}
+
+/*
+ * Part-time planning (owner decisions 2026-11-25): a row's hours a day with a small meter, and its member's free time as a
+ * chip that opens the row's time (tomas-ui/AllocationPanel.tsx). A row with no hours is greyed: it is not counted.
+ */
+.plan-sheet .ps-perday {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.plan-sheet .ps-perday b {
+  font-weight: 600;
+}
+.plan-sheet .ps-perday span {
+  color: var(--sh-muted);
+}
+.plan-sheet .ps-meter {
+  position: relative;
+  display: inline-block;
+  width: 20px;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--sh-line);
+}
+.plan-sheet .ps-meter > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--sh-primary);
+}
+.plan-sheet .ps-meter.hi > i {
+  background: var(--amber, #e08a2e);
+}
+.plan-sheet .ps-fit-muted {
+  color: var(--sh-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+}
+.plan-sheet .ps-fit-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.plan-sheet .ps-fit-open:hover .ps-chip,
+.plan-sheet .ps-fit-open:focus-visible .ps-chip {
+  box-shadow: 0 0 0 1.5px var(--sh-primary);
+}
+.plan-sheet .ps-fit-ok {
+  background: var(--sh-green-bg);
+  color: var(--sh-green-fg);
+}
+.plan-sheet .ps-fit-short {
+  background: color-mix(in srgb, var(--sh-red) 12%, var(--sh-card));
+  color: var(--sh-red);
+  font-weight: 600;
+}
+.plan-sheet .ps-fit-none {
+  background: color-mix(in srgb, var(--sh-muted) 12%, var(--sh-card));
+  color: var(--sh-muted);
+}
+.plan-sheet .ps-fit-out {
+  background: color-mix(in srgb, var(--sh-out) 12%, var(--sh-card));
+  color: var(--sh-out);
+}
+.plan-sheet .gb.fc,
+.plan-sheet .legend .sw.fc {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--sh-red) 55%, transparent) 0 3px, transparent 3px 6px);
+  box-shadow: inset 0 0 0 1px var(--sh-red);
+}
+.plan-sheet .ps-fit-note {
+  margin: 0 0 6px;
+  color: var(--sh-muted);
+  font-size: 12px;
+}

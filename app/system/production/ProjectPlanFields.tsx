@@ -15,6 +15,7 @@ import { Badge, Icon } from "../ui";
 import { SearchMultiPicker } from "./SearchMultiPicker";
 import { estimateBusinessDate } from "../../../lib/estimate-ux";
 import { PROJECT_TEAMS } from "../../../lib/project-portfolio";
+import { DateInput } from "../DateInput";
 
 /*
  * The parts of a project that Create project and Edit project share: its Master Plan headings,
@@ -39,6 +40,7 @@ export type PlanTaskDraft = {
 export type PlanHeadingDraft = { key: string; id?: number; locked?: boolean; name: string; start: string; finish: string; tasks: PlanTaskDraft[] };
 
 export const planPeriodValid = (row: { start: string; finish: string }) => Boolean(row.start && row.finish && row.finish >= row.start);
+const headingPeriodValid = (row: PlanHeadingDraft) => (!row.tasks.length && !row.start && !row.finish) || planPeriodValid(row);
 export const planManDaysValid = (value: string) => !value.trim() || /^\d{1,6}(\.\d{1,2})?$/.test(value.trim());
 const shiftIsoDate = (iso: string, days: number) => { const date = new Date(`${iso}T00:00:00Z`); date.setUTCDate(date.getUTCDate() + days); return date.toISOString().slice(0, 10); };
 
@@ -53,11 +55,12 @@ export const planFromTemplate = (template: ScheduleTemplate, start: string): Pla
   return { key: crypto.randomUUID(), name: row.name, start: first, finish: first && row.durationDays ? shiftIsoDate(first, row.durationDays - 1) : "", tasks: [] };
 });
 
-/** First start and last finish over every dated row, or null while a heading or a task is undated. */
+/** First start and last finish over dated rows; headings without tasks may stay undated. */
 export function planSpanOf(headings: PlanHeadingDraft[]) {
-  const required = headings.flatMap((heading): { start: string; finish: string }[] => [heading, ...heading.tasks]);
-  if (!required.length || !required.every(planPeriodValid)) return null;
+  const required = headings.flatMap((heading): { start: string; finish: string }[] => heading.tasks.length ? [heading, ...heading.tasks] : []);
+  if (!required.every(planPeriodValid)) return null;
   const dated = headings.flatMap((heading): { start: string; finish: string }[] => [heading, ...heading.tasks.flatMap((task) => [task, ...task.functions])]).filter(planPeriodValid);
+  if (!dated.length) return null;
   return { start: dated.map(row => row.start).sort()[0]!, finish: dated.map(row => row.finish).sort().at(-1)! };
 }
 
@@ -66,7 +69,7 @@ const functionInvalid = (row: PlanFunctionDraft) => !row.name.trim() || (Boolean
 
 /** Counted, not listed: a template fills many rows at once and every row would otherwise be named. */
 export function planIssuesOf(t: (key: string) => string, headings: PlanHeadingDraft[]): string[] {
-  const missing = headings.filter(row => !row.name.trim() || !planPeriodValid(row)).length;
+  const missing = headings.filter(row => !row.name.trim() || !headingPeriodValid(row)).length;
   const team = headings.flatMap(heading => heading.tasks).filter(taskInvalid).length
     + headings.flatMap(heading => heading.tasks.flatMap(task => task.functions)).filter(functionInvalid).length;
   return [...(missing ? [`${t("CRM.masterPlanIncomplete")}: ${missing}`] : []), ...(team ? [`${t("CRM.teamPlanIncomplete")}: ${team}`] : [])];
@@ -105,16 +108,17 @@ export function MasterPlanSection({ rows, onChange, templates = [] }: { rows: Pl
     </div></div>
     {!rows.length && templates.length ? <div className="project-plan-template">
       <select aria-label={t("CRM.pickMasterSchedule")} value={templateId} onChange={(event) => setTemplateId(Number(event.target.value))}><option value={0}>{t("CRM.pickMasterSchedule")}</option>{templates.map(item => <option key={item.id} value={item.id}>{item.name} ({item.rows.length})</option>)}</select>
-      {chosen?.rows.some(row => row.startOffsetDays !== null) ? <label className="project-plan-template-start"><span>{t("CRM.masterScheduleStart")}</span><input type="date" value={templateStart} onChange={(event) => setTemplateStart(event.target.value)} /></label> : null}
+      {chosen?.rows.some(row => row.startOffsetDays !== null) ? <label className="project-plan-template-start"><span>{t("CRM.masterScheduleStart")}</span><DateInput value={templateStart} onChange={(event) => setTemplateStart(event.target.value)} /></label> : null}
       <button className="btn sm" type="button" disabled={!chosen} onClick={() => { if (chosen) onChange(() => planFromTemplate(chosen, templateStart)); }}>{t("CRM.applyMasterSchedule")}</button>
     </div> : null}
     {rows.length ? <ol className="project-plan-rows">{rows.map((row, index) => <li key={row.key} className="project-plan-row milestone">
       <span className="project-plan-index">{index + 1}.</span>
-      <input type="date" required aria-label={`${t("CRM.planStart")} ${index + 1}`} value={row.start} onChange={(event) => update(row.key, { start: event.target.value })} />
+      <DateInput required={Boolean(row.tasks.length || row.finish)} aria-invalid={!headingPeriodValid(row)} aria-label={`${t("CRM.planStart")} ${index + 1}`} value={row.start} onChange={(event) => update(row.key, { start: event.target.value })} />
       <span className="project-plan-dash" aria-hidden="true">–</span>
-      <input type="date" required aria-label={`${t("CRM.planFinish")} ${index + 1}`} min={row.start || undefined} value={row.finish} onChange={(event) => update(row.key, { finish: event.target.value })} />
+      <DateInput required={Boolean(row.tasks.length || row.start)} aria-invalid={!headingPeriodValid(row)} aria-label={`${t("CRM.planFinish")} ${index + 1}`} min={row.start || undefined} value={row.finish} onChange={(event) => update(row.key, { finish: event.target.value })} />
       <input required aria-label={`${t("CRM.headingName")} ${index + 1}`} placeholder={t("CRM.headingName")} maxLength={500} value={row.name} onChange={(event) => update(row.key, { name: event.target.value })} />
       <button className="icon-btn" type="button" disabled={headingLocked(row)} aria-label={`${t("CRM.removeHeading")} ${index + 1}`} title={t(headingLocked(row) ? "CRM.rowInUse" : "CRM.removeHeading")} onClick={() => onChange(current => current.filter(item => item.key !== row.key))}><Icon name="x" /></button>
+      {!row.tasks.length && !row.start && !row.finish ? <small className="project-plan-progress muted">{t("CRM.noDatesYet")}</small> : null}
     </li>)}</ol> : <p className="muted">{t("CRM.masterPlanEmpty")}</p>}
   </section>;
 }
@@ -167,9 +171,9 @@ export function TeamPlanSection({ rows, onChange, people }: { rows: PlanHeadingD
           <li className="project-plan-row team">
             <span className="project-plan-index">{number}</span>
             <select required aria-label={`${t("CRM.selectMember")} ${number}`} value={task.userId || ""} onChange={(event) => editTask(heading.key, task.key, current => ({ ...current, userId: Number(event.target.value) }))}><option value="">{t("CRM.selectMember")}</option><MemberOptions people={people} /></select>
-            <input type="date" required disabled={task.datesLocked} title={task.datesLocked ? t("CRM.datesFromFunctions") : undefined} aria-label={`${t("CRM.planStart")} ${number}`} value={task.start} onChange={(event) => editTask(heading.key, task.key, current => ({ ...current, start: event.target.value }))} />
+            <DateInput required disabled={task.datesLocked} title={task.datesLocked ? t("CRM.datesFromFunctions") : undefined} aria-label={`${t("CRM.planStart")} ${number}`} value={task.start} onChange={(event) => editTask(heading.key, task.key, current => ({ ...current, start: event.target.value }))} />
             <span className="project-plan-dash" aria-hidden="true">–</span>
-            <input type="date" required disabled={task.datesLocked} title={task.datesLocked ? t("CRM.datesFromFunctions") : undefined} aria-label={`${t("CRM.planFinish")} ${number}`} min={task.start || undefined} value={task.finish} onChange={(event) => editTask(heading.key, task.key, current => ({ ...current, finish: event.target.value }))} />
+            <DateInput required disabled={task.datesLocked} title={task.datesLocked ? t("CRM.datesFromFunctions") : undefined} aria-label={`${t("CRM.planFinish")} ${number}`} min={task.start || undefined} value={task.finish} onChange={(event) => editTask(heading.key, task.key, current => ({ ...current, finish: event.target.value }))} />
             <input required className="project-plan-name" aria-label={`${t("CRM.taskName")} ${number}`} placeholder={t("CRM.taskName")} maxLength={500} value={task.name} onChange={(event) => editTask(heading.key, task.key, current => ({ ...current, name: event.target.value }))} />
             <input inputMode="decimal" aria-label={`${t("CRM.planManDays")} ${number}`} placeholder={t("CRM.planManDays")} aria-invalid={!planManDaysValid(task.planManDays)} value={task.planManDays} onChange={(event) => editTask(heading.key, task.key, current => ({ ...current, planManDays: event.target.value }))} />
             <button className="icon-btn add" type="button" data-guide="project.functionAdd" disabled={task.noFunctions && !task.functions.length} aria-label={`${t("CRM.addFunction")} ${number}`} title={t(task.noFunctions && !task.functions.length ? "CRM.noFunctions" : "CRM.addFunction")}
@@ -184,9 +188,9 @@ export function TeamPlanSection({ rows, onChange, people }: { rows: PlanHeadingD
               <span className="project-plan-index">{itemNumber}</span>
               <select aria-label={`${t("CRM.selectMember")} ${itemNumber}`} value={item.userId || ""} onChange={(event) => editFunction(heading.key, task.key, item.key, { userId: Number(event.target.value) })}>
                 <option value="">{t("CRM.sameAsTask")}{task.userId ? ` · ${nameOf(task.userId)}` : ""}</option><MemberOptions people={people} /></select>
-              <input type="date" disabled={item.datesLocked} aria-label={`${t("CRM.planStart")} ${itemNumber}`} value={item.start} onChange={(event) => editFunction(heading.key, task.key, item.key, { start: event.target.value })} />
+              <DateInput disabled={item.datesLocked} aria-label={`${t("CRM.planStart")} ${itemNumber}`} value={item.start} onChange={(event) => editFunction(heading.key, task.key, item.key, { start: event.target.value })} />
               <span className="project-plan-dash" aria-hidden="true">–</span>
-              <input type="date" disabled={item.datesLocked} aria-label={`${t("CRM.planFinish")} ${itemNumber}`} aria-invalid={functionInvalid(item) && Boolean(item.name.trim())} min={item.start || undefined} value={item.finish} onChange={(event) => editFunction(heading.key, task.key, item.key, { finish: event.target.value })} />
+              <DateInput disabled={item.datesLocked} aria-label={`${t("CRM.planFinish")} ${itemNumber}`} aria-invalid={functionInvalid(item) && Boolean(item.name.trim())} min={item.start || undefined} value={item.finish} onChange={(event) => editFunction(heading.key, task.key, item.key, { finish: event.target.value })} />
               <input required className="project-plan-name" aria-label={`${t("CRM.functionName")} ${itemNumber}`} placeholder={t("CRM.functionName")} maxLength={500} value={item.name} onChange={(event) => editFunction(heading.key, task.key, item.key, { name: event.target.value })} />
               <span aria-hidden="true" />
               <span aria-hidden="true" />
@@ -253,12 +257,17 @@ export function ContactPicker({ customerId, value, onChange }: { customerId: num
   </fieldset>;
 }
 
-const HEALTH_TONE: Record<ProjectHealth, "green" | "amber" | "red" | "slate" | "blue"> = {
-  "On Track": "green", "At Risk": "amber", Delayed: "red", "No plan": "slate", "On Hold": "slate", Completed: "blue",
+/**
+ * One colour per health for the badge, the portfolio's health bar and the timeline's project bars. The colours are
+ * the schedule's own (GanttChart scheduleTone): on track is blue like work in progress, done is green.
+ */
+export const PROJECT_HEALTH_TONE: Record<ProjectHealth, "green" | "amber" | "red" | "slate" | "blue"> = {
+  "On Track": "blue", "At Risk": "amber", Delayed: "red", "No plan": "slate", "On Hold": "slate", Completed: "green",
 };
 
 /** How the plan is going, worked out from the schedule; see backend-node/src/project-health.ts. */
-export function HealthBadge({ health }: { health: ProjectHealth }) {
+export function HealthBadge({ health, status }: { health: ProjectHealth; status?: string }) {
   const t = useT();
-  return <Badge tone={HEALTH_TONE[health]}>{t(`ProjectHealth.${health}`)}</Badge>;
+  const shown = status === "Closed" ? "Completed" : health;
+  return <Badge tone={PROJECT_HEALTH_TONE[shown]}>{t(`ProjectHealth.${shown}`)}</Badge>;
 }

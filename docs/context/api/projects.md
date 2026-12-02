@@ -2,32 +2,36 @@
 
 [Module](../modules/projects.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `52ffa4f1`; generated, do not edit. [backend-node/src/routes/projects.ts](<../../../backend-node/src/routes/projects.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `01765d19`; generated, do not edit. [backend-node/src/routes/projects.ts](<../../../backend-node/src/routes/projects.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 
 | Method | Path | Source lines |
 |---|---|---|
-| GET | `/api/v1/projects/creation-options` | 51–83 |
-| GET | `/api/v1/projects/handover/:inquiryId` | 85–108 |
-| GET | `/api/v1/projects/contact-options` | 110–120 |
-| GET | `/api/v1/projects` | 122–149 |
-| GET | `/api/v1/projects/attention` | 184–202 |
-| GET | `/api/v1/projects/overview` | 206–256 |
-| POST | `/api/v1/projects` | 258–428 |
-| GET | `/api/v1/projects/:id/members` | 430–455 |
-| POST | `/api/v1/projects/:id/members` | 457–480 |
-| DELETE | `/api/v1/projects/:id/members/:userId` | 482–503 |
-| GET | `/api/v1/projects/:id/deletion` | 523–530 |
-| DELETE | `/api/v1/projects/:id` | 532–555 |
-| PUT | `/api/v1/projects/:id` | 557–678 |
+| GET | `/api/v1/projects/creation-options` | 158–212 |
+| GET | `/api/v1/projects/handover/:inquiryId` | 214–248 |
+| GET | `/api/v1/projects/contact-options` | 250–270 |
+| GET | `/api/v1/projects` | 272–308 |
+| GET | `/api/v1/projects/attention` | 365–392 |
+| GET | `/api/v1/projects/overview` | 396–482 |
+| GET | `/api/v1/projects/cost-overview` | 511–554 |
+| PUT | `/api/v1/projects/:id/ceo-note` | 558–588 |
+| GET | `/api/v1/projects/:id/page-overview` | 601–654 |
+| GET | `/api/v1/projects/:id/cost` | 656–801 |
+| POST | `/api/v1/projects` | 803–1047 |
+| GET | `/api/v1/projects/:id/members` | 1049–1089 |
+| POST | `/api/v1/projects/:id/members` | 1091–1116 |
+| DELETE | `/api/v1/projects/:id/members/:userId` | 1118–1141 |
+| GET | `/api/v1/projects/:id/deletion` | 1163–1171 |
+| DELETE | `/api/v1/projects/:id` | 1173–1210 |
+| PUT | `/api/v1/projects/:id` | 1212–1386 |
 
 ## Named functions
 
 | Symbol | Source | Lines |
 |---|---|---|
-| `shiftDate` | [backend-node/src/routes/projects.ts](<../../../backend-node/src/routes/projects.ts>) | 42–47 |
-| `registerProjectRoutes` | [backend-node/src/routes/projects.ts](<../../../backend-node/src/routes/projects.ts>) | 49–679 |
+| `shiftDate` | [backend-node/src/routes/projects.ts](<../../../backend-node/src/routes/projects.ts>) | 91–96 |
+| `registerProjectRoutes` | [backend-node/src/routes/projects.ts](<../../../backend-node/src/routes/projects.ts>) | 156–1387 |
 
 ## Direct local dependencies
 
@@ -45,10 +49,18 @@ Evidence: source snapshot `52ffa4f1`; generated, do not edit. [backend-node/src/
 - [backend-node/src/project-initial-plan.ts](<../../../backend-node/src/project-initial-plan.ts>)
 - [backend-node/src/project-health.ts](<../../../backend-node/src/project-health.ts>)
 - [backend-node/src/project-overview.ts](<../../../backend-node/src/project-overview.ts>)
+- [backend-node/src/manhour-budget.ts](<../../../backend-node/src/manhour-budget.ts>)
+- [backend-node/src/project-cost.ts](<../../../backend-node/src/project-cost.ts>)
+- [backend-node/src/project-cost-model.ts](<../../../backend-node/src/project-cost-model.ts>)
+- [backend-node/src/procurement-rules.ts](<../../../backend-node/src/procurement-rules.ts>)
 - [backend-node/src/project-notices.ts](<../../../backend-node/src/project-notices.ts>)
 - [backend-node/src/project-scope.ts](<../../../backend-node/src/project-scope.ts>)
 - [backend-node/src/schedule-service.ts](<../../../backend-node/src/schedule-service.ts>)
+- [backend-node/src/project-health.ts](<../../../backend-node/src/project-health.ts>)
+- [backend-node/src/project-page-overview.ts](<../../../backend-node/src/project-page-overview.ts>)
+- [backend-node/src/project-cost-curve.ts](<../../../backend-node/src/project-cost-curve.ts>)
 - [backend-node/src/user-roles.ts](<../../../backend-node/src/user-roles.ts>)
+- [backend-node/src/leader-scope.ts](<../../../backend-node/src/leader-scope.ts>)
 - [backend-node/src/types.ts](<../../../backend-node/src/types.ts>)
 - [backend-node/src/users.ts](<../../../backend-node/src/users.ts>)
 - [backend-node/src/email.ts](<../../../backend-node/src/email.ts>)
@@ -56,7 +68,7 @@ Evidence: source snapshot `52ffa4f1`; generated, do not edit. [backend-node/src/
 
 ## SQL references (literal scan, not a complete schema or write-set)
 
-`dbo.crm_opportunities`, `dbo.customer_site_contacts`, `dbo.customer_sites`, `dbo.customers`, `dbo.delete_unstarted_project`, `dbo.estimates`, `dbo.inquiries`, `dbo.project_contacts`, `dbo.project_folders`, `dbo.project_members`, `dbo.project_payment_milestones`, `dbo.projects`, `dbo.roles`, `dbo.schedule_updates`, `dbo.user_effective_permissions`, `dbo.user_effective_roles`, `dbo.users`
+`dbo.bom_lines`, `dbo.cost_items`, `dbo.crm_opportunities`, `dbo.customer_site_contacts`, `dbo.customer_sites`, `dbo.customers`, `dbo.delete_unstarted_project`, `dbo.estimates`, `dbo.holidays`, `dbo.inquiries`, `dbo.manhour_lines`, `dbo.mat_pr_lines`, `dbo.mat_prs`, `dbo.project_ceo_notes`, `dbo.project_contacts`, `dbo.project_docs`, `dbo.project_folders`, `dbo.project_members`, `dbo.project_payment_milestones`, `dbo.project_purchase_units`, `dbo.projects`, `dbo.roles`, `dbo.schedule_tasks`, `dbo.schedule_updates`, `dbo.soft_delete_project`, `dbo.user_effective_permissions`, `dbo.user_effective_roles`, `dbo.users`, `dbo.v_estimate_cost_amounts`, `dbo.work_hours`
 
 ## Change boundary
 

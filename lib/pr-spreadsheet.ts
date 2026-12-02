@@ -1,12 +1,20 @@
 // The PR editor's rows and their Excel round trip: the template this app writes, and the TOMAS PR form the team already fills in.
-// Pure functions, no imports, so the root tests load this file directly.
+// Pure functions; the one import is a type, so the root tests load this file directly.
+import type { PrFormData } from "./pr-form";
 
 export type PrRowKind = "Planned" | "Substitute" | "Unplanned";
 export type PrBomLine = { id: number; module: string; itemCode: string; partNumber: string; description: string; brand: string; unit: string;
-  remaining: number; estimatedUnitCost: number };
+  remaining: number; estimatedUnitCost: number;
+  /** The BOM section of the line; OUT is the estimate's Outsource category (outside labour or a service). */
+  sectionCode?: string };
 export type PrModuleBudget = { module: string; budget: number; requested: number };
 export type PrDraftRow = { key: string; selected: boolean; lineType: PrRowKind; bomLineId: number | null; module: string; itemCode: string; partNumber: string;
-  description: string; brand: string; unit: string; quantity: number; coveredQuantity: number | null; unitPrice: number; remark: string };
+  description: string; brand: string; unit: string; quantity: number; coveredQuantity: number | null; unitPrice: number; remark: string } & PrRowForm;
+/**
+ * What the team's PR-Form says of a line besides what is bought (migration 115). `parentKey` is the row this one is a part of: a row
+ * above it that is not itself a part.
+ */
+export type PrRowForm = { material?: string; treatment?: string; detail?: string; quantityPerSet?: number | null; needBy?: string; attachmentUrl?: string; parentKey?: string | null };
 export type PrModuleStatus = PrModuleBudget & { thisRequest: number; over: number; percent: number; level: "ok" | "manager" | "management"; lines: number };
 type Cell = string | number | null | undefined;
 
@@ -16,7 +24,7 @@ export const PR_MANAGEMENT_OVERRUN_PERCENT = 10;
 export const PR_MAX_QUANTITY = 1_000_000;
 export const PR_TEMPLATE_HEADER_ROW = 5;
 export const PR_TEMPLATE_HEADERS = ["Buy (Y/N)", "Item code", "Description", "Part No.", "Brand", "Module", "Type", "Qty", "Unit", "Unit price", "Remark",
-  "BOM line", "Estimate item", "Still to request", "Estimate unit price"];
+  "BOM line", "Estimate item", "Still to request", "Estimate unit price", "Material", "Treatment", "Detail", "Need by", "Link"];
 
 const text = (value: Cell) => value === null || value === undefined ? "" : String(value).trim();
 const same = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
@@ -28,6 +36,11 @@ const number = (value: Cell): number | null => {
   const parsed = Number(cleaned);
   return Number.isFinite(parsed) ? parsed : null;
 };
+/** A date cell as yyyy-mm-dd: Excel's day number (counted from 1899-12-30) or text already in that form; anything else is left out. */
+const dateText = (value: Cell): string => {
+  if (typeof value === "number" && value > 20000 && value < 80000) return new Date(Date.UTC(1899, 11, 30) + Math.floor(value) * 86_400_000).toISOString().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}/.exec(text(value))?.[0] ?? "";
+};
 
 /** What the engineer starts from: every BOM line that still needs requesting, as its own estimate item, all ticked. */
 export function draftFromBom(lines: PrBomLine[]): PrDraftRow[] {
@@ -38,13 +51,17 @@ export function draftFromBom(lines: PrBomLine[]): PrDraftRow[] {
 
 /** A line of a saved PR, as GET /purchase-requisitions/:id returns it. */
 export type PrSavedLine = { id: number; lineType: PrRowKind; bomLineId: number | null; module: string; itemCode: string; partNumber: string; description: string;
-  brand: string; unit: string; quantity: number; coveredQuantity: number; unitPrice: number; remark: string | null };
+  brand: string; unit: string; quantity: number; coveredQuantity: number; unitPrice: number; remark: string | null;
+  material?: string | null; treatment?: string | null; detail?: string | null; quantityPerSet?: number | null; needBy?: string | null; attachmentUrl?: string | null;
+  parentLineId?: number | null };
 
 /** A draft reopened for editing: its own lines ticked as they were saved, then the BOM lines it does not request yet, unticked. */
 export function draftFromPr(saved: PrSavedLine[], lines: PrBomLine[]): PrDraftRow[] {
   const own: PrDraftRow[] = saved.map((line) => ({ key: `pr-${line.id}`, selected: true, lineType: line.lineType, bomLineId: line.bomLineId, module: line.module,
     itemCode: line.itemCode ?? "", partNumber: line.partNumber ?? "", description: line.description ?? "", brand: line.brand ?? "", unit: line.unit ?? "",
-    quantity: line.quantity, coveredQuantity: line.lineType === "Substitute" ? line.coveredQuantity : null, unitPrice: line.unitPrice, remark: line.remark ?? "" }));
+    quantity: line.quantity, coveredQuantity: line.lineType === "Substitute" ? line.coveredQuantity : null, unitPrice: line.unitPrice, remark: line.remark ?? "",
+    material: line.material ?? "", treatment: line.treatment ?? "", detail: line.detail ?? "", quantityPerSet: line.quantityPerSet ?? null, needBy: line.needBy ?? "",
+    attachmentUrl: line.attachmentUrl ?? "", parentKey: line.parentLineId ? `pr-${line.parentLineId}` : null }));
   const planned = new Set(saved.filter((line) => line.lineType === "Planned").map((line) => line.bomLineId));
   return [...own, ...draftFromBom(lines.filter((line) => !planned.has(line.id))).map((row) => ({ ...row, selected: false }))];
 }
@@ -80,6 +97,15 @@ export function draftIssues(rows: PrDraftRow[], lines: Map<number, PrBomLine>, m
     if (row.lineType === "Substitute" && !row.description && !row.partNumber && !row.itemCode) { issues.set(row.key, "Describe the substitute item"); continue; }
     covered.set(line.id, (covered.get(line.id) ?? 0) + takes);
   }
+  // A part needs the line it belongs to on the same request, above it; and a link is a web link.
+  const ticked = rows.filter((row) => row.selected);
+  ticked.forEach((row, index) => {
+    if (issues.has(row.key)) return;
+    if (row.attachmentUrl && !/^https?:\/\/\S+$/i.test(row.attachmentUrl.trim())) { issues.set(row.key, "A link must start with http:// or https://"); return; }
+    if (!row.parentKey) return;
+    const at = ticked.findIndex((item) => item.key === row.parentKey);
+    if (at < 0 || at >= index || ticked[at]!.parentKey) issues.set(row.key, "The line this part belongs to is not on this request");
+  });
   return issues;
 }
 
@@ -100,14 +126,40 @@ export function moduleStatus(rows: PrDraftRow[], budgets: PrModuleBudget[]): PrM
   }).sort((a, b) => a.module.localeCompare(b.module));
 }
 
-/** The request body's lines, ticked rows only, in screen order (the server's "Line n" counts these). */
+/**
+ * The request body's lines, ticked rows only, in screen order (the server's "Line n" counts these). A part names the line it belongs to by
+ * its place among these lines.
+ */
 export function payloadLines(rows: PrDraftRow[]) {
-  return rows.filter((row) => row.selected).map((row) => row.lineType === "Planned"
-    ? { lineType: "Planned", bomLineId: row.bomLineId, quantity: row.quantity, unitPrice: row.unitPrice, priceSource: "Estimate", remark: row.remark || undefined }
-    : { lineType: row.lineType, bomLineId: row.lineType === "Substitute" ? row.bomLineId : undefined, module: row.lineType === "Unplanned" ? row.module : undefined,
-      itemCode: row.itemCode || undefined, partNumber: row.partNumber || undefined, description: row.description || undefined, brand: row.brand || undefined,
-      unit: row.unit || undefined, quantity: row.quantity, coveredQuantity: row.lineType === "Substitute" ? row.coveredQuantity ?? undefined : undefined,
-      unitPrice: row.unitPrice, priceSource: "Manual", remark: row.remark || undefined });
+  const ticked = rows.filter((row) => row.selected), place = new Map(ticked.map((row, index) => [row.key, index]));
+  return ticked.map((row, index) => {
+    const parent = row.parentKey ? place.get(row.parentKey) : undefined;
+    const form = { material: row.material?.trim() || undefined, treatment: row.treatment?.trim() || undefined, detail: row.detail?.trim() || undefined,
+      quantityPerSet: row.quantityPerSet && row.quantityPerSet > 0 ? row.quantityPerSet : undefined, needBy: row.needBy || undefined, attachmentUrl: row.attachmentUrl?.trim() || undefined,
+      parentIndex: parent !== undefined && parent < index ? parent : undefined };
+    return row.lineType === "Planned"
+      ? { lineType: "Planned", bomLineId: row.bomLineId, quantity: row.quantity, unitPrice: row.unitPrice, priceSource: "Estimate", remark: row.remark || undefined, ...form }
+      : { lineType: row.lineType, bomLineId: row.lineType === "Substitute" ? row.bomLineId : undefined, module: row.lineType === "Unplanned" ? row.module : undefined,
+        itemCode: row.itemCode || undefined, partNumber: row.partNumber || undefined, description: row.description || undefined, brand: row.brand || undefined,
+        unit: row.unit || undefined, quantity: row.quantity, coveredQuantity: row.lineType === "Substitute" ? row.coveredQuantity ?? undefined : undefined,
+        unitPrice: row.unitPrice, priceSource: "Manual", remark: row.remark || undefined, ...form };
+  });
+}
+
+/** Rows a part belonged to are gone: their parts become lines of their own. */
+export function withoutRows(rows: PrDraftRow[], keys: Set<string>): PrDraftRow[] {
+  return rows.filter((row) => !keys.has(row.key)).map((row) => row.parentKey && keys.has(row.parentKey) ? { ...row, parentKey: null } : row);
+}
+
+/** Makes a row a part of the nearest row above it that is not a part itself, or makes a part a line of its own again. */
+export function togglePart(rows: PrDraftRow[], key: string): PrDraftRow[] {
+  const at = rows.findIndex((row) => row.key === key);
+  if (at < 0) return rows;
+  if (rows[at]!.parentKey) return rows.map((row, index) => index === at ? { ...row, parentKey: null } : row);
+  // A row that has parts of its own cannot become a part: the form has one level.
+  if (rows.some((row) => row.parentKey === key)) return rows;
+  const parent = rows.slice(0, at).reverse().find((row) => !row.parentKey);
+  return parent ? rows.map((row, index) => index === at ? { ...row, parentKey: parent.key } : row) : rows;
 }
 
 /**
@@ -125,7 +177,8 @@ export function templateRows(title: string, rows: PrDraftRow[], lines: Map<numbe
   const body = rows.map((row) => {
     const line = row.bomLineId === null ? undefined : lines.get(row.bomLineId);
     return [row.selected ? "Y" : "N", row.itemCode, row.description, row.partNumber, row.brand, row.module, row.lineType, row.quantity, row.unit, row.unitPrice, row.remark,
-      row.bomLineId ?? "", line ? (line.itemCode || line.partNumber || line.description) : "", line ? line.remaining : "", line ? line.estimatedUnitCost : ""];
+      row.bomLineId ?? "", line ? (line.itemCode || line.partNumber || line.description) : "", line ? line.remaining : "", line ? line.estimatedUnitCost : "",
+      row.material ?? "", row.treatment ?? "", row.detail ?? "", row.needBy ?? "", row.attachmentUrl ?? ""];
   });
   return [...notes, PR_TEMPLATE_HEADERS, ...body];
 }
@@ -147,6 +200,8 @@ const HEADER_ALIASES: Record<string, string[]> = {
   itemCode: ["item code", "item", "code", "รหัสสินค้า", "รหัส"], partNumber: ["part no.", "part no", "part number", "model/part number", "model", "part"],
   description: ["description", "item description", "รายละเอียด", "รายการ"], brand: ["brand", "maker", "ยี่ห้อ"], qty: ["qty", "quantity", "จำนวน"],
   unit: ["unit", "หน่วย"], unitPrice: ["unit price", "price", "ราคา/หน่วย", "ราคาต่อหน่วย"], remark: ["remark", "remarks", "note", "หมายเหตุ"],
+  material: ["material", "วัสดุ"], treatment: ["treatment", "surface treatment", "การชุบ"], detail: ["detail", "รายละเอียดเพิ่ม"], needBy: ["need by", "need-by", "need date", "วันที่ต้องการ"],
+  attachmentUrl: ["link", "url", "drawing link"],
 };
 const KIND_ALIASES: Record<PrRowKind, string[]> = { Planned: ["planned", "ตรงแผน"], Substitute: ["substitute", "ทดแทน"], Unplanned: ["unplanned", "นอกแผน"] };
 const kindOf = (value: Cell): PrRowKind | null => (Object.keys(KIND_ALIASES) as PrRowKind[]).find((kind) => KIND_ALIASES[kind].some((alias) => same(alias, text(value)))) ?? null;
@@ -160,41 +215,34 @@ function headerColumns(row: Cell[]): Record<string, number> | null {
   return columns.qty !== undefined && (columns.description !== undefined || columns.partNumber !== undefined) ? columns : null;
 }
 
-export type SheetImport = { rows: PrDraftRow[]; format: "template" | "tomas" | "table"; skipped: number };
+export type SheetImport = { rows: PrDraftRow[]; format: "template" | "prform" | "table"; skipped: number;
+  /** PR-Form lines whose PO status says cancelled or rejected: left out. */
+  cancelled?: number };
+
+/** One row read from a file, before it is tied to the BOM. */
+type SheetRecord = { key: string; buy: string; type: string; bomLine: number | null; module: string; itemCode: string; partNumber: string; description: string;
+  brand: string; quantity: number | null; unit: string; unitPrice: number | null; remark: string; form?: PrRowForm };
 
 /**
- * Reads a sheet into editor rows. The TOMAS PR form (header "Model/Part Number" in E8) and any table whose header row has a description or part
- * number and a quantity are read; a row is tied to a BOM line by the BOM line column, or else by an exact item code or part number. A tied row whose
- * item differs from the estimate's becomes a substitute; an untied one is unplanned and needs a module if the file did not name one.
+ * File rows as editor rows. A row is tied to a BOM line by the BOM line column, or else by an exact item code or part number. A tied row whose item
+ * differs from the estimate's becomes a substitute; an untied one is unplanned and needs a module if the file did not name one.
  */
-export function draftFromSheet(rows: Cell[][], lines: PrBomLine[], modules: string[]): SheetImport | null {
+function draftFromRecords(records: SheetRecord[], lines: PrBomLine[], modules: string[], format: SheetImport["format"]): SheetImport {
   const byId = new Map(lines.map((line) => [line.id, line]));
   const byCode = (code: string) => { const matches = code ? lines.filter((line) => same(line.itemCode, code) || same(line.partNumber, code)) : []; return matches.length === 1 ? matches[0] : undefined; };
   const moduleName = (value: string) => modules.find((module) => same(module, value)) ?? "";
-  let format: SheetImport["format"]; let start: number; let columns: Record<string, number>;
-  if (same(text(rows[7]?.[4]), "Model/Part Number")) {
-    // TOMAS PR form: E part number, F+G description, L quantity, M unit, N brand, R unit price, X remark.
-    format = "tomas"; start = 8; columns = { partNumber: 4, description: 5, qty: 11, unit: 12, brand: 13, unitPrice: 17, remark: 23 };
-  } else {
-    const headerIndex = rows.slice(0, 20).findIndex((row) => headerColumns(row) !== null);
-    if (headerIndex < 0) return null;
-    columns = headerColumns(rows[headerIndex]!)!; start = headerIndex + 1; format = columns.bomLine !== undefined ? "template" : "table";
-  }
-  const value = (row: Cell[], field: string) => columns[field] === undefined ? "" : text(row[columns[field]!]);
   const result: PrDraftRow[] = []; let skipped = 0;
-  rows.slice(start).forEach((row, offset) => {
-    const description = format === "tomas" ? [text(row[5]), text(row[6])].filter(Boolean).join(" ") : value(row, "description");
-    const partNumber = value(row, "partNumber"), itemCode = value(row, "itemCode"), quantity = number(row[columns.qty!]);
-    if (!description && !partNumber && !itemCode) return;
-    if (quantity === null || quantity <= 0) { skipped += 1; return; }
-    const declared = kindOf(value(row, "type"));
-    const tied = byId.get(number(row[columns.bomLine ?? -1]) ?? -1) ?? (declared === "Unplanned" ? undefined : byCode(itemCode) ?? byCode(partNumber));
-    const price = number(row[columns.unitPrice ?? -1]);
-    const base = { key: `xl-${start + offset + 1}`, selected: !["n", "no", "ไม่"].includes(value(row, "buy").toLocaleLowerCase()), remark: value(row, "remark"),
-      quantity, brand: value(row, "brand"), unit: value(row, "unit") };
+  for (const record of records) {
+    const { partNumber, itemCode, description, quantity } = record;
+    if (!description && !partNumber && !itemCode) continue;
+    if (quantity === null || quantity <= 0) { skipped += 1; continue; }
+    const declared = kindOf(record.type);
+    const tied = byId.get(record.bomLine ?? -1) ?? (declared === "Unplanned" ? undefined : byCode(itemCode) ?? byCode(partNumber));
+    const price = record.unitPrice;
+    const base = { key: record.key, selected: !["n", "no", "ไม่"].includes(record.buy.toLocaleLowerCase()), remark: record.remark, quantity, brand: record.brand, unit: record.unit, ...record.form };
     if (!tied) {
-      result.push({ ...base, lineType: "Unplanned", bomLineId: null, module: moduleName(value(row, "module")), itemCode, partNumber, description, unitPrice: price ?? 0, coveredQuantity: null });
-      return;
+      result.push({ ...base, lineType: "Unplanned", bomLineId: null, module: moduleName(record.module), itemCode, partNumber, description, unitPrice: price ?? 0, coveredQuantity: null });
+      continue;
     }
     const differs = (itemCode && !same(itemCode, tied.itemCode)) || (partNumber && !same(partNumber, tied.partNumber) && !same(partNumber, tied.itemCode))
       || (format === "template" && description && !same(description, tied.description));
@@ -204,6 +252,151 @@ export function draftFromSheet(rows: Cell[][], lines: PrBomLine[], modules: stri
         brand: tied.brand, unit: tied.unit, unitPrice: price ?? tied.estimatedUnitCost, coveredQuantity: null }
       : { ...base, lineType, bomLineId: tied.id, module: tied.module, itemCode, partNumber, description: description || tied.description,
         unit: base.unit || tied.unit, unitPrice: price ?? tied.estimatedUnitCost, coveredQuantity: null });
-  });
+  }
   return { rows: result, format, skipped };
+}
+
+/**
+ * Reads a sheet into editor rows: any table whose header row has a description or part number and a quantity, the template this app writes among
+ * them. The team's PR-Form is read by lib/pr-form.ts and draftFromPrForm instead, because its columns moved between versions of the form.
+ */
+export function draftFromSheet(rows: Cell[][], lines: PrBomLine[], modules: string[]): SheetImport | null {
+  const headerIndex = rows.slice(0, 20).findIndex((row) => headerColumns(row) !== null);
+  if (headerIndex < 0) return null;
+  const columns = headerColumns(rows[headerIndex]!)!, start = headerIndex + 1;
+  const value = (row: Cell[], field: string) => columns[field] === undefined ? "" : text(row[columns[field]!]);
+  const records = rows.slice(start).map((row, offset): SheetRecord => ({ key: `xl-${start + offset + 1}`, buy: value(row, "buy"), type: value(row, "type"),
+    bomLine: number(row[columns.bomLine ?? -1]), module: value(row, "module"), itemCode: value(row, "itemCode"), partNumber: value(row, "partNumber"),
+    description: value(row, "description"), brand: value(row, "brand"), quantity: number(row[columns.qty!]), unit: value(row, "unit"),
+    unitPrice: number(row[columns.unitPrice ?? -1]), remark: value(row, "remark"),
+    form: { material: value(row, "material"), treatment: value(row, "treatment"), detail: value(row, "detail"), needBy: dateText(row[columns.needBy ?? -1]), attachmentUrl: value(row, "attachmentUrl") } }));
+  return draftFromRecords(records, lines, modules, columns.bomLine !== undefined ? "template" : "table");
+}
+
+/**
+ * A PR-Form sheet, as lib/pr-form.ts reads it, as editor rows: every line that asks for something and is not cancelled or rejected, tied to the BOM
+ * by its part number like any other import. A line the BOM does not have goes to `module` (the chosen Unit's Module) when there is one. Material,
+ * treatment, detail, quantity per set and the line a part belongs to come with it.
+ */
+export function draftFromPrForm(form: Pick<PrFormData, "lines">, lines: PrBomLine[], modules: string[], module = ""): SheetImport {
+  const byRow = new Map(form.lines.map((line) => [line.row, line]));
+  let cancelled = 0;
+  const records = form.lines.flatMap((line): SheetRecord[] => {
+    if (line.poState === "Cancelled" || line.poState === "Rejected") { cancelled += 1; return []; }
+    const parent = line.parentRow === null ? undefined : byRow.get(line.parentRow);
+    const kept = parent && parent.poState !== "Cancelled" && parent.poState !== "Rejected";
+    return [{ key: `pf-${line.row}`, buy: "", type: "", bomLine: null, module, itemCode: "", partNumber: line.partNumber, description: line.description || line.partNumber,
+      brand: line.brand, quantity: line.quantity, unit: line.unit, unitPrice: line.unitPrice, remark: line.remark,
+      form: { material: line.material, treatment: line.treatment, detail: line.detail, quantityPerSet: line.quantityPerSet, parentKey: kept ? `pf-${parent.row}` : null } }];
+  });
+  return { ...draftFromRecords(records, lines, modules, "prform"), cancelled };
+}
+
+/** An unplanned row nobody has typed into yet: the sheet adds these in bulk, and a save leaves them out. */
+export const isBlankPrRow = (row: PrDraftRow) => row.lineType === "Unplanned" && !row.itemCode && !row.partNumber && !row.description && !row.brand && !row.remark && !row.unitPrice
+  && !row.material && !row.treatment && !row.detail && !row.attachmentUrl;
+
+/** Cells copied from Excel or Google Sheets: rows on line breaks, cells on tabs; the empty line a copy ends with is dropped. */
+export function clipboardRows(pasted: string): Cell[][] {
+  const rows = pasted.replace(/\r\n?/g, "\n").split("\n").map((line) => line.split("\t").map((cell) => cell.trim()));
+  while (rows.length && rows.at(-1)!.every((cell) => !cell)) rows.pop();
+  return rows;
+}
+
+/**
+ * The header a pasted block would have had, worked out from its columns when it was copied without one. The first column that is
+ * mostly numbers and has text before it is the quantity. Before it: the description alone, or part number + description, then
+ * brand, with an item code first when there are four. After it: the unit when it is text, the next number as the unit price,
+ * then a remark.
+ */
+function guessedHeader(rows: Cell[][]): Cell[] | null {
+  const width = Math.max(0, ...rows.map((row) => row.length));
+  const numeric = Array.from({ length: width }, (_, column) => {
+    const filled = rows.map((row) => text(row[column])).filter(Boolean);
+    return filled.length > 0 && filled.filter((cell) => number(cell) !== null).length / filled.length >= 0.8;
+  });
+  const qty = numeric.findIndex((isNumber, column) => isNumber && column > 0 && numeric.slice(0, column).some((before) => !before));
+  if (qty < 0) return null;
+  const header: Cell[] = Array.from({ length: width }, () => "");
+  // A column of numbers before the quantity (a running No.) names nothing.
+  const before = Array.from({ length: qty }, (_, column) => column).filter((column) => !numeric[column]).slice(-4);
+  const names = [["description"], ["part no.", "description"], ["part no.", "description", "brand"], ["item code", "part no.", "description", "brand"]][before.length - 1] ?? [];
+  before.forEach((column, index) => { header[column] = names[index]!; });
+  header[qty] = "qty";
+  let next = qty + 1;
+  if (next < width && !numeric[next]) { header[next] = "unit"; next += 1; }
+  if (next < width && numeric[next]) { header[next] = "unit price"; next += 1; }
+  if (next < width && !numeric[next]) header[next] = "remark";
+  return header;
+}
+
+/**
+ * Rows pasted from a spreadsheet, read like an imported file: by their header row when the copy has one, else by guessedHeader.
+ * An unplanned row the paste gave no module takes `module` (the sheet's module filter, or the BOM's only module).
+ */
+export function draftFromPaste(pasted: string, lines: PrBomLine[], modules: string[], module: string): SheetImport | null {
+  const rows = clipboardRows(pasted);
+  if (!rows.length) return null;
+  const read = draftFromSheet(rows, lines, modules) ?? (() => { const header = guessedHeader(rows); return header ? draftFromSheet([header, ...rows], lines, modules) : null; })();
+  if (!read) return null;
+  return { ...read, rows: read.rows.map((row) => row.lineType === "Unplanned" ? { ...row, module: row.module || module, unit: row.unit || "pcs" } : row) };
+}
+
+/**
+ * Adds pasted rows to the sheet instead of replacing it. A planned row for a BOM line the sheet already holds updates that row
+ * (ticked, with the pasted quantity, price and remark); substitutes and unplanned items are appended. `stamp` keeps the new keys apart.
+ */
+export function addPastedRows(rows: PrDraftRow[], pasted: PrDraftRow[], stamp: string): PrDraftRow[] {
+  const next = rows.filter((row) => !isBlankPrRow(row));
+  pasted.forEach((row, index) => {
+    const held = row.lineType === "Planned" ? next.findIndex((item) => item.lineType === "Planned" && item.bomLineId === row.bomLineId) : -1;
+    if (held >= 0) next[held] = { ...next[held]!, selected: true, quantity: row.quantity, unitPrice: row.unitPrice, remark: row.remark || next[held]!.remark };
+    else next.push({ ...row, key: `paste-${stamp}-${index}`, selected: true });
+  });
+  return next;
+}
+
+/** Empty rows to type into: what a new PR's sheet starts with, since most of what is bought is not the estimate's own item (owner 2026-11-19). */
+export function blankPrRows(count: number, module: string, stamp: string): PrDraftRow[] {
+  return Array.from({ length: count }, (_, index) => ({ key: `new-${stamp}-${index}`, selected: true, lineType: "Unplanned" as const, bomLineId: null, module,
+    itemCode: "", partNumber: "", description: "", brand: "", unit: "pcs", quantity: 1, coveredQuantity: null, unitPrice: 0, remark: "" }));
+}
+
+/** An empty row right under the row with this key (at the end when the key is gone): an item is typed where it belongs in the list (owner 2026-11-20). */
+export function insertBlankPrRow(rows: PrDraftRow[], afterKey: string, module: string, stamp: string): { rows: PrDraftRow[]; key: string } {
+  const blank = blankPrRows(1, module, `${stamp}-in`)[0]!;
+  const at = rows.findIndex((row) => row.key === afterKey);
+  const index = at < 0 ? rows.length : at + 1;
+  return { rows: [...rows.slice(0, index), blank, ...rows.slice(index)], key: blank.key };
+}
+
+/**
+ * An estimate line brought into the sheet. While the line is still to request and not in the sheet already, the row stays tied to it
+ * (Planned), so the BOM knows it was bought. Otherwise it is a free copy, for buying more of the same.
+ */
+export function rowFromBomLine(line: PrBomLine, rows: PrDraftRow[], stamp: string): PrDraftRow {
+  const tied = line.remaining > 0 && !rows.some((row) => row.bomLineId === line.id);
+  return { key: tied ? `bom-${line.id}` : `copy-${line.id}-${stamp}`, selected: true, lineType: tied ? "Planned" : "Unplanned", bomLineId: tied ? line.id : null, module: line.module,
+    itemCode: line.itemCode, partNumber: line.partNumber, description: line.description, brand: line.brand, unit: line.unit, quantity: tied ? line.remaining : 1,
+    coveredQuantity: null, unitPrice: line.estimatedUnitCost, remark: "" };
+}
+
+/**
+ * What a new sheet opens with: the BOM lines the engineer ticked on the BOM (each tied to its line, with what it still needs),
+ * then empty rows to type into. With nothing ticked it is the empty table.
+ */
+export function startingPrRows(lines: PrBomLine[], lineIds: number[], module: string, stamp: string): PrDraftRow[] {
+  // The sheet starts short (owner 2026-11-20): the lines ticked on the BOM, or one empty row; + and Add row add more.
+  const rows: PrDraftRow[] = [];
+  for (const line of lines) if (lineIds.includes(line.id) && line.remaining > 0) rows.push(rowFromBomLine(line, rows, stamp));
+  return rows.length ? rows : blankPrRows(1, module, stamp);
+}
+
+/**
+ * A row tied to an estimate line, after an edit: once it names another item, or asks for more than the line still needs, it buys
+ * something in the line's place (Substitute). The engineer types over a row; no button turns it first.
+ */
+export function afterEdit(row: PrDraftRow, line: PrBomLine | undefined, itemEdited: boolean): PrDraftRow {
+  if (row.lineType !== "Planned" || !line) return row;
+  return itemEdited || row.quantity > line.remaining ? { ...row, lineType: "Substitute", coveredQuantity: null } : row;
 }

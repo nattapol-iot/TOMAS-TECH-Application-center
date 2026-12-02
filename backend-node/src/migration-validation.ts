@@ -85,6 +85,47 @@ export const REQUIRED_MIGRATIONS: readonly MigrationIdentity[] = [
   { version: 97, fileName: "097_pr_approval_route.sql", name: "PR approval route" },
   { version: 98, fileName: "098_master_plan_headings.sql", name: "Master Plan headings" },
   { version: 99, fileName: "099_erp_customer_supplier_sync.sql", name: "Customers and suppliers from the Pegasus ERP" },
+  { version: 100, fileName: "100_erp_customer_id.sql", name: "ERP customers keyed by customer_id" },
+  { version: 101, fileName: "101_estimate_approvers.sql", name: "Estimate approvers" },
+  { version: 102, fileName: "102_management_project_delete.sql", name: "Management project deletion with recoverable recorded work" },
+  { version: 103, fileName: "103_team_task_repeat.sql", name: "Repeating team tasks and meeting place" },
+  { version: 104, fileName: "104_user_menu_favorites.sql", name: "Menu favourites per person" },
+  { version: 105, fileName: "105_project_manhour_budget.sql", name: "Project man-hour budget" },
+  { version: 106, fileName: "106_schedule_people_plan.sql", name: "Plan people per day" },
+  { version: 107, fileName: "107_issue_batches.sql", name: "Customer issue batches" },
+  { version: 108, fileName: "108_bom_outsource_lines.sql", name: "Outsource lines on BOMs" },
+  { version: 109, fileName: "109_bom_revision_zero_based.sql", name: "BOM revisions count from zero" },
+  { version: 110, fileName: "110_bom_review_threshold.sql", name: "BOM review threshold" },
+  { version: 111, fileName: "111_erp_request_list.sql", name: "ERP request list line status" },
+  { version: 112, fileName: "112_request_list_line_grants.sql", name: "Request list line grants" },
+  { version: 113, fileName: "113_purchase_units.sql", name: "Purchase units under a module" },
+  { version: 114, fileName: "114_request_numbers.sql", name: "Request numbers and over-budget reason" },
+  { version: 115, fileName: "115_pr_line_form_fields.sql", name: "PR line form fields and part lines" },
+  { version: 116, fileName: "116_pr_discipline_approvers.sql", name: "PR approvers by discipline" },
+  { version: 117, fileName: "117_holiday_sync_grants.sql", name: "Holiday sync grants" },
+  { version: 118, fileName: "118_holidays_from_master.sql", name: "Holidays from master data" },
+  { version: 119, fileName: "119_estimate_erp_sheet_per_revision.sql", name: "Estimate Cost Sheet per revision" },
+  { version: 120, fileName: "120_employee_master_link.sql", name: "Employees linked to master data" },
+  { version: 121, fileName: "121_daily_work_hours.sql", name: "Daily work hours" },
+  { version: 122, fileName: "122_master_data_sync_account.sql", name: "Master data sync account" },
+  { version: 123, fileName: "123_plan_row_discipline.sql", name: "Plan row discipline" },
+  { version: 124, fileName: "124_my_week_calendar.sql", name: "My week calendar" },
+  { version: 125, fileName: "125_plan_lag_work_days.sql", name: "Plan lag in working days" },
+  { version: 126, fileName: "126_plan_extra_predecessors.sql", name: "Plan extra predecessors" },
+  { version: 127, fileName: "127_vendor_hours.sql", name: "Vendor hours" },
+  { version: 128, fileName: "128_outsource_pr_link.sql", name: "Outsource PR link" },
+  { version: 129, fileName: "129_template_plan.sql", name: "Template plan" },
+  { version: 130, fileName: "130_holiday_over_work.sql", name: "Holiday over work" },
+  { version: 131, fileName: "131_purchase_order_seen.sql", name: "Purchase order seen" },
+  { version: 132, fileName: "132_project_ceo_notes.sql", name: "Project CEO notes" },
+  { version: 133, fileName: "133_monitor_fleet_command_center.sql", name: "Fleet, Command Center, script jobs and alert channels" },
+  { version: 134, fileName: "134_estimate_historical_import.sql", name: "Estimate historical import" },
+  { version: 135, fileName: "135_leader_role.sql", name: "Leader role" },
+  { version: 136, fileName: "136_sales_manager_crm.sql", name: "Sales Manager CRM" },
+  { version: 137, fileName: "137_leader_team_work.sql", name: "Leader team work" },
+  { version: 138, fileName: "138_leader_project_manager.sql", name: "Leader as Project Manager" },
+  { version: 139, fileName: "139_access_admin.sql", name: "Access admin" },
+  { version: 140, fileName: "140_menu_access_rules.sql", name: "Menu access by team and level" },
 ] as const;
 
 export const REQUIRED_SCHEMA_VERSION = REQUIRED_MIGRATIONS.at(-1)!.version;
@@ -120,10 +161,7 @@ export function validateMigrationFiles(files: readonly Readonly<{ fileName: stri
   for (const expected of REQUIRED_MIGRATIONS) {
     const sql = byName.get(expected.fileName);
     if (sql === undefined) throw new Error(`Required migration file is missing: ${expected.fileName}`);
-    const identity = new RegExp(
-      `schema_versions\\s*\\(\\s*version\\s*,\\s*name\\s*\\)[\\s\\S]*?VALUES\\s*\\(\\s*${expected.version}\\s*,\\s*N'${escapeRegExp(expected.name)}'\\s*\\)`,
-      "i",
-    );
+    const identity = new RegExp(`schema_versions\\s*\\(\\s*version\\s*,\\s*name\\s*\\)[\\s\\S]*?VALUES\\s*\\(\\s*${expected.version}\\s*,\\s*N'${escapeRegExp(expected.name)}'\\s*\\)`, "i");
     if (!identity.test(sql)) {
       throw new Error(`Migration ${expected.fileName} does not record the required schema identity '${expected.name}'.`);
     }
@@ -134,8 +172,7 @@ export function validateAppliedMigrationIdentities(applied: readonly AppliedMigr
   const byVersion = new Map(applied.map((migration) => [Number(migration.version), migration.name]));
   if (byVersion.get(37) === LEGACY_ROLE_MIGRATION) {
     throw new Error(
-      "Legacy migration identity detected: user role management was recorded as schema version 37. " +
-      "Automatic migration is blocked until an operator inspects and reconciles that database.",
+      "Legacy migration identity detected: user role management was recorded as schema version 37. " + "Automatic migration is blocked until an operator inspects and reconciles that database.",
     );
   }
   for (const expected of REQUIRED_MIGRATIONS) {

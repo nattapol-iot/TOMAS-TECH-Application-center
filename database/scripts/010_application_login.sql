@@ -817,4 +817,106 @@ GRANT SELECT, INSERT, UPDATE ON OBJECT::dbo.erp_customers TO [iot_team_app_role]
 GRANT SELECT, INSERT, UPDATE ON OBJECT::dbo.erp_suppliers TO [iot_team_app_role];
 GRANT SELECT, UPDATE ON OBJECT::dbo.erp_master_sync TO [iot_team_app_role];
 GO
+
+-- database/migrations/100_erp_customer_id.sql
+GRANT SELECT, INSERT, UPDATE ON OBJECT::dbo.erp_customers TO [iot_team_app_role];
+GRANT UPDATE (project_no) ON OBJECT::dbo.projects TO [iot_team_app_role];
+GO
+
+-- database/migrations/101_estimate_approvers.sql
+GRANT SELECT ON OBJECT::dbo.estimate_approvers TO [iot_team_app_role];
+GO
+
+-- database/migrations/102_management_project_delete.sql
+GRANT EXECUTE ON OBJECT::dbo.delete_unstarted_project TO [iot_team_app_role];
+GRANT EXECUTE ON OBJECT::dbo.soft_delete_project TO [iot_team_app_role];
+GO
+
+-- database/migrations/103_team_task_repeat.sql
+GRANT SELECT, INSERT, UPDATE ON OBJECT::dbo.team_task_series TO [iot_team_app_role];
+GO
+
+-- database/migrations/104_user_menu_favorites.sql
+GRANT SELECT, INSERT, DELETE ON OBJECT::dbo.user_menu_favorites TO [iot_team_app_role];
+GO
+
+-- database/migrations/105_project_manhour_budget.sql
+GRANT UPDATE (manhour_budget_days) ON OBJECT::dbo.projects TO [iot_team_app_role];
+GO
+
+-- database/migrations/107_issue_batches.sql
+GRANT SELECT, INSERT, UPDATE ON OBJECT::dbo.issue_batches TO [iot_team_app_role];
+GRANT SELECT, INSERT, UPDATE ON OBJECT::dbo.issue_items TO [iot_team_app_role];
+GRANT SELECT, INSERT, UPDATE ON OBJECT::dbo.issue_item_images TO [iot_team_app_role];
+GO
+
+-- database/migrations/110_bom_review_threshold.sql
+GRANT SELECT ON OBJECT::dbo.procurement_settings TO [iot_team_app_role];
+GO
+
+-- database/migrations/111_erp_request_list.sql
+GRANT SELECT, INSERT, DELETE ON OBJECT::dbo.mat_pr_line_erp_orders TO [iot_team_app_role];
+GO
+
+-- database/migrations/112_request_list_line_grants.sql
+GRANT UPDATE (erp_line_ref, erp_item_id, erp_line_status, erp_line_status_label, erp_cancelled_reason, erp_line_url) ON OBJECT::dbo.mat_pr_lines TO [iot_team_app_role];
+GO
+
+-- database/migrations/113_purchase_units.sql
+GRANT SELECT, INSERT, UPDATE ON OBJECT::dbo.project_purchase_units TO [iot_team_app_role];
+GO
+
+-- database/migrations/115_pr_line_form_fields.sql
+GRANT UPDATE (parent_line_id) ON OBJECT::dbo.mat_pr_lines TO [iot_team_app_role];
+GO
+
+-- database/migrations/116_pr_discipline_approvers.sql
+GRANT SELECT ON OBJECT::dbo.pr_discipline_approvers TO [iot_team_app_role];
+GO
+
+-- database/migrations/117_holiday_sync_grants.sql
+GRANT INSERT, DELETE ON OBJECT::dbo.holidays TO [iot_team_app_role];
+GRANT UPDATE (name) ON OBJECT::dbo.holidays TO [iot_team_app_role];
+GO
+
+-- database/migrations/121_daily_work_hours.sql
+GRANT SELECT, INSERT, UPDATE ON dbo.work_days TO [iot_team_app_role];
+GRANT SELECT, INSERT, DELETE ON dbo.work_hours TO [iot_team_app_role];
+GO
+
+-- database/migrations/124_my_week_calendar.sql
+GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.work_blocks TO [iot_team_app_role];
+GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.outlook_event_links TO [iot_team_app_role];
+GO
+
+-- database/migrations/127_vendor_hours.sql
+GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.schedule_vendor_hours TO [iot_team_app_role];
+GO
+
+-- database/migrations/130_holiday_over_work.sql
+GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.schedule_holiday_decisions TO [iot_team_app_role];
+GO
+
+-- database/migrations/131_purchase_order_seen.sql
+GRANT UPDATE (erp_ordered_at) ON OBJECT::dbo.mat_pr_lines TO [iot_team_app_role];
+GO
+
+-- database/migrations/132_project_ceo_notes.sql
+GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.project_ceo_notes TO [iot_team_app_role];
+GO
+
+-- database/migrations/133_monitor_fleet_command_center.sql
+GRANT SELECT, INSERT, DELETE ON OBJECT::dbo.monitor_agent_samples TO [iot_team_app_role];
+GRANT SELECT, INSERT, UPDATE ON OBJECT::dbo.monitor_script_jobs TO [iot_team_app_role];
+GRANT SELECT, INSERT, UPDATE ON OBJECT::dbo.monitor_script_targets TO [iot_team_app_role];
+GRANT SELECT, INSERT, UPDATE, DELETE ON OBJECT::dbo.monitor_site_alert_channels TO [iot_team_app_role];
+GO
+
+-- database/migrations/134_estimate_historical_import.sql
+GRANT UPDATE (estimate_id, inquiry_id) ON OBJECT::dbo.projects TO [iot_team_app_role];
+GO
+
+-- database/migrations/140_menu_access_rules.sql
+GRANT SELECT, INSERT, UPDATE ON OBJECT::dbo.menu_access_rules TO [iot_team_app_role];
+GO
 -- END GENERATED MIGRATION GRANTS

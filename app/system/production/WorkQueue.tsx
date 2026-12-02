@@ -11,10 +11,11 @@ import { Badge, EmptyState, Field, Icon, Modal, Panel, type Tone } from "../ui";
 import { loadWorkload, saveWorkOrder, type Workload, type WorkloadEffort } from "../resource-workload-client";
 import { orderWork, projectWork, weeklyCapacity, type Commitment } from "../../../lib/resource-planning";
 import "./workload.css";
+import { DateInput } from "../DateInput";
 
-const TONES: Record<Commitment["type"], Tone> = { Inquiry: "blue", Estimate: "violet", Project: "green", Task: "slate" };
+const TONES: Record<Commitment["type"], Tone> = { Inquiry: "blue", Estimate: "violet", Project: "green", Task: "slate", Issue: "amber" };
 /** A team task is named by its kind; it has no reference of its own. */
-const typeLabel = (item: Commitment) => item.type !== "Task" ? item.type : item.taskKind === "Appointment" ? "TeamBoard.kindAppointment" : "TeamBoard.kindTask";
+const typeLabel = (item: Commitment) => item.type === "Issue" ? "Issues.typeLabel" : item.type !== "Task" ? item.type : item.taskKind === "Appointment" ? "TeamBoard.kindAppointment" : "TeamBoard.kindTask";
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 1 });
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** The schedule task behind a plan task's work key (Project-<task id>). */
@@ -234,7 +235,7 @@ export function EffortModal({ item, current, onClose, onSaved }: {
   onSaved: () => Promise<void>;
 }) {
   const { t } = useLanguage();
-  const fallbackDay = new Intl.DateTimeFormat("en-CA", { timeZone: process.env.NEXT_PUBLIC_BUSINESS_TIME_ZONE ?? "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const [fallbackDay] = useState(() => new Intl.DateTimeFormat("en-CA", { timeZone: process.env.NEXT_PUBLIC_BUSINESS_TIME_ZONE ?? "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()));
   const [start, setStart] = useState(current?.start ?? item.start ?? fallbackDay);
   const [end, setEnd] = useState(current?.end ?? item.end ?? fallbackDay);
   const [amount, setAmount] = useState(current ? String(current.manDays) : "");
@@ -263,10 +264,10 @@ export function EffortModal({ item, current, onClose, onSaved }: {
       >
         <p>{t(item.effort.kind === "EstimateSection" ? "Workload.sectionEffortHint" : "Total estimating effort, not project delivery effort. Shared equally between estimate assignees.")}</p>
         <Field label={t("Start date")}>
-          <input required type="date" value={start} onChange={(event) => setStart(event.target.value)} />
+          <DateInput required value={start} onChange={(event) => setStart(event.target.value)} />
         </Field>
         <Field label={t("Due date")}>
-          <input required type="date" min={start} value={end} onChange={(event) => setEnd(event.target.value)} />
+          <DateInput required min={start} value={end} onChange={(event) => setEnd(event.target.value)} />
         </Field>
         <Field label={t("Man-days")}>
           <input required type="number" min="0" max="100000" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} />
@@ -279,11 +280,12 @@ export function EffortModal({ item, current, onClose, onSaved }: {
 }
 
 /** My Work's "My work order": the signed-in person's own queue, read with the Workload's own rules. */
-export function MyWorkQueue({ bootstrap, notify, openProjectSchedule, openEstimate }: {
+export function MyWorkQueue({ bootstrap, notify, openProjectSchedule, openEstimate, openIssueBatch }: {
   bootstrap: BootstrapData;
   notify: (message: string) => void;
   openProjectSchedule?: (id: number) => void;
   openEstimate?: (id: number) => void;
+  openIssueBatch?: (batchId: number) => void;
 }) {
   const { t } = useLanguage();
   const me = bootstrap.user.id;
@@ -306,10 +308,10 @@ export function MyWorkQueue({ bootstrap, notify, openProjectSchedule, openEstima
     const timer = setTimeout(() => void load(), 0);
     return () => clearTimeout(timer);
   }, [load]);
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: process.env.NEXT_PUBLIC_BUSINESS_TIME_ZONE ?? "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-  const open = (item: Commitment) => (item.type === "Project" ? openProjectSchedule?.(item.entityId) : openEstimate?.(item.entityId));
-  // My Work opens plans and estimates; an inquiry opens from its own screen.
-  const canOpen = (item: Commitment) => (item.type === "Project" ? Boolean(openProjectSchedule) : item.type === "Estimate" && Boolean(openEstimate));
+  const [today] = useState(() => new Intl.DateTimeFormat("en-CA", { timeZone: process.env.NEXT_PUBLIC_BUSINESS_TIME_ZONE ?? "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()));
+  const open = (item: Commitment) => (item.type === "Project" ? openProjectSchedule?.(item.entityId) : item.type === "Issue" ? openIssueBatch?.(item.entityId) : openEstimate?.(item.entityId));
+  // My Work opens plans, estimates and issue batches; an inquiry opens from its own screen.
+  const canOpen = (item: Commitment) => (item.type === "Project" ? Boolean(openProjectSchedule) : item.type === "Issue" ? Boolean(openIssueBatch) : item.type === "Estimate" && Boolean(openEstimate));
   return (
     <Panel
       title="WorkQueue.myTitle"
