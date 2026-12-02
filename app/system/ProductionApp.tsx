@@ -79,6 +79,7 @@ import {
   ProductionKnowledgeHub,
   DownloadCenterScreen,
   GuideLayer,
+  SidebarUserIsland,
   CommandCenterScreen,
   MonitorScreen,
   DesignSystemScreen,
@@ -411,7 +412,6 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
   const [authError, setAuthError] = useState("");
   const [unregistered, setUnregistered] = useState<TmtIdUser | null>(null);
   const [toast, setToast] = useState("");
-  const [userOpen, setUserOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -760,7 +760,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, []);
 
-  // The "?" and bottom-left user menus close on Escape and on a press anywhere outside them.
+  // The "?" menu closes on Escape and on a press anywhere outside it.
   useEffect(() => {
     if (!helpOpen) return;
     const onKey = (event: KeyboardEvent) => {
@@ -776,22 +776,6 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
       window.removeEventListener("pointerdown", onPress);
     };
   }, [helpOpen]);
-
-  useEffect(() => {
-    if (!userOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setUserOpen(false);
-    };
-    const onPress = (event: PointerEvent) => {
-      if (!(event.target instanceof Element) || !event.target.closest('[data-menu="user"]')) setUserOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", onPress);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", onPress);
-    };
-  }, [userOpen]);
 
   const refreshBootstrap = async () => {
     const data = await loadBootstrap();
@@ -1424,100 +1408,29 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
               );
             })}
           </nav>
-          <div className="sidebar-user" data-menu="user">
-            <button
-              type="button"
-              className="sidebar-user-trigger"
-              aria-label={`${bootstrap.user.name} · ${bootstrap.user.role} · ${bootstrap.user.department}`}
-              aria-haspopup="menu"
-              aria-expanded={userOpen}
-              onClick={() => {
-                setUserOpen((value) => !value);
-                setNotificationOpen(false);
-                setHelpOpen(false);
-              }}
-            >
-              <span className="avatar sm">{initials(bootstrap.user.name)}</span>
-              <span className="sidebar-user-text">
-                <strong>{bootstrap.user.name}</strong>
-                <span>
-                  {bootstrap.user.department} · {bootstrap.user.role}
-                </span>
-              </span>
-            </button>
-            <button
-              type="button"
-              className="sidebar-user-logout"
-              aria-label={t("Sign out")}
-              onClick={() => {
-                void signOut();
-              }}
-            >
-              <Icon name="logout" />
-            </button>
-            {userOpen ? (
-              <div className="menu" role="menu">
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={async () => {
-                    setUserOpen(false);
-                    await setView("profile");
-                  }}
-                >
-                  <Icon name="user" />
-                  {t("My Profile")}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={async () => {
-                    setUserOpen(false);
-                    await setView("signature");
-                  }}
-                >
-                  <Icon name="edit" />
-                  {t("My signature")}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={async () => {
-                    setUserOpen(false);
-                    await setView("manual");
-                  }}
-                >
-                  <Icon name="book" />
-                  {employeeManualLabel(language)}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  aria-haspopup="dialog"
-                  title={t("Guide.openHint")}
-                  onClick={() => {
-                    setUserOpen(false);
-                    setGuideOpen(true);
-                  }}
-                >
-                  <Icon name="play" />
-                  {t("Guide.open")}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={busy}
-                  onClick={() => {
-                    setUserOpen(false);
-                    void signOut();
-                  }}
-                >
-                  <Icon name="logout" />
-                  {t("Logout")}
-                </button>
-              </div>
-            ) : null}
-          </div>
+          <SidebarUserIsland
+            name={bootstrap.user.name}
+            department={bootstrap.user.department}
+            role={bootstrap.user.role}
+            collapsed={sidebarCollapsed}
+            profileLabel={t("My Profile")}
+            signatureLabel={t("My signature")}
+            manualLabel={employeeManualLabel(language)}
+            guidesLabel={t("Guide.open")}
+            onProfile={() => {
+              void setView("profile");
+            }}
+            onSignature={() => {
+              void setView("signature");
+            }}
+            onManual={() => {
+              void setView("manual");
+            }}
+            onGuides={() => setGuideOpen(true)}
+            onLogOut={() => {
+              void signOut();
+            }}
+          />
         </aside>
         <div className="main">
           <header className="topbar">
@@ -1550,7 +1463,6 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                   title={t("Nav.help")}
                   onClick={() => {
                     setHelpOpen((value) => !value);
-                    setUserOpen(false);
                     setNotificationOpen(false);
                   }}
                 >
@@ -1630,7 +1542,6 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                   aria-expanded={notificationOpen}
                   onClick={() => {
                     setNotificationOpen((value) => !value);
-                    setUserOpen(false);
                     setHelpOpen(false);
                     void refreshNotifications();
                   }}
@@ -2227,17 +2138,6 @@ function ProductionLogin({ busy, error, mode, entraConfigured, apiConfigured, la
         </form>
       </div>
     </div>
-  );
-}
-
-function initials(name: string) {
-  return (
-    name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join("") || "U"
   );
 }
 
