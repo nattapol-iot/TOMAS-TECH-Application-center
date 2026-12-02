@@ -120,16 +120,10 @@ test("the top bar ? menu opens the manual, the guides, the issue list and the do
   // The ? menu closes on Escape and on a press outside.
   assert.match(shell, /if \(event\.key === "Escape"\) setHelpOpen\(false\);/);
   assert.match(shell, /!event\.target\.closest\('\[data-menu="help"\]'\)\) setHelpOpen\(false\);/);
-  // The bottom-left profile menu uses @tomas-tc/ui SidebarUserMenu with profile, signature, manual, guides and logout inside.
+  // The bottom-left profile menu uses @tomas-tc/ui SidebarUserMenu with profile, signature and logout inside.
   const userIsland = await source("app/system/tomas-ui/SidebarUserIsland.tsx");
-  assert.match(
-    shell,
-    /<SidebarUserIsland[\s\S]{0,600}profileLabel=\{t\("My Profile"\)\}[\s\S]{0,600}signatureLabel=\{t\("My signature"\)\}[\s\S]{0,600}manualLabel=\{employeeManualLabel\(language\)\}[\s\S]{0,600}guidesLabel=\{t\("Guide\.open"\)\}/,
-  );
-  assert.match(
-    userIsland,
-    /<SidebarUserMenu[\s\S]{0,300}onLogOut=\{onLogOut\}[\s\S]{0,600}onSelect=\{onProfile\}[\s\S]{0,600}onSelect=\{onSignature\}[\s\S]{0,600}onSelect=\{onManual\}[\s\S]{0,600}onSelect=\{onGuides\}/,
-  );
+  assert.match(shell, /<SidebarUserIsland[\s\S]{0,600}profileLabel=\{t\("My Profile"\)\}[\s\S]{0,600}signatureLabel=\{t\("My signature"\)\}/);
+  assert.match(userIsland, /<SidebarUserMenu[\s\S]{0,300}onLogOut=\{onLogOut\}[\s\S]{0,600}onSelect=\{onProfile\}[\s\S]{0,600}onSelect=\{onSignature\}/);
   assert.match(ui, /help: \(\s*<>\s*<circle cx="12" cy="12" r="10" \/>/);
 });
 

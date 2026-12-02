@@ -258,10 +258,8 @@ test("a guide is offered only to people who can do the task", () => {
   assert.equal(guideSelector("intake.to.Pending Technical Review"), '[data-guide="intake.to.Pending Technical Review"]');
 });
 
-test("the shell opens the guides from the sidebar profile menu and loads the layer after first paint", () => {
-  const userIsland = read("app/system/tomas-ui/SidebarUserIsland.tsx");
-  assert.match(shell, /<SidebarUserIsland[\s\S]{0,600}guidesLabel=\{t\("Guide\.open"\)\}[\s\S]{0,600}onGuides=\{\(\) => setGuideOpen\(true\)\}/);
-  assert.match(userIsland, /<DropdownMenuItem className="text-xs" onSelect=\{onGuides\}>[\s\S]{0,120}\{guidesLabel\}/);
+test("the shell opens the guides from the top bar ? menu and loads the layer after first paint", () => {
+  assert.match(shell, /role="menuitem"\s+onClick=\{\(\) => \{\s*setHelpOpen\(false\);\s*setGuideOpen\(true\);\s*\}\}\s*>\s*<Icon name="play" \/>\s*\{t\("Guide\.open"\)\}/);
   assert.match(shell, /<GuideLayer\s+view=\{view\}\s+permissions=\{bootstrap\.permissions\}\s+duties=\{guideDuties\}\s+userId=\{bootstrap\.user\.id\}\s+open=\{guideOpen\}/);
   // Copy link and Report a problem live inside the ? menu; the guide step finds the menu entry there.
   assert.match(shell, /<CopyLinkButton notify=\{setToast\} role="menuitem" onDone=\{\(\) => setHelpOpen\(false\)\} \/>/);

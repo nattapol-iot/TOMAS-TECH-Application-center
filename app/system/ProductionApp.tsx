@@ -1417,18 +1417,12 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
             collapsed={sidebarCollapsed}
             profileLabel={t("My Profile")}
             signatureLabel={t("My signature")}
-            manualLabel={employeeManualLabel(language)}
-            guidesLabel={t("Guide.open")}
             onProfile={() => {
               void setView("profile");
             }}
             onSignature={() => {
               void setView("signature");
             }}
-            onManual={() => {
-              void setView("manual");
-            }}
-            onGuides={() => setGuideOpen(true)}
             onLogOut={() => {
               void signOut();
             }}
