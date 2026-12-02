@@ -1771,19 +1771,34 @@ a {
 }
 
 .sidebar-user {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   padding: 10px 12px;
   border-top: 1px solid var(--navy-line);
   background: var(--navy-850);
 }
 
+.sidebar-user-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+  padding: 4px;
+  border-radius: var(--r-sm);
+  text-align: left;
+}
+.sidebar-user-trigger:hover {
+  background: var(--navy-700);
+}
 .sidebar-user .avatar {
   background: var(--navy-700);
   color: #fff;
+  flex: none;
 }
-.sidebar-user div {
+.sidebar-user-text {
   min-width: 0;
   flex: 1;
 }
@@ -1796,7 +1811,7 @@ a {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sidebar-user span {
+.sidebar-user-text > span {
   display: block;
   color: var(--navy-dim);
   font-size: var(--fs-2xs);
@@ -1804,14 +1819,22 @@ a {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sidebar-user button {
+.sidebar-user-logout {
   color: var(--navy-dim);
   padding: 4px;
   border-radius: var(--r-xs);
+  flex: none;
 }
-.sidebar-user button:hover {
+.sidebar-user-logout:hover {
   color: #fff;
   background: var(--navy-700);
+}
+.sidebar-user .menu {
+  top: auto;
+  bottom: calc(100% + 6px);
+  left: 8px;
+  right: 8px;
+  min-width: 204px;
 }
 
 /* --- Top bar ------------------------------------------------------------- */
@@ -6300,13 +6323,14 @@ button.dashboard-summary-card:hover {
   .app {
     grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   }
+  .brand > div,
   .brand span,
   .brand strong,
   .nav-item span,
   .nav-label:not(.nav-group-toggle),
   .nav-group-toggle span,
-  .sidebar-user div,
-  .sidebar-user button {
+  .sidebar-user-text,
+  .sidebar-user-logout {
     display: none;
   }
   .nav-group-toggle {
@@ -6446,15 +6470,27 @@ button.dashboard-summary-card:hover {
   background: var(--nav-logo);
   border-bottom: none;
 }
+.brand > div {
+  min-width: 0;
+  flex: 1;
+}
 .brand strong {
   color: #fff;
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
+  font-size: 12.5px;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .brand span {
   color: rgb(255 255 255 / 0.8);
-  font-size: 11px;
+  font-size: 10px;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .nav {
@@ -6564,15 +6600,16 @@ button.dashboard-summary-card:hover {
 .sidebar-user strong {
   color: var(--nav-fg);
 }
-.sidebar-user span {
+.sidebar-user-text > span {
   color: var(--nav-muted);
 }
-.sidebar-user button {
-  color: var(--nav-muted);
-}
-.sidebar-user button:hover {
+.sidebar-user-trigger:hover,
+.sidebar-user-logout:hover {
   background: var(--nav-accent);
   color: var(--nav-fg);
+}
+.sidebar-user-logout {
+  color: var(--nav-muted);
 }
 
 /* --- Top bar ------------------------------------------------------------- */
@@ -6917,9 +6954,18 @@ tbody tr.row-late:hover td {
 .sidebar-collapsed .nav-label:not(.nav-group-toggle),
 .sidebar-collapsed .nav-group-toggle span,
 .sidebar-collapsed .nav-item > span,
-.sidebar-collapsed .sidebar-user > div,
-.sidebar-collapsed .sidebar-user > button {
+.sidebar-collapsed .sidebar-user-text,
+.sidebar-collapsed .sidebar-user-logout {
   display: none;
+}
+.sidebar-collapsed .sidebar-user-trigger {
+  flex: 0 0 auto;
+  justify-content: center;
+}
+.sidebar-collapsed .sidebar-user .menu {
+  left: calc(100% + 6px);
+  right: auto;
+  bottom: 8px;
 }
 .sidebar-collapsed .nav {
   padding-inline: 7px;
@@ -9719,15 +9765,16 @@ tbody tr.link-row:hover td {
     justify-content: flex-start;
     padding: 16px;
   }
+  .app:not(.sidebar-collapsed) .sidebar .brand > div,
   .app:not(.sidebar-collapsed) .sidebar .brand strong,
   .app:not(.sidebar-collapsed) .sidebar .brand span,
   .app:not(.sidebar-collapsed) .sidebar .nav-item span,
   .app:not(.sidebar-collapsed) .sidebar .nav-group-toggle span,
   .app:not(.sidebar-collapsed) .sidebar .nav-label:not(.nav-group-toggle),
-  .app:not(.sidebar-collapsed) .sidebar .sidebar-user div {
+  .app:not(.sidebar-collapsed) .sidebar .sidebar-user-text {
     display: block;
   }
-  .app:not(.sidebar-collapsed) .sidebar .sidebar-user button {
+  .app:not(.sidebar-collapsed) .sidebar .sidebar-user-logout {
     display: inline-flex;
   }
   .app:not(.sidebar-collapsed) .sidebar .nav-item {

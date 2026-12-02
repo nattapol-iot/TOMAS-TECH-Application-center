@@ -760,7 +760,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, []);
 
-  // The "?" menu closes on Escape and on a press anywhere outside it.
+  // The "?" and bottom-left user menus close on Escape and on a press anywhere outside them.
   useEffect(() => {
     if (!helpOpen) return;
     const onKey = (event: KeyboardEvent) => {
@@ -776,6 +776,22 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
       window.removeEventListener("pointerdown", onPress);
     };
   }, [helpOpen]);
+
+  useEffect(() => {
+    if (!userOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setUserOpen(false);
+    };
+    const onPress = (event: PointerEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest('[data-menu="user"]')) setUserOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPress);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPress);
+    };
+  }, [userOpen]);
 
   const refreshBootstrap = async () => {
     const data = await loadBootstrap();
@@ -1356,7 +1372,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
         {!sidebarCollapsed ? <button type="button" className="sidebar-mobile-backdrop" aria-label={t("Close navigation")} onClick={() => setSidebarCollapsed(true)} /> : null}
         <aside className="sidebar">
           <div className="brand">
-            <BrandMark size={34} tone="dark" />
+            <BrandMark size={32} tone="dark" />
             <div>
               <strong>{PRODUCT.company}</strong>
               <span>{PRODUCT.name}</span>
@@ -1408,16 +1424,30 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
               );
             })}
           </nav>
-          <div className="sidebar-user">
-            <span className="avatar sm">{initials(bootstrap.user.name)}</span>
-            <div>
-              <strong>{bootstrap.user.name}</strong>
-              <span>
-                {bootstrap.user.department} · {bootstrap.user.role}
-              </span>
-            </div>
+          <div className="sidebar-user" data-menu="user">
             <button
               type="button"
+              className="sidebar-user-trigger"
+              aria-label={`${bootstrap.user.name} · ${bootstrap.user.role} · ${bootstrap.user.department}`}
+              aria-haspopup="menu"
+              aria-expanded={userOpen}
+              onClick={() => {
+                setUserOpen((value) => !value);
+                setNotificationOpen(false);
+                setHelpOpen(false);
+              }}
+            >
+              <span className="avatar sm">{initials(bootstrap.user.name)}</span>
+              <span className="sidebar-user-text">
+                <strong>{bootstrap.user.name}</strong>
+                <span>
+                  {bootstrap.user.department} · {bootstrap.user.role}
+                </span>
+              </span>
+            </button>
+            <button
+              type="button"
+              className="sidebar-user-logout"
               aria-label={t("Sign out")}
               onClick={() => {
                 void signOut();
@@ -1425,6 +1455,68 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
             >
               <Icon name="logout" />
             </button>
+            {userOpen ? (
+              <div className="menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={async () => {
+                    setUserOpen(false);
+                    await setView("profile");
+                  }}
+                >
+                  <Icon name="user" />
+                  {t("My Profile")}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={async () => {
+                    setUserOpen(false);
+                    await setView("signature");
+                  }}
+                >
+                  <Icon name="edit" />
+                  {t("My signature")}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={async () => {
+                    setUserOpen(false);
+                    await setView("manual");
+                  }}
+                >
+                  <Icon name="book" />
+                  {employeeManualLabel(language)}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  aria-haspopup="dialog"
+                  title={t("Guide.openHint")}
+                  onClick={() => {
+                    setUserOpen(false);
+                    setGuideOpen(true);
+                  }}
+                >
+                  <Icon name="play" />
+                  {t("Guide.open")}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={busy}
+                  onClick={() => {
+                    setUserOpen(false);
+                    void signOut();
+                  }}
+                >
+                  <Icon name="logout" />
+                  {t("Logout")}
+                </button>
+              </div>
+            ) : null}
           </div>
         </aside>
         <div className="main">
@@ -1439,28 +1531,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
             >
               <Icon name={sidebarCollapsed ? "chevronRight" : "chevronLeft"} />
             </button>
-            <div className="production-indicator" title={`${t(IS_TEAM_TEST_MODE ? "Team Test" : "Production")} · ${t("SQL Server API")}`}>
-              <span className="status-dot online" />
-              <strong>{t(IS_TEAM_TEST_MODE ? "Team Test" : "Production")}</strong>
-              <small>{t("SQL Server API")}</small>
-            </div>
             <div className="topbar-right">
-              <button
-                className="btn default sm topbar-guide topbar-wide"
-                type="button"
-                aria-haspopup="dialog"
-                title={t("Guide.openHint")}
-                aria-label={t("Guide.open")}
-                onClick={() => setGuideOpen(true)}
-              >
-                <Icon name="play" />
-                <span className="label">{t("Guide.open")}</span>
-              </button>
-              <CopyLinkButton notify={setToast} className="btn default sm topbar-wide" />
-              <button className="btn default sm topbar-wide" type="button" data-guide="topbar.report" onClick={() => setSupportCreate(true)}>
-                <Icon name="inbox" />
-                {supportLabel("Report a problem", language)}
-              </button>
               <div className="lang-switch" role="group" aria-label={t("Language")}>
                 {LANGUAGES.map((code) => (
                   <button key={code} type="button" className={language === code ? "active" : ""} aria-pressed={language === code} onClick={() => setLanguage(code)}>
@@ -1510,12 +1581,10 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                       <Icon name="play" />
                       {t("Guide.open")}
                     </button>
-                    {/* On a phone the top bar's Copy link and Report a problem buttons live here (they stay in the bar on wider screens). */}
-                    <CopyLinkButton notify={setToast} className="topbar-compact-only" role="menuitem" onDone={() => setHelpOpen(false)} />
+                    <CopyLinkButton notify={setToast} role="menuitem" onDone={() => setHelpOpen(false)} />
                     <button
                       type="button"
                       role="menuitem"
-                      className="topbar-compact-only"
                       data-guide="topbar.report"
                       onClick={() => {
                         setHelpOpen(false);
@@ -1617,74 +1686,6 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                         </div>
                       )}
                     </div>
-                  </div>
-                ) : null}
-              </div>
-              <div className="menu-wrap">
-                <button
-                  className="topbar-user"
-                  type="button"
-                  aria-label={`${bootstrap.user.name} · ${bootstrap.user.role} · ${bootstrap.user.department}`}
-                  aria-haspopup="menu"
-                  aria-expanded={userOpen}
-                  onClick={() => {
-                    setUserOpen((value) => !value);
-                    setNotificationOpen(false);
-                    setHelpOpen(false);
-                  }}
-                >
-                  <span className="avatar sm">{initials(bootstrap.user.name)}</span>
-                  <span className="topbar-user-text">
-                    {bootstrap.user.name}
-                    <small>
-                      {bootstrap.user.role} · {bootstrap.user.department}
-                    </small>
-                  </span>
-                  <Icon name="chevronDown" />
-                </button>
-                {userOpen ? (
-                  <div className="menu" role="menu">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        setUserOpen(false);
-                        await setView("profile");
-                      }}
-                    >
-                      <Icon name="user" />
-                      {t("My Profile")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        setUserOpen(false);
-                        await setView("signature");
-                      }}
-                    >
-                      <Icon name="edit" />
-                      {t("My signature")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        setUserOpen(false);
-                        await setView("manual");
-                      }}
-                    >
-                      <Icon name="book" />
-                      {employeeManualLabel(language)}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        setUserOpen(false);
-                        void signOut();
-                      }}
-                    >
-                      <Icon name="logout" />
-                      {t("Logout")}
-                    </button>
                   </div>
                 ) : null}
               </div>
