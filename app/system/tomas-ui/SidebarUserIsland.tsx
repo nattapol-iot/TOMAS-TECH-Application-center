@@ -5,22 +5,7 @@ import { useState } from "react";
 import { TomasUi } from "./TomasUi";
 import type { SidebarUserIslandProps } from "./sidebar-user.types";
 
-export function SidebarUserIsland({
-  name,
-  department,
-  role,
-  avatarUrl,
-  collapsed,
-  profileLabel,
-  signatureLabel,
-  manualLabel,
-  guidesLabel,
-  onProfile,
-  onSignature,
-  onManual,
-  onGuides,
-  onLogOut,
-}: SidebarUserIslandProps) {
+export function SidebarUserIsland({ name, department, role, avatarUrl, collapsed, profileLabel, signatureLabel, onProfile, onSignature, onLogOut }: SidebarUserIslandProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const detail = [department, role].filter(Boolean).join(" · ");
   const avatar =
@@ -40,14 +25,6 @@ export function SidebarUserIsland({
             <DropdownMenuItem className="text-xs" onSelect={onSignature}>
               <NamedIcon name="pen-line" className="size-4" />
               {signatureLabel}
-            </DropdownMenuItem>
-            <DropdownMenuItem className="text-xs" onSelect={onManual}>
-              <NamedIcon name="book-open" className="size-4" />
-              {manualLabel}
-            </DropdownMenuItem>
-            <DropdownMenuItem className="text-xs" onSelect={onGuides}>
-              <NamedIcon name="play" className="size-4" />
-              {guidesLabel}
             </DropdownMenuItem>
           </SidebarUserMenu>
         </div>
