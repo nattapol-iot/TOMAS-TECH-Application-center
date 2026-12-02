@@ -149,6 +149,26 @@ export function registerBootstrapRoutes(
 ): void {
   app.get("/api/v1/me", async (request) => users.required(request));
 
+  app.get("/api/v1/me/avatar", async (request, reply) => {
+    const actor = await users.required(request);
+    if (!masterData) return reply.code(404).send();
+    const row = (
+      await database.query<{ master_lineworks_id: string | null }>(
+        "SELECT TOP (1) master_lineworks_id FROM dbo.employees WHERE user_id = @user_id AND deleted_at IS NULL ORDER BY is_active DESC, id DESC;",
+        (sqlRequest) => sqlRequest.input("user_id", sql.BigInt, actor.id),
+      )
+    ).recordset[0];
+    const lineworksUserId = row?.master_lineworks_id?.trim() || actor.entraObjectId?.trim();
+    if (!lineworksUserId) return reply.code(404).send();
+    try {
+      const photo = await masterData.employeePhoto(lineworksUserId);
+      if (!photo) return reply.code(404).send();
+      return reply.header("Content-Type", photo.contentType).header("Cache-Control", "private, max-age=300").send(photo.bytes);
+    } catch {
+      return reply.code(404).send();
+    }
+  });
+
   app.put("/api/v1/me/menu-favorites", async (request) => {
     const actor = await users.required(request);
     const views = menuFavoritesInput(request.body);

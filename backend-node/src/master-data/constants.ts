@@ -6,6 +6,7 @@ export const MASTER_DATA_PATHS = {
   suppliers: "/api/v1/suppliers",
   projects: "/api/v1/projects",
   employees: "/api/v1/employees",
+  employeePhoto: (lineworksUserId: string) => `/api/v1/employees/by-lineworks-user-id/${encodeURIComponent(lineworksUserId)}/photo`,
 } as const;
 
 export const EMPLOYEE_SYNC_INTERVAL_MS = 60 * 60_000;

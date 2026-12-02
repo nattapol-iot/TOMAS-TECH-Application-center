@@ -2,7 +2,8 @@ import type { Database } from "../db.js";
 import type { TmtIdConfig } from "../config.js";
 import { createErpMasterSync, type ErpMasterSync } from "../erp-master-sync.js";
 import type { TokenSource } from "../tmt-id/token-vault.js";
-import { createMasterDataClient } from "./client.js";
+import { createMasterDataClient, type MasterDataBinary } from "./client.js";
+import { MASTER_DATA_PATHS } from "./constants.js";
 import { createEmployeeSync, type EmployeeSync } from "./employee-sync.js";
 import { createHolidaySync, type HolidaySync } from "./holiday-sync.js";
 import { createOwnRecordReader, type OwnRecordReader } from "./own-record.js";
@@ -21,10 +22,10 @@ export type MasterData = {
   registers: ErpMasterSync;
   registerSchedule: RegisterSchedule;
   employees: EmployeeSync;
+  employeePhoto: (lineworksUserId: string) => Promise<MasterDataBinary | null>;
 };
 
-export function createMasterData(settings: TmtIdConfig, database: Database, tokens: TokenSource | null,
-  onError: (error: unknown, what: string) => void): MasterData | null {
+export function createMasterData(settings: TmtIdConfig, database: Database, tokens: TokenSource | null, onError: (error: unknown, what: string) => void): MasterData | null {
   const client = createMasterDataClient(settings);
   if (!client) return null;
   const registers = createErpMasterSync(database, createMasterRegisterGateway(client));
@@ -37,5 +38,6 @@ export function createMasterData(settings: TmtIdConfig, database: Database, toke
     registers,
     registerSchedule: createRegisterSchedule(registers, database, (error) => onError(error, "customer and supplier sync")),
     employees: createEmployeeSync(client, database, (error) => onError(error, "employee sync")),
+    employeePhoto: (lineworksUserId) => client.getBinary?.(MASTER_DATA_PATHS.employeePhoto(lineworksUserId)) ?? Promise.resolve(null),
   };
 }
