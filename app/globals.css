@@ -6494,23 +6494,47 @@ button.dashboard-summary-card:hover {
 }
 
 .nav {
-  padding: 8px 8px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 8px 16px;
   scrollbar-color: var(--nav-border) transparent;
 }
 
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nav-group + .nav-group {
+  margin-top: 6px;
+}
+.nav-group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .nav-label {
-  padding: 12px 8px 4px;
+  padding: 8px 8px 4px;
   color: var(--nav-muted);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
 }
 
 .nav-group-toggle {
-  min-height: 32px;
-  margin-top: 4px;
+  min-height: 28px;
+  margin-top: 0;
   padding: 0 8px;
+  gap: 6px;
   border-radius: 6px;
+}
+.nav-group-toggle > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .nav-group-toggle:hover {
   background: var(--nav-accent);
@@ -6518,6 +6542,7 @@ button.dashboard-summary-card:hover {
 }
 .nav-group-toggle .icon {
   font-size: 14px;
+  flex: none;
 }
 
 .nav-item {
@@ -6528,6 +6553,13 @@ button.dashboard-summary-card:hover {
   color: var(--nav-fg);
   font-size: 12px;
   line-height: 16px;
+}
+.nav-item > span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .nav-subitems .nav-item {
   min-height: 28px;

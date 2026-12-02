@@ -42,7 +42,7 @@ import { PRODUCTION_LOGIN_COPY } from "./production/production-login-copy";
 import type { ProductionLoginProps } from "./production/ProductionLogin.types";
 import type { TmtIdUser } from "./tmt-id.types";
 import { PRODUCT } from "./product";
-import { CopyLinkButton, Icon, Tabs, Toast, type IconName } from "./ui";
+import { Icon, Tabs, Toast, type IconName } from "./ui";
 import { LANGUAGES, LanguageContext, translate, applyDocumentLanguage, type Lang } from "./i18n";
 import {
   CreateProjectModal,
@@ -81,6 +81,8 @@ import {
   DownloadCenterScreen,
   GuideLayer,
   SidebarUserIsland,
+  TopbarIsland,
+  NavTruncatedLabel,
   CommandCenterScreen,
   MonitorScreen,
   DesignSystemScreen,
@@ -413,8 +415,6 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
   const [authError, setAuthError] = useState("");
   const [unregistered, setUnregistered] = useState<TmtIdUser | null>(null);
   const [toast, setToast] = useState("");
-  const [helpOpen, setHelpOpen] = useState(false);
-  const [notificationOpen, setNotificationOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   // One row per support ticket (lib/notification-rows.ts); the badge counts the rows the bell shows.
   const notificationRows = useMemo(() => noticeRows(notifications), [notifications]);
@@ -761,23 +761,6 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, []);
 
-  // The "?" menu closes on Escape and on a press anywhere outside it.
-  useEffect(() => {
-    if (!helpOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setHelpOpen(false);
-    };
-    const onPress = (event: PointerEvent) => {
-      if (!(event.target instanceof Element) || !event.target.closest('[data-menu="help"]')) setHelpOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", onPress);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", onPress);
-    };
-  }, [helpOpen]);
-
   const refreshBootstrap = async () => {
     const data = await loadBootstrap();
     setBootstrap(data);
@@ -995,7 +978,6 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
 
   const openNotification = async (row: NoticeRow<AppNotification>) => {
     const { item } = row;
-    setNotificationOpen(false);
     if (!row.isRead) {
       setNotifications((current) => current.map((entry) => (row.ids.includes(entry.id) ? { ...entry, isRead: true } : entry)));
       void apiRequest("/api/v1/me/notifications/read", { method: "POST", body: JSON.stringify({ ids: row.ids, all: false }) }).catch(() => {
@@ -1341,7 +1323,9 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
           }}
         >
           <Icon name={item.icon} />
-          <span>{label}</span>
+          <span>
+            <NavTruncatedLabel text={label} />
+          </span>
           {favorite?.group ? <small className="nav-fav-group">{t(favorite.group)}</small> : null}
           {menuBadge ? <em className={ACTION_COUNT_VIEWS.has(item.view) ? "hot" : undefined}>{menuBadge}</em> : null}
         </a>
@@ -1397,7 +1381,9 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                       aria-label={t(section.group)}
                       onClick={() => toggleNavGroup(section.group!)}
                     >
-                      <span>{t(section.group)}</span>
+                      <span>
+                        <NavTruncatedLabel text={t(section.group)} />
+                      </span>
                       <small>{section.items.length}</small>
                       <Icon name="chevronDown" />
                     </button>
@@ -1430,173 +1416,72 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
         </aside>
         <div className="main">
           <header className="topbar">
-            <button
-              className="sidebar-toggle"
-              type="button"
-              aria-label={t(sidebarCollapsed ? "Expand navigation" : "Collapse navigation")}
-              aria-expanded={!sidebarCollapsed}
-              title={t(sidebarCollapsed ? "Expand navigation" : "Collapse navigation")}
-              onClick={() => setSidebarCollapsed((value) => !value)}
-            >
-              <Icon name={sidebarCollapsed ? "chevronRight" : "chevronLeft"} />
-            </button>
-            <div className="topbar-right">
-              <div className="lang-switch" role="group" aria-label={t("Language")}>
-                {LANGUAGES.map((code) => (
-                  <button key={code} type="button" className={language === code ? "active" : ""} aria-pressed={language === code} onClick={() => setLanguage(code)}>
-                    {code}
-                  </button>
-                ))}
-              </div>
-              <div className="menu-wrap" data-menu="help">
-                <button
-                  className="icon-btn"
-                  type="button"
-                  data-guide="nav.help"
-                  aria-haspopup="menu"
-                  aria-expanded={helpOpen}
-                  aria-label={t("Nav.help")}
-                  title={t("Nav.help")}
-                  onClick={() => {
-                    setHelpOpen((value) => !value);
-                    setNotificationOpen(false);
-                  }}
-                >
-                  <Icon name="help" />
-                </button>
-                {helpOpen ? (
-                  <div className="menu" role="menu" aria-label={t("Nav.help")}>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      data-guide="nav.manual"
-                      onClick={async () => {
-                        setHelpOpen(false);
-                        await setView("manual");
-                      }}
-                    >
-                      <Icon name="book" />
-                      {employeeManualLabel(language)}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setHelpOpen(false);
-                        setGuideOpen(true);
-                      }}
-                    >
-                      <Icon name="play" />
-                      {t("Guide.open")}
-                    </button>
-                    <CopyLinkButton notify={setToast} role="menuitem" onDone={() => setHelpOpen(false)} />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      data-guide="topbar.report"
-                      onClick={() => {
-                        setHelpOpen(false);
-                        setSupportCreate(true);
-                      }}
-                    >
-                      <Icon name="inbox" />
-                      {supportLabel("Report a problem", language)}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      data-guide="nav.support"
-                      onClick={() => {
-                        setHelpOpen(false);
-                        void openSupport(null);
-                      }}
-                    >
-                      <Icon name="inbox" />
-                      {t("Report & Track Issues")}
-                    </button>
-                    {menuAccessAllows("downloads", bootstrap.restrictedMenuViews) ? (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={async () => {
-                          setHelpOpen(false);
-                          await setView("downloads");
-                        }}
-                      >
-                        <Icon name="download" />
-                        {t("Download Center")}
-                      </button>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-              <div className="menu-wrap notification-wrap">
-                <button
-                  className="icon-btn"
-                  type="button"
-                  aria-label={t("Notifications")}
-                  aria-expanded={notificationOpen}
-                  onClick={() => {
-                    setNotificationOpen((value) => !value);
-                    setHelpOpen(false);
-                    void refreshNotifications();
-                  }}
-                >
-                  <Icon name="bell" />
-                  {unreadNotificationRows ? <b>{Math.min(99, unreadNotificationRows)}</b> : null}
-                </button>
-                {notificationOpen ? (
-                  <div className="notification-menu" role="dialog" aria-label={t("Notifications")}>
-                    <div className="notification-head">
-                      <span>
-                        <strong>{t("Notifications")}</strong>
-                        <small>
-                          {unreadNotificationRows} {t("unread notifications")}
-                        </small>
-                      </span>
-                      <button
-                        type="button"
-                        disabled={!unreadNotificationRows}
-                        onClick={() => {
-                          void markNotificationsRead();
-                        }}
-                      >
-                        {t("Mark all as read")}
-                      </button>
-                    </div>
-                    <div className="notification-list">
-                      {notificationRows.length ? (
-                        notificationRows.map((row) => {
-                          const { item } = row;
-                          const text = item.entityType === "SupportTicket" ? supportRowText(row, (key) => supportLabel(key, language)) : { title: item.title, detail: item.detail };
-                          return (
-                            <button key={row.key} type="button" className={row.isRead ? "notification-item" : "notification-item unread"} onClick={() => openNotification(row)}>
-                              <span className={`notification-icon ${item.kind === "MATERIAL_RECEIVED" ? "material" : ""}`}>
-                                <Icon name={item.kind === "MATERIAL_RECEIVED" ? "package" : "bell"} />
-                              </span>
-                              <span>
-                                <strong>{text.title}</strong>
-                                <small>{text.detail}</small>
-                                <time>
-                                  {new Intl.DateTimeFormat(language === "TH" ? "th-TH" : language === "JP" ? "ja-JP" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(
-                                    new Date(item.createdAt),
-                                  )}
-                                </time>
-                              </span>
-                            </button>
-                          );
-                        })
-                      ) : (
-                        <div className="notification-empty">
-                          <Icon name="checkCircle" />
-                          <span>{t("No new notifications")}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            </div>
+            <TopbarIsland
+              sidebarCollapsed={sidebarCollapsed}
+              toggleLabel={t(sidebarCollapsed ? "Expand navigation" : "Collapse navigation")}
+              onToggleSidebar={() => setSidebarCollapsed((value) => !value)}
+              language={language}
+              languages={LANGUAGES}
+              languageLabel={t("Language")}
+              onLanguageChange={setLanguage}
+              helpLabel={t("Nav.help")}
+              manualLabel={employeeManualLabel(language)}
+              guidesLabel={t("Guide.open")}
+              copyLinkLabel={t("Copy link")}
+              reportProblemLabel={supportLabel("Report a problem", language)}
+              issuesLabel={t("Report & Track Issues")}
+              downloadsLabel={menuAccessAllows("downloads", bootstrap.restrictedMenuViews) ? t("Download Center") : undefined}
+              onOpenManual={() => {
+                void setView("manual");
+              }}
+              onOpenGuides={() => setGuideOpen(true)}
+              onCopyLink={() => {
+                if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+                  void navigator.clipboard.writeText(window.location.href).then(
+                    () => setToast(t("Link copied")),
+                    () => setToast(t("Link copy failed")),
+                  );
+                }
+              }}
+              onReportProblem={() => setSupportCreate(true)}
+              onOpenIssues={() => {
+                void openSupport(null);
+              }}
+              onOpenDownloads={
+                menuAccessAllows("downloads", bootstrap.restrictedMenuViews)
+                  ? () => {
+                      void setView("downloads");
+                    }
+                  : undefined
+              }
+              notificationsLabel={t("Notifications")}
+              unreadCount={unreadNotificationRows}
+              unreadLabel={t("unread notifications")}
+              markAllReadLabel={t("Mark all as read")}
+              emptyNotificationsLabel={t("No new notifications")}
+              notifications={notificationRows.map((row) => {
+                const { item } = row;
+                const text = item.entityType === "SupportTicket" ? supportRowText(row, (key) => supportLabel(key, language)) : { title: item.title, detail: item.detail };
+                return {
+                  key: row.key,
+                  title: text.title,
+                  detail: text.detail,
+                  time: new Intl.DateTimeFormat(language === "TH" ? "th-TH" : language === "JP" ? "ja-JP" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.createdAt)),
+                  isRead: row.isRead,
+                  isMaterial: item.kind === "MATERIAL_RECEIVED",
+                };
+              })}
+              onOpenNotifications={() => {
+                void refreshNotifications();
+              }}
+              onMarkAllRead={() => {
+                void markNotificationsRead();
+              }}
+              onSelectNotification={(key) => {
+                const match = notificationRows.find((row) => row.key === key);
+                if (match) void openNotification(match);
+              }}
+            />
           </header>
           {IS_LOCAL_READ_ONLY ? (
             <div className="local-read-only-banner" role="status">

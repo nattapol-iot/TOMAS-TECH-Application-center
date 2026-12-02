@@ -118,5 +118,7 @@ export const TeamActivityScreen = dynamic(() => import("./TeamActivityScreen").t
 // The click-through guides: loaded after the shell, and quiet while loading or if the chunk fails, since no screen depends on them.
 export const GuideLayer = dynamic(() => import("./GuideLayer").then((m) => m.GuideLayer), { loading: () => null });
 export const SidebarUserIsland = dynamic(() => import("../tomas-ui/SidebarUserIsland").then((m) => m.SidebarUserIsland), { loading: () => null });
+export const TopbarIsland = dynamic(() => import("../tomas-ui/TopbarIsland").then((m) => m.TopbarIsland), { loading: () => null });
+export const NavTruncatedLabel = dynamic(() => import("../tomas-ui/NavTruncatedLabel").then((m) => m.NavTruncatedLabel), { loading: () => null });
 // My Work's "My work order" tab: the work queue and its projection load when the tab is first opened.
 export const MyWorkQueue = dynamic(() => import("./WorkQueue").then((m) => m.MyWorkQueue), screen);
