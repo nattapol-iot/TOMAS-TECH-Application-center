@@ -258,16 +258,15 @@ test("a guide is offered only to people who can do the task", () => {
   assert.equal(guideSelector("intake.to.Pending Technical Review"), '[data-guide="intake.to.Pending Technical Review"]');
 });
 
-test("the shell opens the guides from the top bar and loads the layer after first paint", () => {
+test("the shell opens the guides from the sidebar profile menu and loads the layer after first paint", () => {
   assert.match(
     shell,
-    /<button\s+className="btn default sm topbar-guide topbar-wide"\s+type="button"\s+aria-haspopup="dialog"[^>]*onClick=\{\(\) => setGuideOpen\(true\)\}\s*>\s*<Icon name="play" \/>\s*<span className="label">\{t\("Guide\.open"\)\}<\/span>\s*<\/button>/,
+    /<button\s+type="button"\s+role="menuitem"\s+aria-haspopup="dialog"[^>]*onClick=\{\(\) => \{\s*setUserOpen\(false\);\s*setGuideOpen\(true\);\s*\}\}\s*>\s*<Icon name="play" \/>\s*\{t\("Guide\.open"\)\}\s*<\/button>/,
   );
   assert.match(shell, /<GuideLayer\s+view=\{view\}\s+permissions=\{bootstrap\.permissions\}\s+duties=\{guideDuties\}\s+userId=\{bootstrap\.user\.id\}\s+open=\{guideOpen\}/);
-  assert.match(shell, /data-guide="topbar\.report" onClick=\{\(\) => setSupportCreate\(true\)\}/);
-  // On a phone (globals.css ≤640 px) Copy link and Report a problem move into the ? menu; the guide step finds the menu entry there.
-  assert.match(shell, /<CopyLinkButton notify=\{setToast\} className="topbar-compact-only" role="menuitem" onDone=\{\(\) => setHelpOpen\(false\)\} \/>/);
-  assert.match(shell, /className="topbar-compact-only"\s+data-guide="topbar\.report"\s+onClick=\{\(\) => \{\s+setHelpOpen\(false\);\s+setSupportCreate\(true\);/);
+  // Copy link and Report a problem live inside the ? menu; the guide step finds the menu entry there.
+  assert.match(shell, /<CopyLinkButton notify=\{setToast\} role="menuitem" onDone=\{\(\) => setHelpOpen\(false\)\} \/>/);
+  assert.match(shell, /data-guide="topbar\.report"\s+onClick=\{\(\) => \{\s+setHelpOpen\(false\);\s+setSupportCreate\(true\);/);
   const css = read("app/globals.css");
   assert.match(css, /@media \(max-width: 640px\) \{[^@]*\.topbar-wide \{\s*display: none !important;[^@]*\.topbar-compact-only \{\s*display: flex !important;/);
   // The notifications panel hangs from the whole bar on a phone so it stays inside the usable width.
