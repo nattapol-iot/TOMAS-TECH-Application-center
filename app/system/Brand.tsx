@@ -5,15 +5,17 @@ export type BrandTone = "light" | "dark";
 const MARK_SRC = "/brand/tomastc-mark.png";
 
 // The mark only reads in its own colours, so dark surfaces get it on a white disc instead of a white-only variant.
+// The inset is a share of the mark size: CSS percentage padding would resolve against the parent's width.
 const TONES = {
-  light: { markClass: "brand-mark", word: "#0B57A4" },
-  dark: { markClass: "brand-mark brand-mark-disc", word: "#ffffff" },
+  light: { markClass: "brand-mark", inset: 0, word: "#0B57A4" },
+  dark: { markClass: "brand-mark brand-mark-disc", inset: 0.1, word: "#ffffff" },
 } as const;
 
 export function BrandMark({ size = 32, tone = "light", className }: { size?: number; tone?: BrandTone; className?: string }) {
+  const { markClass, inset } = TONES[tone];
   return (
     // eslint-disable-next-line @next/next/no-img-element -- a fixed-size static brand file gains nothing from the image optimizer
-    <img className={`${TONES[tone].markClass} ${className ?? ""}`.trim()} src={MARK_SRC} alt="TOMAS TECH" width={size} height={size} />
+    <img className={`${markClass} ${className ?? ""}`.trim()} src={MARK_SRC} alt="TOMAS TECH" width={size} height={size} style={{ padding: Math.round(size * inset) }} />
   );
 }
 
