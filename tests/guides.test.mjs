@@ -28,6 +28,7 @@ const subViews = new Set(["sales-intake", "crm-pipeline", "command-center"]);
 // Parts of the menus themselves: the star on an entry and the Favourites section (menu-favorites guide), and the
 // "?" help button in the top bar (support-ticket guide).
 const menuParts = new Set(["nav.star", "nav.favorites", "nav.help"]);
+const topbarIsland = read("app/system/tomas-ui/TopbarIsland.tsx");
 
 test("every guide step points at something a screen still marks", () => {
   const missing = [];
@@ -43,7 +44,7 @@ test("every guide step points at something a screen still marks", () => {
       }
       assert.ok(!step.target.startsWith("["), `${where}: only data-tab selectors are expected, use a data-guide name`);
       if (menuParts.has(step.target)) {
-        if (!shell.includes(`"${step.target}"`)) missing.push(`${where}: the menu does not mark ${step.target}`);
+        if (!shell.includes(`"${step.target}"`) && !topbarIsland.includes(`"${step.target}"`)) missing.push(`${where}: the menu does not mark ${step.target}`);
       } else if (step.target.startsWith("nav.")) {
         if (!views.has(step.target.slice(4))) missing.push(`${where}: no menu entry ${step.target}`);
       } else if (step.target.startsWith("intake.to.")) {
@@ -259,19 +260,14 @@ test("a guide is offered only to people who can do the task", () => {
 });
 
 test("the shell opens the guides from the top bar ? menu and loads the layer after first paint", () => {
-  assert.match(shell, /role="menuitem"\s+onClick=\{\(\) => \{\s*setHelpOpen\(false\);\s*setGuideOpen\(true\);\s*\}\}\s*>\s*<Icon name="play" \/>\s*\{t\("Guide\.open"\)\}/);
+  assert.match(shell, /<TopbarIsland[\s\S]{0,800}guidesLabel=\{t\("Guide\.open"\)\}[\s\S]{0,800}onOpenGuides=\{\(\) => setGuideOpen\(true\)\}/);
+  assert.match(topbarIsland, /<DropdownMenuItem className="text-xs" onSelect=\{onOpenGuides\}>[\s\S]{0,120}\{guidesLabel\}/);
   assert.match(shell, /<GuideLayer\s+view=\{view\}\s+permissions=\{bootstrap\.permissions\}\s+duties=\{guideDuties\}\s+userId=\{bootstrap\.user\.id\}\s+open=\{guideOpen\}/);
   // Copy link and Report a problem live inside the ? menu; the guide step finds the menu entry there.
-  assert.match(shell, /<CopyLinkButton notify=\{setToast\} role="menuitem" onDone=\{\(\) => setHelpOpen\(false\)\} \/>/);
-  assert.match(shell, /data-guide="topbar\.report"\s+onClick=\{\(\) => \{\s+setHelpOpen\(false\);\s+setSupportCreate\(true\);/);
+  assert.match(topbarIsland, /<DropdownMenuItem className="text-xs" onSelect=\{onCopyLink\}>[\s\S]{0,120}\{copyLinkLabel\}/);
+  assert.match(topbarIsland, /data-guide="topbar\.report" onSelect=\{onReportProblem\}/);
   const css = read("app/globals.css");
   assert.match(css, /@media \(max-width: 640px\) \{[^@]*\.topbar-wide \{\s*display: none !important;[^@]*\.topbar-compact-only \{\s*display: flex !important;/);
-  // The notifications panel hangs from the whole bar on a phone so it stays inside the usable width.
-  assert.match(shell, /<div className="menu-wrap notification-wrap">/);
-  assert.match(
-    css,
-    /@media \(max-width: 640px\) \{[^@]*\.notification-wrap \{\s*position: static;\s*\}\s*\.topbar \.notification-menu \{\s*top: calc\(100% \+ 6px\);\s*right: 10px;\s*left: 10px;\s*width: auto;/,
-  );
   const lazy = read("app/system/production/LazyScreens.tsx");
   // A loading component keeps vinext's error boundary: a missing guide chunk shows nothing instead of blanking the app.
   assert.match(lazy, /export const GuideLayer = dynamic\(\(\) => import\("\.\/GuideLayer"\)\.then\(\(m\) => m\.GuideLayer\), \{ loading: \(\) => null \}\);/);

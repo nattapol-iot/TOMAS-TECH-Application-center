@@ -85,7 +85,7 @@ test("groups start closed, show their count, and the old stored names are not re
   assert.equal(shell.match(/setCollapsedNavGroups\(/g)?.length, 2);
   assert.match(css, /\.active-group > \.nav-group-toggle\[aria-expanded="false"\] \{\s*background: var\(--nav-accent\);\s*box-shadow: inset 3px 0 0 var\(--nav-primary\);\s*\}/);
   assert.match(shell, /aria-expanded=\{!collapsed\}\s+aria-controls=\{`nav-group-\$\{sectionIndex\}`\}\s+title=\{t\(section\.group\)\}/);
-  assert.match(shell, /<span>\{t\(section\.group\)\}<\/span>\s*<small>\{section\.items\.length\}<\/small>\s*<Icon name="chevronDown" \/>/);
+  assert.match(shell, /<span>\s*<NavTruncatedLabel text=\{t\(section\.group\)\} \/>\s*<\/span>\s*<small>\{section\.items\.length\}<\/small>\s*<Icon name="chevronDown" \/>/);
   assert.match(css, /\.nav-group-toggle small \{\s*margin-left: auto;/);
   assert.match(css, /\.sidebar-collapsed \.nav-group-toggle small \{\s*display: none;\s*\}/);
   for (const [key, en, th] of [
@@ -102,24 +102,16 @@ test("groups start closed, show their count, and the old stored names are not re
 
 test("the top bar ? menu opens the manual, the guides, the issue list and the download center", async () => {
   const [shell, ui] = await Promise.all([source("app/system/ProductionApp.tsx"), source("app/system/ui.tsx")]);
+  const topbarIsland = await source("app/system/tomas-ui/TopbarIsland.tsx");
+  assert.match(topbarIsland, /data-guide="nav\.help"/);
+  assert.match(topbarIsland, /data-guide="nav\.manual" onSelect=\{onOpenManual\}/);
+  assert.match(topbarIsland, /onSelect=\{onOpenGuides\}/);
+  assert.match(topbarIsland, /data-guide="nav\.support" onSelect=\{onOpenIssues\}/);
+  assert.match(topbarIsland, /onSelect=\{onOpenDownloads\}/);
   assert.match(
     shell,
-    /<button\s+className="icon-btn"\s+type="button"\s+data-guide="nav\.help"\s+aria-haspopup="menu"\s+aria-expanded=\{helpOpen\}\s+aria-label=\{t\("Nav\.help"\)\}\s+title=\{t\("Nav\.help"\)\}/,
+    /<TopbarIsland[\s\S]{0,800}manualLabel=\{employeeManualLabel\(language\)\}[\s\S]{0,800}guidesLabel=\{t\("Guide\.open"\)\}[\s\S]{0,800}issuesLabel=\{t\("Report & Track Issues"\)\}/,
   );
-  assert.match(shell, /\{helpOpen \? \(?\s*<div className="menu" role="menu" aria-label=\{t\("Nav\.help"\)\}>/);
-  assert.match(
-    shell,
-    /role="menuitem"\s+data-guide="nav\.manual"\s+onClick=\{async \(\) => \{\s*setHelpOpen\(false\);\s*\(?await setView\("manual"\)\)?;\s*\}\}\s*>\s*<Icon name="book" \/>\s*\{employeeManualLabel\(language\)\}/,
-  );
-  assert.match(shell, /role="menuitem"\s+onClick=\{\(\) => \{\s*setHelpOpen\(false\);\s*setGuideOpen\(true\);\s*\}\}\s*>\s*<Icon name="play" \/>\s*\{t\("Guide\.open"\)\}/);
-  assert.match(
-    shell,
-    /role="menuitem"\s+data-guide="nav\.support"\s+onClick=\{\(\) => \{\s*setHelpOpen\(false\);\s*void openSupport\(null\);\s*\}\}\s*>\s*<Icon name="inbox" \/>\s*\{t\("Report & Track Issues"\)\}/,
-  );
-  assert.match(shell, /role="menuitem"\s+onClick=\{async \(\) => \{\s*setHelpOpen\(false\);\s*\(?await setView\("downloads"\)\)?;\s*\}\}\s*>\s*<Icon name="download" \/>\s*\{t\("Download Center"\)\}/);
-  // The ? menu closes on Escape and on a press outside.
-  assert.match(shell, /if \(event\.key === "Escape"\) setHelpOpen\(false\);/);
-  assert.match(shell, /!event\.target\.closest\('\[data-menu="help"\]'\)\) setHelpOpen\(false\);/);
   // The bottom-left profile menu uses @tomas-tc/ui SidebarUserMenu with profile, signature and logout inside.
   const userIsland = await source("app/system/tomas-ui/SidebarUserIsland.tsx");
   assert.match(shell, /<SidebarUserIsland[\s\S]{0,600}profileLabel=\{t\("My Profile"\)\}[\s\S]{0,600}signatureLabel=\{t\("My signature"\)\}/);

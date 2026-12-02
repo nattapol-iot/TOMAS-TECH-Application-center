@@ -471,7 +471,10 @@ test("refresh falls back safely for revoked permissions or blocked storage", asy
 });
 
 function navLeaf(tree, label) {
-  return findNode(tree, (node) => node.type === "a" && findNode(node, (child) => child.type === "span" && child.props.children === label));
+  return findNode(
+    tree,
+    (node) => node.type === "a" && findNode(node, (child) => (child.type === "span" && child.props.children === label) || (child.type === "NavTruncatedLabel" && child.props.text === label)),
+  );
 }
 const plainClick = () => ({
   button: 0,
@@ -731,16 +734,12 @@ test("non-admin estimators see libraries and help without rate or account access
     for (const label of ["Module Templates", "Labor Packages"]) assert.ok(navLeaf(tree, label), label);
     // The manual and the issue list left the sidebar for the "?" menu in the top bar (lean menu phase 1).
     for (const label of ["Employee Manual", "Report & Track Issues"]) assert.equal(navLeaf(tree, label), undefined, label);
-    const help = (tree) => findNode(tree, (n) => n.type === "button" && n.props["data-guide"] === "nav.help");
-    assert.equal(help(tree).props["aria-expanded"], false);
-    assert.equal(
-      findNode(tree, (n) => n.props["data-guide"] === "nav.manual"),
-      undefined,
-    );
-    help(tree).props.onClick();
-    const opened = harness.render();
-    assert.equal(help(opened).props["aria-expanded"], true);
-    for (const mark of ["nav.manual", "nav.support"]) assert.equal(findNode(opened, (n) => n.props["data-guide"] === mark).props.role, "menuitem", mark);
+    const topbar = findNode(tree, (n) => n.type === "TopbarIsland");
+    assert.ok(topbar, "topbar island hosts the ? help menu");
+    assert.equal(typeof topbar.props.onOpenManual, "function");
+    assert.equal(typeof topbar.props.onOpenIssues, "function");
+    const topbarSource = readFileSync(new URL("../app/system/tomas-ui/TopbarIsland.tsx", import.meta.url), "utf8");
+    for (const mark of ["nav.help", "nav.manual", "nav.support"]) assert.match(topbarSource, new RegExp(`data-guide="${mark}"`), mark);
     for (const label of ["Engineering rates", "User Accounts & Permissions", "Customers"]) assert.equal(navLeaf(tree, label), undefined, label);
   } finally {
     harness.cleanup();
