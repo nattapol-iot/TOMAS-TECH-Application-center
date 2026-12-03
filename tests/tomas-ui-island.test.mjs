@@ -54,6 +54,11 @@ test("the built island: every rule under .tui, no @layer left, the package's uti
   result.root.walkAtRules("layer", () => (layers += 1));
   assert.equal(layers, 0, "unlayered, so the app's unlayered rules cannot win over the package's");
   assert.ok(selectors.includes(".tui .bg-primary"), "the package's classes were scanned");
+  // The shared top bar, sidebar and library pages pass layout classes to the actual TomasUi host.
+  for (const utility of ["flex", "w-full", "items-center", "min-w-0", "mt-auto", "inline-flex", "grid", "gap-3"]) {
+    assert.ok(selectors.includes(`.tui.${utility}`), `${utility} must also work when set on the island host`);
+  }
+  assert.ok(!selectors.includes(".tui.btn") && !selectors.includes(".tui.panel"), "legacy classes stay outside the island");
   assert.ok(!selectors.some((selector) => /\.tui \.(btn|panel)\b/.test(selector)), "the old screens' class names are not scanned");
   // Any other file passes through the plugin unchanged.
   const other = await postcss([tomasUiScope()]).process("button { color: red }\n:root { --x: 1 }", { from: "/app/globals.css" });

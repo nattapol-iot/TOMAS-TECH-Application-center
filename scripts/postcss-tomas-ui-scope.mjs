@@ -12,6 +12,7 @@
 export const TOMAS_UI_ROOT = ".tui";
 const ISLAND = /tomas-ui-island\.css$/;
 const ROOTS = /^(?::root|:host|html|body)(?![\w-])/;
+const STANDALONE_CLASS = /^\.(?:[\w-]|\\[^\s])+$/;
 const KEEP = new Set(["keyframes", "-webkit-keyframes", "property", "font-face", "page", "counter-style"]);
 
 /** One selector of a list, under the island root. */
@@ -62,6 +63,23 @@ export default function tomasUiScope(options = {}) {
     OnceExit(root) {
       const file = root.source?.input?.file ?? "";
       if (!match.test(file.replace(/\\/g, "/"))) return;
+      root.walkRules((rule) => {
+        if (insideKept(rule)) return;
+        let inUtilities = false;
+        for (let parent = rule.parent; parent; parent = parent.parent) {
+          if (parent.type === "atrule" && parent.name === "layer" && parent.params === "utilities") {
+            inUtilities = true;
+            break;
+          }
+        }
+        const scoped = new Set();
+        for (const selector of splitSelectors(rule.selector)) {
+          scoped.add(scopeSelector(selector));
+          // TomasUi accepts utility classes on its host, in addition to the children inside the island.
+          if (inUtilities && STANDALONE_CLASS.test(selector)) scoped.add(`${TOMAS_UI_ROOT}${selector}`);
+        }
+        rule.selector = [...scoped].join(",\n");
+      });
       // Unwrap from the inside out so nested layers keep their order.
       const layers = [];
       root.walkAtRules("layer", (rule) => {
@@ -71,11 +89,6 @@ export default function tomasUiScope(options = {}) {
         if (rule.nodes && rule.nodes.length) rule.replaceWith(rule.nodes);
         else rule.remove();
       }
-      root.walkRules((rule) => {
-        if (insideKept(rule)) return;
-        const scoped = [...new Set(splitSelectors(rule.selector).map(scopeSelector))];
-        rule.selector = scoped.join(",\n");
-      });
     },
   };
 }

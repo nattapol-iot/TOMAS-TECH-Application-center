@@ -40,7 +40,7 @@ import { useEndpoint } from "./material-endpoint";
 import { DateInput } from "../DateInput";
 import { SearchSelect } from "./SearchSelect";
 import type { QuotationLineOption } from "../tomas-ui/PrQuotationPicker";
-import "./purchase-request-quotations.css";
+import "./purchase-request-editor.css";
 
 const PrQuotationPicker = lazy(() => import("../tomas-ui/PrQuotationPicker"));
 
@@ -861,7 +861,7 @@ export function PurchaseRequestEditor({
             </Suspense>
           ) : null}
           {rows.length ? (
-            <div className="table-wrap tall" data-guide="pr.lines" ref={sheet}>
+            <div className="table-wrap tall" data-guide="pr.lines" role="region" aria-label={t("รายการที่ซื้อ")} ref={sheet}>
               <table className={`pr-plan-table${showForm ? " with-form" : ""}${qtRequired ? " with-qt" : ""}`}>
                 {/* An ERP line grid: fixed columns, the description takes what is left, and a control fills its cell. */}
                 <colgroup>
