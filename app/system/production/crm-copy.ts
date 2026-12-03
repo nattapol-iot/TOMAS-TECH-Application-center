@@ -489,6 +489,12 @@ export const CRM_COPY: Record<string, { en: string; th: string; jp: string }> = 
     ["CRM.customerFollowup", "Linked sales opportunity (CRM)", "โอกาสขายที่เชื่อม (CRM)", "関連する商談（CRM）"],
     ["CRM.openFollowup", "Open sales and follow-up", "เปิดงานขายและติดตามลูกค้า", "営業・フォローアップを開く"],
     [
+      "CRM.opportunityMenuRestricted",
+      "Your team and level cannot open the Sales Opportunities menu. Ask an access administrator to check the menu settings.",
+      "ทีมและ Level ของคุณเปิดเมนูโอกาสขายไม่ได้ ให้ผู้ดูแลตรวจการตั้งค่าการเข้าถึงเมนู",
+      "所属チームとレベルでは商談メニューを開けません。アクセス管理者に設定の確認を依頼してください。",
+    ],
+    [
       "CRM.linkUnavailable",
       "This inquiry has an opportunity that you cannot access. Contact the sales owner.",
       "Inquiry นี้เชื่อม Opportunity แล้ว แต่คุณไม่มีสิทธิ์เข้าถึง · ติดต่อเจ้าของงานขาย",

@@ -508,7 +508,11 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
   }, [bootstrap, view]);
   const openCrmOpportunity = useCallback(
     (id: number) => {
-      if (!bootstrap?.permissions.includes("crm.read") || !menuAccessAllows("crm-opportunities", bootstrap.restrictedMenuViews)) return;
+      if (!bootstrap?.permissions.includes("crm.read")) return;
+      if (!menuAccessAllows("crm-opportunities", bootstrap.restrictedMenuViews)) {
+        setToast("MenuAccess.denied");
+        return;
+      }
       setCrmOpportunityId(id);
       setViewState("crm-opportunities");
     },

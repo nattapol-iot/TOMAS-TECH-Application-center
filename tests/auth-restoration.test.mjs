@@ -656,6 +656,42 @@ test("a team and level restriction removes a menu and blocks its bookmarked proj
   }
 });
 
+test("an Inquiry's linked opportunity opens for its audience and explains a restricted CRM menu", async (t) => {
+  for (const restricted of [false, true]) {
+    await t.test(restricted ? "restricted team and level" : "allowed team and level", async () => {
+      const harness = createHarness({
+        mode: "team-test",
+        hash: "#/inquiries/42",
+        loadBootstrap: async () => ({
+          ...bootstrap,
+          permissions: ["inquiry.read", "crm.read"],
+          restrictedMenuViews: restricted ? ["crm-opportunities"] : [],
+        }),
+      });
+      try {
+        harness.render();
+        harness.runMountEffects();
+        await new Promise((resolve) => setImmediate(resolve));
+        const inquiry = findNode(harness.render(), (node) => node.type === "ProductionInquiries");
+        assert.ok(inquiry);
+        inquiry.props.openOpportunity(55);
+        const tree = harness.render();
+        const crm = findNode(tree, (node) => node.type === "CrmScreen");
+        if (restricted) {
+          assert.equal(crm, undefined);
+          assert.ok(findNode(tree, (node) => node.type === "ProductionInquiries"));
+          assert.equal(findNode(tree, (node) => node.type === "Toast")?.props.message, "MenuAccess.denied");
+        } else {
+          assert.equal(crm?.props.preferredOpportunityId, 55);
+          assert.equal(crm?.props.view, "crm-opportunities");
+        }
+      } finally {
+        harness.cleanup();
+      }
+    });
+  }
+});
+
 test("a project issue link brings the project ID to Punchlist and requires schedule access", async (t) => {
   for (const canRead of [true, false]) {
     await t.test(canRead ? "reader" : "no schedule access", async () => {
