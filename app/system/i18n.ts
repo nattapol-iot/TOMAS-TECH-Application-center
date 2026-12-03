@@ -13,6 +13,7 @@ import { createContext, useContext } from "react";
 import { ESTIMATE_WORKSPACE_COPY } from "./estimate-workspace-copy";
 import { SITE_VISIT_COPY } from "./site-visit-copy";
 import { OPERATIONS_WORKSPACE_COPY } from "./operations-workspace-copy";
+import { PURCHASE_QUOTATION_COPY } from "./production/purchase-quotation-copy";
 import { REMAINING_WORKSPACE_COPY } from "./remaining-workspace-copy";
 import { INPUT_HINTS_COPY } from "./input-hints-copy";
 import { FINAL_WORKSPACE_COPY } from "./final-workspace-copy";
@@ -2726,6 +2727,7 @@ export const DICTIONARY: Record<string, Entry> = {
   ...ESTIMATE_WORKSPACE_COPY,
   ...SITE_VISIT_COPY,
   ...OPERATIONS_WORKSPACE_COPY,
+  ...PURCHASE_QUOTATION_COPY,
   ...REMAINING_WORKSPACE_COPY,
   ...INPUT_HINTS_COPY,
   ...FINAL_WORKSPACE_COPY,

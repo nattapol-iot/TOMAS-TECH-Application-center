@@ -122,29 +122,35 @@ test("the PR sheet takes many items and sends the PR in one press (owner 2026-11
   assert.ok(editor.includes(String.raw`if (!/[\t\n]/.test(pasted.trim())) return;`));
   assert.match(editor, /const grid = \{ onKeyDown: moveDown, onPaste: pasteCells \};/);
   // Text fields, quantity, price and remark, plus the PR-Form's text fields and need-by date (migration 115).
-  assert.equal((editor.match(/<input \{\.\.\.grid\}/g) ?? []).length, 6);
+  assert.equal((editor.match(/<input\s+\{\.\.\.grid\}/g) ?? []).length, 6);
   // Blank rows are added in bulk and are not part of the PR: checks, budget, totals and the request body leave them out.
   assert.match(editor, /onClick=\{\(\) => addUnplanned\(10\)\}/);
   assert.match(editor, /const live = useMemo\(\(\) => rows\.filter\(\(row\) => !isBlankPrRow\(row\)\), \[rows\]\);/);
   assert.match(editor, /draftIssues\(live, lines, modules\)/);
   assert.match(editor, /lines: payloadLines\(live\)/);
   // One press saves the draft and submits it with the row version the save returned; a failed submit leaves the draft and says so.
-  assert.match(editor, /await apiRequest\(`\/api\/v1\/purchase-requisitions\/\$\{saved\.id\}\/submit`, \{ method: "POST", body: JSON\.stringify\(\{ rowVersion: saved\.rowVersion,/);
+  assert.match(editor, /await apiRequest\(`\/api\/v1\/purchase-requisitions\/\$\{saved\.id\}\/submit`,\s*\{\s*method: "POST",\s*body: JSON\.stringify\(\{\s*rowVersion: saved\.rowVersion,/);
   assert.match(editor, /onCreated\(\{ number: saved\.number, submitted: false, submitError:/);
-  assert.match(editor, /data-guide="pr\.submit" disabled=\{busy \|\| !selected\.length \|\| issues\.size > 0 \|\| needsReason\} onClick=\{\(\) => \{ void submit\(true\); \}\}/);
-  assert.match(editor, /onClick=\{\(\) => \{ void submit\(false\); \}\}><LocalizedText text=\{"Save Draft"\} \/>/);
+  assert.match(
+    editor,
+    /data-guide="pr\.submit"\s+disabled=\{busy \|\| !selected\.length \|\| issues\.size > 0 \|\| needsReason \|\| !quotationReady \|\| needsQuotation\.size > 0\}\s+onClick=\{\(\) => \{\s*void submit\(true\);\s*\}\}/,
+  );
+  assert.match(editor, /onClick=\{\(\) => \{\s*void submit\(false\);\s*\}\}[^>]*>\s*<LocalizedText text=\{"Save Draft"\} \/>/);
   assert.match(material, /saved\.submitted \? uiText\("ส่งขออนุมัติแล้ว"\)/);
 });
 
 test("the PR sheet's lines are an ERP grid: fixed columns, controls filling their cells, framed (owner 2026-11-19)", () => {
   const skin = read("app/system/production/pegasus-skin.css");
   // Twelve columns; only the description (0) takes what is left, so the table never grows past its frame on its own.
-  assert.ok(editor.includes("<colgroup>{[84, 120, 130, 0, 84, 130, 92, 54, 104, 110, ...(showForm ? [110, 110, 150, 140, 150] : []), 110, 128].map"));
+  assert.match(
+    editor,
+    /<colgroup>\s*\{\[84, 120, 130, 0, \.\.\.\(qtRequired \? \[145\] : \[\]\), 84, 130, 92, 54, 104, 110, \.\.\.\(showForm \? \[110, 110, 150, 140, 150\] : \[\]\), 110, 128\]\.map/,
+  );
   assert.ok(skin.includes(".pg-skin .pr-plan-table { table-layout: fixed; min-width: 1326px; border-collapse: collapse; }"));
   assert.match(skin, /\.pg-skin \.pr-plan-table td\.pg-in :is\(input, select\) \{ display: block; width: 100%;/);
   // No inline widths on the controls any more: the column decides.
-  assert.doesNotMatch(editor, /<input \{\.\.\.grid\} style=/);
-  assert.match(editor, /<td className="pg-in num"><div className="pg-qty">/);
+  assert.doesNotMatch(editor, /<input\s+\{\.\.\.grid\}\s+style=/);
+  assert.match(editor, /<td className="pg-in num">\s*<div className="pg-qty">/);
   // The sheet's blocks keep one gap, and its tables are framed.
   assert.match(skin, /\.pg-skin \.panel-body:not\(\.flush\) > \* \+ \* \{ margin-top: 12px; \}/);
   assert.match(skin, /\.pg-skin \.panel-body:not\(\.flush\) > \.table-wrap \{ border: 1px solid var\(--pg-divider\); border-radius: 8px;/);
@@ -174,11 +180,11 @@ test("a new PR starts empty; the estimate is a reference to pull from, and price
   assert.ok(editor.includes("onClick={() => pull([line])}"));
   assert.ok(editor.includes("onClick={() => pull(pullable)}"));
   // Every cell of a row can be typed over; a row from the estimate then buys something in that line's place.
-  assert.ok(editor.includes("afterEdit({ ...row, ...patch }, row.bomLineId === null ? undefined : lines.get(row.bomLineId), ITEM_FIELDS.some((field) => field in patch))"));
+  assert.match(editor, /afterEdit\(\s*\{ \.\.\.row, \.\.\.patch \},\s*row\.bomLineId === null \? undefined : lines\.get\(row\.bomLineId\),\s*ITEM_FIELDS\.some\(\(field\) => field in patch\),?\s*\)/);
   assert.ok(!editor.includes("disabled={!row.selected}"));
   assert.ok(!editor.includes('type="checkbox"'));
   // A row with no module yet is asked for one, and is not shown as a budget overrun meanwhile.
-  assert.ok(editor.includes("moduleStatus(live.filter((row) => modules.some((name) => name.toLocaleLowerCase() === row.module.toLocaleLowerCase()))"));
+  assert.match(editor, /moduleStatus\(\s*live\.filter\(\(row\) => modules\.some\(\(name\) => name\.toLocaleLowerCase\(\) === row\.module\.toLocaleLowerCase\(\)\)\)/);
   // The price is an approximate one, in the sheet and on the PR.
   assert.ok(editor.includes('<LocalizedText text={"ราคาประมาณ"} />'));
   assert.ok(editor.includes('<LocalizedText text={"ยอดขอซื้อ (ประมาณ)"} />'));
@@ -189,14 +195,14 @@ test("a new PR starts empty; the estimate is a reference to pull from, and price
 test("a row is added from inside the PR sheet's table: + on a row, and an add-row line under the last one (owner 2026-11-20)", () => {
   const skin = read("app/system/production/pegasus-skin.css");
   // The + opens an empty row under its own row, in that row's module, and puts the cursor in it.
-  assert.ok(editor.includes('aria-label={t("แทรกแถวใต้แถวนี้")} onClick={() => insertBelow(row)}><Icon name="plus" /></button>'));
+  assert.match(editor, /aria-label=\{t\("แทรกแถวใต้แถวนี้"\)\}\s+onClick=\{\(\) => insertBelow\(row\)\}\s*>\s*<Icon name="plus" \/>\s*<\/button>/);
   assert.ok(editor.includes("insertBlankPrRow(rows, row.key, module ?? (row.module || onlyModule), String(Date.now()))"));
   assert.ok(editor.includes("focusRow(next.key);"));
   // Add and remove keep their place on every row; the way back to the estimate's item comes after them.
-  assert.ok(editor.indexOf("insertBelow(row)}>") < editor.indexOf('rowAction("trash"') && editor.indexOf('rowAction("trash"') < editor.indexOf('rowAction("refresh"'));
+  assert.ok(editor.indexOf("onClick={() => insertBelow(row)}") < editor.indexOf('rowAction("trash"') && editor.indexOf('rowAction("trash"') < editor.indexOf('rowAction("refresh"'));
   assert.ok(skin.includes(".pg-skin .pr-plan-table td.pg-acts { width: auto; padding: 4px 0 0 3px; text-align: left; white-space: nowrap; }"));
   // The add-row line is the table's foot, so Enter on the last row still finds no row under it and opens one.
-  assert.ok(editor.includes('<tfoot><tr><td colSpan={showForm ? 17 : 12}><button className="pr-add-line" type="button" onClick={() => addUnplanned(1)}>'));
+  assert.match(editor, /<tfoot>\s*<tr>\s*<td colSpan=\{\(showForm \? 17 : 12\) \+ Number\(qtRequired\)\}>\s*<button className="pr-add-line" type="button" onClick=\{\(\) => addUnplanned\(1\)\}>/);
   assert.ok(skin.includes(".pg-skin .pr-add-line {"));
   const copy = read("app/system/production/historical-pr-copy.ts");
   assert.ok(copy.includes('"en": "Add a row below"') && copy.includes('"jp": "下に行を追加"'));

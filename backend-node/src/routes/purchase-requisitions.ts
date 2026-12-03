@@ -40,6 +40,7 @@ import {
   type ErpRequest,
   erpRequestArguments,
   isFinalErpStatus,
+  isPlaceholder,
   localStatusFor,
   newErpRef,
   suggestDepartment,
@@ -55,6 +56,7 @@ import {
   type RequestListMode,
 } from "../erp-request-list.js";
 import { demandProjectScope, isProjectElevated } from "../project-scope.js";
+import { listProjectQuotationLines, quotationLinkProblem, readStoredQuotationLineIds, validQuotationLineId } from "../erp-pr-quotations.js";
 import { notifyUsers } from "../site-visit-common.js";
 import type { CurrentUser } from "../types.js";
 import type { CurrentUserService } from "../users.js";
@@ -161,6 +163,11 @@ function parseLineForm(body: Record<string, unknown>): PrLineForm {
   };
 }
 
+function parseQuotationLineIds(value: unknown): number[] {
+  if (!Array.isArray(value) || !value.every(validQuotationLineId)) throw new ApiError(400, "validation_failed", "Invalid QT line IDs.");
+  return [...new Set(value)];
+}
+
 /** A rejected field names its line: with a thousand lines, "Quantity is outside the supported range" alone is no help. */
 function parseLines(value: unknown): PrLineInput[] {
   if (!Array.isArray(value) || !value.length) throw new ApiError(400, "validation_failed", "At least one line is required.");
@@ -185,6 +192,7 @@ function parseLines(value: unknown): PrLineInput[] {
         supplierId: absent(body.supplierId) ? null : requiredInteger(body.supplierId, "Supplier", 1),
         remark: optionalBodyText(body.remark, 20_000, "Remark"),
         form: parseLineForm(body),
+        ...(body.quotationLineIds === undefined ? {} : { quotationLineIds: parseQuotationLineIds(body.quotationLineIds) }),
       };
     } catch (error) {
       if (error instanceof ApiError) throw new ApiError(error.statusCode, error.code, `Line ${index + 1}: ${error.message}`, { line: index + 1 });
@@ -307,17 +315,17 @@ async function insertLines(transaction: TransactionType, prId: number, bomId: nu
   request.input("bom", sql.BigInt, bomId);
   request.input("lines", sql.NVarChar(sql.MAX), JSON.stringify(lines.map((line, order) => ({ ...line, order }))));
   await request.query(`INSERT INTO dbo.mat_pr_lines(pr_id,bom_id,bom_line_id,item_id,item_code,part_no,description,brand,supplier_id,qty,unit,unit_price,est_qty,est_unit_cost,
-      price_source,stock_snapshot,is_unplanned,buy_despite_stock,remark,line_type,budget_module,covered_qty,material,treatment,detail,qty_per_set,need_by,attachment_url)
+      price_source,stock_snapshot,is_unplanned,buy_despite_stock,remark,line_type,budget_module,covered_qty,material,treatment,detail,qty_per_set,need_by,attachment_url,quotation_line_ids_json)
     SELECT @pr,@bom,j.bom_line_id,j.item_id,j.item_code,j.part_no,j.description,j.brand,j.supplier_id,j.qty,j.unit,j.unit_price,j.est_qty,j.est_unit_cost,
       j.price_source,0,CASE WHEN j.line_type=N'Unplanned' THEN 1 ELSE 0 END,0,j.remark,j.line_type,j.budget_module,j.covered_qty,
-      j.material,j.treatment,j.detail,j.qty_per_set,j.need_by,j.attachment_url
+      j.material,j.treatment,j.detail,j.qty_per_set,j.need_by,j.attachment_url,j.quotation_line_ids
     FROM OPENJSON(@lines) WITH (ord int '$.order', bom_line_id bigint '$.bomLineId', item_id bigint '$.itemId', item_code nvarchar(100) '$.itemCode',
       part_no nvarchar(200) '$.partNumber', description nvarchar(500) '$.description', brand nvarchar(200) '$.brand', supplier_id bigint '$.supplierId',
       qty decimal(19,4) '$.quantity', unit nvarchar(50) '$.unit', unit_price decimal(19,4) '$.unitPrice', est_qty decimal(19,4) '$.estimatedQuantity',
       est_unit_cost decimal(19,4) '$.estimatedUnitCost', price_source nvarchar(100) '$.priceSource', remark nvarchar(max) '$.remark', line_type nvarchar(20) '$.lineType',
       budget_module nvarchar(200) '$.budgetModule', covered_qty decimal(19,4) '$.coveredQuantity', material nvarchar(200) '$.form.material',
       treatment nvarchar(200) '$.form.treatment', detail nvarchar(500) '$.form.detail', qty_per_set decimal(19,4) '$.form.quantityPerSet', need_by date '$.form.needBy',
-      attachment_url nvarchar(500) '$.form.attachmentUrl') j ORDER BY j.ord;`);
+      attachment_url nvarchar(500) '$.form.attachmentUrl', quotation_line_ids nvarchar(max) '$.quotationLineIds' AS JSON) j ORDER BY j.ord;`);
   const placed = lines.flatMap((line, order) => (line.form?.parentIndex === null || line.form?.parentIndex === undefined ? [] : [{ order, parent: line.form.parentIndex }]));
   if (!placed.length) return;
   const parts = new sql.Request(transaction);
@@ -559,6 +567,9 @@ export function registerPurchaseRequisitionRoutes(
   // What an approved request becomes in the ERP: one PR (off, as since 2026-10-28), a sheet its requester uploads to the
   // project's Request List (excel), or Request List lines sent by tool. A request already sent as a PR stays a PR.
   const requestList: RequestListMode = config.pegasusRequestList ?? "off";
+  const loadQuotationLines = (subject: string, projectNo: string) =>
+    erp && requestList === "off" && projectNo && !isPlaceholder(projectNo) ? listProjectQuotationLines(erp.gateway, subject, projectNo) : Promise.resolve({ ok: true as const, data: [] });
+  const quotationLookupError = (failure: ErpFailure) => new ApiError(failure.kind === "validation" ? 422 : 503, "erp_quotation_lookup_failed", describeErpFailure(failure));
   /** Gives each line its key in the ERP (<external_ref>-<n>, in line order). The sheet for the Request List and the add call both carry it. */
   const assignLineRefs = (prId: number, ref: string) =>
     database.query(
@@ -687,7 +698,7 @@ export function registerPurchaseRequisitionRoutes(
       `SELECT p.project_no,p.name project_name,b.bom_no,u.drawing_no,u.unit_name FROM dbo.mat_prs pr INNER JOIN dbo.projects p ON p.id=pr.project_id
         INNER JOIN dbo.boms b ON b.id=pr.bom_id LEFT JOIN dbo.project_purchase_units u ON u.id=pr.unit_id WHERE pr.id=@id;
       SELECT l.line_type,l.item_code,l.part_no,l.description,l.brand,l.qty,l.unit,l.unit_price,l.remark,l.budget_module,COALESCE(bi.item_code,ci.item_code,bl.description) original_code,
-        CASE WHEN bl.section_code=N'${OUTSOURCE_SECTION}' THEN 1 ELSE 0 END outsource,l.material,l.treatment,l.detail,CONVERT(char(10),l.need_by,23) need_by,l.attachment_url,
+        CASE WHEN bl.section_code=N'${OUTSOURCE_SECTION}' THEN 1 ELSE 0 END outsource,l.material,l.treatment,l.detail,CONVERT(char(10),l.need_by,23) need_by,l.attachment_url,l.quotation_line_ids_json,
         COALESCE(NULLIF(pl.part_no,N''),pl.item_code,pl.description) part_of
       FROM dbo.mat_pr_lines l LEFT JOIN dbo.bom_lines bl ON bl.id=l.bom_line_id LEFT JOIN dbo.mat_items bi ON bi.id=bl.item_id LEFT JOIN dbo.cost_items ci ON ci.id=bl.estimate_line_id
         LEFT JOIN dbo.mat_pr_lines pl ON pl.id=l.parent_line_id
@@ -716,6 +727,7 @@ export function registerPurchaseRequisitionRoutes(
         need_by: textOrNull(line.need_by),
         part_of: textOrNull(line.part_of),
         attachment_url: textOrNull(line.attachment_url),
+        quotationLineIds: readStoredQuotationLineIds(line.quotation_line_ids_json),
       } satisfies ErpLine & { attachment_url: string | null };
     });
     const problem = erpLineProblem(lines);
@@ -780,7 +792,19 @@ export function registerPurchaseRequisitionRoutes(
       );
       return { sent: true, requestList: true };
     }
-    const args = erpRequestArguments(erpHeader, lines, erp.appBaseUrl);
+    const quotation = await loadQuotationLines(subject, erpHeader.project_no);
+    if (!quotation.ok) {
+      const message = describeErpFailure(quotation);
+      await recordError(prId, message);
+      return { sent: false, kind: quotation.kind, message };
+    }
+    const linksProblem = quotationLinkProblem(lines, quotation.data);
+    if (linksProblem) {
+      await recordError(prId, linksProblem.message);
+      return { sent: false, kind: "validation", message: linksProblem.message };
+    }
+    const directLines = quotation.data.length ? lines : lines.map((line) => ({ ...line, quotationLineIds: [] }));
+    const args = erpRequestArguments(erpHeader, directLines, erp.appBaseUrl);
     const created = await erp.gateway.call<{ created: boolean; request: ErpRequest }>(subject, "purchase_request_create", args);
     if (!created.ok) {
       await recordError(prId, describeErpFailure(created));
@@ -914,7 +938,7 @@ export function registerPurchaseRequisitionRoutes(
       >(`SELECT l.id,l.line_type,l.bom_line_id,l.item_id,l.item_code,l.part_no,l.description,l.brand,l.supplier_id,s.name supplier_name,l.qty,l.unit,l.unit_price,
         l.est_qty,l.est_unit_cost,l.covered_qty,l.budget_module,l.price_source,l.remark,l.line_total,l.estimate_total,l.row_version,
         l.erp_line_ref,l.erp_line_status,l.erp_line_status_label,l.erp_cancelled_reason,l.erp_line_url,
-        l.material,l.treatment,l.detail,l.qty_per_set,CONVERT(char(10),l.need_by,23) need_by,l.attachment_url,l.parent_line_id,
+        l.material,l.treatment,l.detail,l.qty_per_set,CONVERT(char(10),l.need_by,23) need_by,l.attachment_url,l.parent_line_id,l.quotation_line_ids_json,
         bl.section_code,bl.estimate_line_id,COALESCE(bi.item_code,ci.item_code,N'') original_item_code,bl.description original_description,bl.unit original_unit
         FROM dbo.mat_pr_lines l LEFT JOIN dbo.suppliers s ON s.id=l.supplier_id LEFT JOIN dbo.bom_lines bl ON bl.id=l.bom_line_id
         LEFT JOIN dbo.mat_items bi ON bi.id=bl.item_id LEFT JOIN dbo.cost_items ci ON ci.id=bl.estimate_line_id WHERE l.pr_id=@id ORDER BY l.id;
@@ -973,6 +997,7 @@ export function registerPurchaseRequisitionRoutes(
           quantityPerSet: row.qty_per_set === null || row.qty_per_set === undefined ? null : Number(row.qty_per_set),
           needBy: textOrNull(row.need_by),
           attachmentUrl: textOrNull(row.attachment_url),
+          quotationLineIds: readStoredQuotationLineIds(row.quotation_line_ids_json),
           parentLineId: row.parent_line_id === null || row.parent_line_id === undefined ? null : Number(row.parent_line_id),
           erp: {
             lineRef: row.erp_line_ref ?? null,
@@ -1164,6 +1189,19 @@ export function registerPurchaseRequisitionRoutes(
     });
   });
 
+  app.get("/api/v1/purchase-requisitions/quotation-lines", async (request) => {
+    await users.demandPermission(request, "procurement.request");
+    const actor = await users.required(request);
+    const projectId = positiveLong((request.query as { projectId?: string }).projectId, "Project id");
+    await demandProjectScope(database, actor, projectId);
+    const project = (await database.query<{ project_no: string }>("SELECT project_no FROM dbo.projects WHERE id=@id AND deleted_at IS NULL;", (r) => r.input("id", sql.BigInt, projectId)))
+      .recordset[0];
+    if (!project) throw new ApiError(404, "project_not_found", "Project not found.");
+    const result = await loadQuotationLines(actor.entraObjectId, project.project_no);
+    if (!result.ok) throw quotationLookupError(result);
+    return { projectId, lines: result.data };
+  });
+
   app.post("/api/v1/purchase-requisitions/:id/submit", async (request) => {
     await users.demandPermission(request, "procurement.request");
     const actor = await users.required(request);
@@ -1172,11 +1210,40 @@ export function registerPurchaseRequisitionRoutes(
     const version = parseRowVersion(body.rowVersion);
     const comment = optionalBodyText(body.comment, 20_000, "Workflow comment");
     const justification = optionalBodyText(body.justification, 2000, "Reason for going over budget");
-    const submitted = await database.transaction(async (transaction) => {
+    const readDraftForSubmit = async (transaction: TransactionType) => {
       const h = await readHeader(transaction, id);
       await demandProjectScope(database, actor, Number(h.project_id), transaction);
       if (h.status !== "Draft") throw new ApiError(409, "pr_not_draft", `Only a draft requisition can be submitted; this one is '${h.status}'.`);
       if (Number(h.requested_by) !== actor.id && !isProjectElevated(actor)) throw new ApiError(403, "requester_required", "Only the requester can submit this requisition.");
+      if (!h.row_version.equals(version)) throw new ApiError(409, "concurrency_conflict", "This requisition changed. Reload and try again.");
+      return h;
+    };
+    // Read one draft version, then ask the ERP without holding any locks. The submit transaction checks that same version again.
+    if (erp && requestList === "off") {
+      const draft = await database.transaction(async (transaction) => {
+        const header = await readDraftForSubmit(transaction);
+        const query = new sql.Request(transaction);
+        query.input("id", sql.BigInt, id);
+        query.input("project", sql.BigInt, Number(header.project_id));
+        const result = await query.query<Record<string, unknown>>(
+          `SELECT project_no FROM dbo.projects WHERE id=@project AND deleted_at IS NULL;
+           SELECT quotation_line_ids_json FROM dbo.mat_pr_lines WHERE pr_id=@id ORDER BY id;`,
+        );
+        return {
+          requester: Number(header.requested_by),
+          projectNo: String(result.recordsets[0]?.[0]?.project_no ?? ""),
+          lines: (result.recordsets[1] ?? []).map((row) => ({ quotationLineIds: readStoredQuotationLineIds(row.quotation_line_ids_json) })),
+        };
+      });
+      if (draft.projectNo && !isPlaceholder(draft.projectNo)) {
+        const quotation = await loadQuotationLines(await subjectOf(draft.requester), draft.projectNo);
+        if (!quotation.ok) throw quotationLookupError(quotation);
+        const problem = quotationLinkProblem(draft.lines, quotation.data);
+        if (problem) throw new ApiError(422, "erp_quotation_links_required", problem.message, { lines: problem.lines });
+      }
+    }
+    const submitted = await database.transaction(async (transaction) => {
+      const h = await readDraftForSubmit(transaction);
       const countRequest = new sql.Request(transaction);
       countRequest.input("id", sql.BigInt, id);
       if (Number((await countRequest.query<{ count: number }>(`SELECT COUNT(*) count FROM dbo.mat_pr_lines WHERE pr_id=@id;`)).recordset[0]!.count) === 0)

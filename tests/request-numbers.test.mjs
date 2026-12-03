@@ -31,7 +31,7 @@ test("a request over budget is submitted with its requester's reason, which the 
     material = read("app/system/production/MaterialScreens.tsx");
   assert.ok(editor.includes('const overBudget = Boolean(unitBudget?.over) || statuses.some((status) => status.level !== "ok" && status.thisRequest > 0);'));
   // The sheet asks for it and does not send without it; saving a draft needs none.
-  assert.ok(editor.includes('data-guide="pr.submit" disabled={busy || !selected.length || issues.size > 0 || needsReason}'));
+  assert.match(editor, /data-guide="pr\.submit"\s+disabled=\{[^}]*\bneedsReason\b/);
   assert.ok(editor.includes("justification: overBudget ? justification.trim() : undefined"));
   // MaterialScreens.tsx is oxfmt-formatted: the markup is matched with its line breaks folded.
   assert.ok(material.replace(/\s+/g, " ").includes('<strong> <LocalizedText text={"เกินงบ · เหตุผลของผู้ขอ"} /> </strong> {detail.purchaseRequisition.overBudgetReason}'));
