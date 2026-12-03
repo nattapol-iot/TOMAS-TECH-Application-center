@@ -126,6 +126,7 @@ export const REQUIRED_MIGRATIONS: readonly MigrationIdentity[] = [
   { version: 138, fileName: "138_leader_project_manager.sql", name: "Leader as Project Manager" },
   { version: 139, fileName: "139_access_admin.sql", name: "Access admin" },
   { version: 140, fileName: "140_menu_access_rules.sql", name: "Menu access by team and level" },
+  { version: 141, fileName: "141_pr_quotation_line_links.sql", name: "PR quotation line links" },
 ] as const;
 
 export const REQUIRED_SCHEMA_VERSION = REQUIRED_MIGRATIONS.at(-1)!.version;

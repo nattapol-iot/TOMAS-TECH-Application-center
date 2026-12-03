@@ -37,7 +37,7 @@ test("the PR sheet shows the PR-Form's columns on demand and makes a row a part 
   const editor = read("app/system/production/PurchaseRequestEditor.tsx"),
     guides = read("app/system/production/guide-catalog.ts");
   assert.match(editor, /data-guide="pr\.form-fields" aria-pressed=\{showForm\}/);
-  assert.match(editor, /data-guide="pr\.part" aria-pressed=\{Boolean\(parent\)\}/);
+  assert.match(editor, /data-guide="pr\.part"\s+aria-pressed=\{Boolean\(parent\)\}/);
   assert.match(editor, /onClick=\{\(\) => setRows\(togglePart\(rows, row\.key\)\)\}/);
   assert.match(editor, /setRows\(withoutRows\(rows, new Set\(\[row\.key\]\)\)\)/);
   // The catalog is formatted one property per line; the step reads on one line once the line breaks are folded.

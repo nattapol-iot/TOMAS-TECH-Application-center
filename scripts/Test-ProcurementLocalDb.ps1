@@ -70,9 +70,9 @@ try {
     Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-i', $migration)
     Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-i', $fixture)
 
-    Write-Output 'Applying 075 through the latest migration (090 and 096 twice) to the upgraded database.'
+    Write-Output 'Applying migrations 075 through 116 before the rollback checks.'
     $laterMigrations = Get-ChildItem -LiteralPath (Join-Path $repoRoot 'database/migrations') -File |
-        Where-Object { $_.Name -match '^\d{3}_[A-Za-z0-9_]+\.sql$' -and [int]$_.Name.Substring(0, 3) -ge 75 } |
+        Where-Object { $_.Name -match '^\d{3}_[A-Za-z0-9_]+\.sql$' -and [int]$_.Name.Substring(0, 3) -in (75..116) } |
         Sort-Object Name
     foreach ($laterMigration in $laterMigrations) { Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-i', $laterMigration.FullName) }
     Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-i', $erpMigration)
@@ -155,6 +155,14 @@ try {
     Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-i', $disciplineMigration)
     Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-Q', $disciplineCheck)
 
+    # Run newer migrations only after the rollback checks, which refuse to remove older schema under newer changes.
+    $remainingMigrations = Get-ChildItem -LiteralPath (Join-Path $repoRoot 'database/migrations') -File |
+        Where-Object { $_.Name -match '^\d{3}_[A-Za-z0-9_]+\.sql$' -and [int]$_.Name.Substring(0, 3) -gt 116 } |
+        Sort-Object Name
+    foreach ($remainingMigration in $remainingMigrations) { Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-i', $remainingMigration.FullName) }
+    $quotationMigration = Join-Path $repoRoot 'database/migrations/141_pr_quotation_line_links.sql'
+    Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-i', $quotationMigration)
+
     Write-Output 'Checking the PR API on the upgraded database.'
     $env:PROCUREMENT_TEST_SERVER = $serverName
     $env:PROCUREMENT_TEST_DATABASE = $upgradeDatabase
@@ -162,12 +170,12 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Procurement API / SQL integration failed.' }
 
     $freshRunner = Get-Content -LiteralPath 'database/scripts/020_deploy_fresh_database.sql' -Raw
-    if ($freshRunner -match '090_pegasus_erp_purchase_requests\.sql') {
-        Write-Output 'Checking full fresh deployment through 090.'
+    if ($freshRunner -match '141_pr_quotation_line_links\.sql') {
+        Write-Output 'Checking full fresh deployment with the PR quotation links.'
         Invoke-TestSql -SqlArguments @('-i', 'database/scripts/020_deploy_fresh_database.sql', '-v', "DatabaseName=$freshDatabase")
-        Invoke-TestSql -SqlArguments @('-d', $freshDatabase, '-Q', "IF COL_LENGTH(N'dbo.mat_pr_lines',N'line_type') IS NULL OR COLUMNPROPERTY(OBJECT_ID(N'dbo.mat_pr_lines'),N'supplier_id','AllowsNull')<>1 OR OBJECT_ID(N'dbo.CK_mat_pr_lines_line_type',N'C') IS NULL OR OBJECT_ID(N'dbo.FK_mat_po_lines_pr_line',N'F') IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.schema_versions WHERE version=74) OR COL_LENGTH(N'dbo.mat_prs',N'erp_pr_no') IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.schema_versions WHERE version=90) THROW 51999, 'Fresh deployment is missing the 074 or 090 columns, keys or version.', 1;")
+        Invoke-TestSql -SqlArguments @('-d', $freshDatabase, '-Q', "IF COL_LENGTH(N'dbo.mat_pr_lines',N'line_type') IS NULL OR COLUMNPROPERTY(OBJECT_ID(N'dbo.mat_pr_lines'),N'supplier_id','AllowsNull')<>1 OR OBJECT_ID(N'dbo.CK_mat_pr_lines_line_type',N'C') IS NULL OR OBJECT_ID(N'dbo.FK_mat_po_lines_pr_line',N'F') IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.schema_versions WHERE version=74) OR COL_LENGTH(N'dbo.mat_prs',N'erp_pr_no') IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.schema_versions WHERE version=90) OR NOT EXISTS (SELECT 1 FROM dbo.schema_versions WHERE version=141) OR COL_LENGTH(N'dbo.mat_pr_lines',N'quotation_line_ids_json') IS NULL THROW 51999, 'Fresh deployment is missing PR columns, keys or version.', 1;")
     }
-    else { throw '020_deploy_fresh_database.sql does not run 090.' }
+    else { throw '020_deploy_fresh_database.sql does not run 141.' }
     Write-Output 'PASS: private LocalDB upgrade with legacy PRs, repeat application, backfill, keys, line kinds, the ERP link and the PR API.'
 }
 finally {

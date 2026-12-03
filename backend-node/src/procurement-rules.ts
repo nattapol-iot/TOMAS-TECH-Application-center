@@ -2,14 +2,30 @@ import sql from "mssql";
 import type { Transaction as TransactionType } from "mssql";
 import { ApiError } from "./errors.js";
 
-export type BudgetPicture = { approvedBudget: number; actualConsumed: number; openCommitment: number; reservedValue: number;
-  siblingOpenPrValue: number; amount: number; forecastBefore: number; forecastAfter: number; remainingAfter: number; withinBudget: boolean };
+export type BudgetPicture = {
+  approvedBudget: number;
+  actualConsumed: number;
+  openCommitment: number;
+  reservedValue: number;
+  siblingOpenPrValue: number;
+  amount: number;
+  forecastBefore: number;
+  forecastAfter: number;
+  remainingAfter: number;
+  withinBudget: boolean;
+};
 /** "manager": the project's PM decides it in the PM step; "management": it adds the Engineering Manager's step. */
 export type FlagLevel = "manager" | "management";
 export type RuleFlag = { code: string; text: string; level: FlagLevel };
-export type ApprovalStepPlan = { name: string; role: string | null; approver: number | null; rule: string | null; status: "Completed" | "Current" | "Pending";
+export type ApprovalStepPlan = {
+  name: string;
+  role: string | null;
+  approver: number | null;
+  rule: string | null;
+  status: "Completed" | "Current" | "Pending";
   /** A department step the final approver may decide in its place (both steps at once). */
-  finalMayDecide?: boolean };
+  finalMayDecide?: boolean;
+};
 /** The owner's route (migration 097): the head of the requester's department, if it has one, then the final approver. */
 export type ApprovalRoute = { finalApproverId: number; departmentApproverId: number | null; finalMayDecide: boolean };
 export type ModuleBudget = { module: string; budget: number; requestedElsewhere: number; thisRequest: number };
@@ -19,17 +35,67 @@ export type PrLineKind = "Planned" | "Substitute" | "Unplanned";
  * into one set, when it is needed, and a drawing or quotation link. `parentIndex` is the line of the same request this one is a part
  * of, by its place in the request; a part has no parts of its own.
  */
-export type PrLineForm = { material: string | null; treatment: string | null; detail: string | null; quantityPerSet: number | null; needBy: string | null;
-  attachmentUrl: string | null; parentIndex: number | null };
+export type PrLineForm = {
+  material: string | null;
+  treatment: string | null;
+  detail: string | null;
+  quantityPerSet: number | null;
+  needBy: string | null;
+  attachmentUrl: string | null;
+  parentIndex: number | null;
+};
 export const NO_LINE_FORM: PrLineForm = { material: null, treatment: null, detail: null, quantityPerSet: null, needBy: null, attachmentUrl: null, parentIndex: null };
-export type PrLineInput = { lineType: PrLineKind; bomLineId: number | null; module: string | null; itemCode: string | null; partNumber: string | null;
-  description: string | null; brand: string | null; unit: string | null; quantity: number; coveredQuantity: number | null; unitPrice: number;
-  priceSource: string; supplierId: number | null; remark: string | null; form?: PrLineForm };
-export type BomLineForRequest = { id: number; itemId: number | null; itemCode: string; partNumber: string; description: string; brand: string; unit: string;
-  estimatedUnitCost: number; module: string; remaining: number };
-export type PlannedPrLine = { lineType: PrLineKind; bomLineId: number | null; itemId: number | null; itemCode: string; partNumber: string; description: string;
-  brand: string; unit: string; quantity: number; coveredQuantity: number; unitPrice: number; estimatedQuantity: number; estimatedUnitCost: number;
-  budgetModule: string; priceSource: string; supplierId: number | null; remark: string | null; form?: PrLineForm };
+export type PrLineInput = {
+  lineType: PrLineKind;
+  bomLineId: number | null;
+  module: string | null;
+  itemCode: string | null;
+  partNumber: string | null;
+  description: string | null;
+  brand: string | null;
+  unit: string | null;
+  quantity: number;
+  coveredQuantity: number | null;
+  unitPrice: number;
+  priceSource: string;
+  supplierId: number | null;
+  remark: string | null;
+  form?: PrLineForm;
+  quotationLineIds?: number[];
+};
+export type BomLineForRequest = {
+  id: number;
+  itemId: number | null;
+  itemCode: string;
+  partNumber: string;
+  description: string;
+  brand: string;
+  unit: string;
+  estimatedUnitCost: number;
+  module: string;
+  remaining: number;
+};
+export type PlannedPrLine = {
+  lineType: PrLineKind;
+  bomLineId: number | null;
+  itemId: number | null;
+  itemCode: string;
+  partNumber: string;
+  description: string;
+  brand: string;
+  unit: string;
+  quantity: number;
+  coveredQuantity: number;
+  unitPrice: number;
+  estimatedQuantity: number;
+  estimatedUnitCost: number;
+  budgetModule: string;
+  priceSource: string;
+  supplierId: number | null;
+  remark: string | null;
+  form?: PrLineForm;
+  quotationLineIds?: number[];
+};
 
 /**
  * Why a request's part lines cannot stand, or null. A part names a line above it in the same request, and that line is not itself a
@@ -87,14 +153,19 @@ export function remainingToRequest(line: { required: number; customerSupplied: n
 
 /** dbo.mat_prs.pr_no after migration 114. */
 export const REQUEST_NUMBER_MAX = 50;
-const numberPart = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+const numberPart = (value: string) =>
+  value
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
 /**
  * The app's own number for a request. It must not read like an ERP PR (PR2611-0001), and it says what the request is for:
  * REQ-<discipline>-<project>-<drawing>-<round>, as the PR-Form files were named. The general Unit's drawing is GEN; a request
  * that belongs to no Unit is REQ-<project>-<round>. A long drawing number is cut so the whole fits the column.
  */
 export function requestNumber(projectNumber: string, unit: { discipline: string; drawingNo: string; isGeneral: boolean } | null, round: number): string {
-  const project = numberPart(projectNumber) || "PROJECT", tail = String(round).padStart(2, "0");
+  const project = numberPart(projectNumber) || "PROJECT",
+    tail = String(round).padStart(2, "0");
   if (!unit) return `REQ-${project.slice(0, REQUEST_NUMBER_MAX - 5 - tail.length)}-${tail}`;
   const head = `REQ-${unit.discipline}-${project.slice(0, 20)}-`;
   const drawing = unit.isGeneral ? "GEN" : numberPart(unit.drawingNo) || "UNIT";
@@ -127,10 +198,15 @@ export function moduleBudgetFlags(modules: ModuleBudget[]): RuleFlag[] {
     if (module.thisRequest <= 0) return [];
     const over = round(module.requestedElsewhere + module.thisRequest - module.budget, 2);
     if (over <= 0) return [];
-    const percent = module.budget > 0 ? over / module.budget * 100 : Number.POSITIVE_INFINITY;
+    const percent = module.budget > 0 ? (over / module.budget) * 100 : Number.POSITIVE_INFINITY;
     const share = Number.isFinite(percent) ? `${percent.toFixed(1)}%` : "no budget";
-    return [{ code: "over_module_budget", level: percent > MANAGEMENT_OVERRUN_PERCENT ? "management" as const : "manager" as const,
-      text: `${module.module}: ${Math.round(over).toLocaleString("en-US")} THB over budget (${share})` }];
+    return [
+      {
+        code: "over_module_budget",
+        level: percent > MANAGEMENT_OVERRUN_PERCENT ? ("management" as const) : ("manager" as const),
+        text: `${module.module}: ${Math.round(over).toLocaleString("en-US")} THB over budget (${share})`,
+      },
+    ];
   });
 }
 
@@ -141,7 +217,13 @@ export function moduleBudgetFlags(modules: ModuleBudget[]): RuleFlag[] {
  * same role. Then the ERP.
  */
 export function approvalSteps(requesterId: number, projectManagerId: number | null, flags: RuleFlag[], route: ApprovalRoute | null = null): ApprovalStepPlan[] {
-  const describe = (list: RuleFlag[]) => list.length ? list.map((flag) => flag.text).join(" · ").slice(0, 100) : null;
+  const describe = (list: RuleFlag[]) =>
+    list.length
+      ? list
+          .map((flag) => flag.text)
+          .join(" · ")
+          .slice(0, 100)
+      : null;
   if (route) {
     const head = route.departmentApproverId;
     const department = head !== null && head !== requesterId && head !== route.finalApproverId;
@@ -176,34 +258,87 @@ export function planPrLines(inputs: PrLineInput[], bomLines: Map<number, BomLine
     throw new ApiError(status, code, `Line ${index + 1}: ${message}`, { line: index + 1, ...details });
   };
   return inputs.map((input, index) => {
-    const base = { priceSource: input.priceSource, supplierId: input.supplierId, remark: input.remark, unitPrice: input.unitPrice, quantity: input.quantity, form: input.form ?? NO_LINE_FORM };
+    const base = {
+      priceSource: input.priceSource,
+      supplierId: input.supplierId,
+      remark: input.remark,
+      unitPrice: input.unitPrice,
+      quantity: input.quantity,
+      form: input.form ?? NO_LINE_FORM,
+      ...(input.quotationLineIds ? { quotationLineIds: input.quotationLineIds } : {}),
+    };
     if (input.lineType === "Unplanned") {
       if (input.bomLineId !== null) fail(400, "validation_failed", index, "an unplanned item has no BOM line.");
       const charged = modulesByKey.get(moduleName(input.module).toLocaleLowerCase());
       if (!charged) fail(400, "module_required", index, "choose which of this BOM's modules pays for the unplanned item.", { module: input.module });
       if (!input.description && !input.partNumber) fail(400, "validation_failed", index, "describe the unplanned item.");
       if (!input.unit) fail(400, "validation_failed", index, "an unplanned item needs a unit.");
-      return { ...base, lineType: "Unplanned", bomLineId: null, itemId: null, itemCode: input.itemCode ?? "", partNumber: input.partNumber ?? "",
-        description: input.description ?? input.partNumber ?? "", brand: input.brand ?? "", unit: input.unit!, coveredQuantity: 0,
-        estimatedQuantity: 0, estimatedUnitCost: 0, budgetModule: charged! };
+      return {
+        ...base,
+        lineType: "Unplanned",
+        bomLineId: null,
+        itemId: null,
+        itemCode: input.itemCode ?? "",
+        partNumber: input.partNumber ?? "",
+        description: input.description ?? input.partNumber ?? "",
+        brand: input.brand ?? "",
+        unit: input.unit!,
+        coveredQuantity: 0,
+        estimatedQuantity: 0,
+        estimatedUnitCost: 0,
+        budgetModule: charged!,
+      };
     }
     const bom = input.bomLineId === null ? undefined : bomLines.get(input.bomLineId);
     if (!bom) return fail(404, "bom_line_not_found", index, `BOM line ${input.bomLineId ?? "(none)"} is not a material line of this BOM.`);
     const left = round(bom.remaining - (covered.get(bom.id) ?? 0), 4);
     const name = bom.itemCode || bom.partNumber || bom.description;
     if (input.lineType === "Planned") {
-      if (input.quantity > left) fail(409, "quantity_exceeds_shortage", index, `${name}: ${left} ${bom.unit} is still to request, so ${input.quantity} cannot be requested. Buy another item in its place as a substitute instead.`, { shortage: left, requested: input.quantity });
+      if (input.quantity > left)
+        fail(
+          409,
+          "quantity_exceeds_shortage",
+          index,
+          `${name}: ${left} ${bom.unit} is still to request, so ${input.quantity} cannot be requested. Buy another item in its place as a substitute instead.`,
+          { shortage: left, requested: input.quantity },
+        );
       covered.set(bom.id, (covered.get(bom.id) ?? 0) + input.quantity);
-      return { ...base, lineType: "Planned", bomLineId: bom.id, itemId: bom.itemId, itemCode: bom.itemCode, partNumber: bom.partNumber, description: bom.description,
-        brand: bom.brand, unit: bom.unit, coveredQuantity: input.quantity, estimatedQuantity: input.quantity, estimatedUnitCost: bom.estimatedUnitCost, budgetModule: bom.module };
+      return {
+        ...base,
+        lineType: "Planned",
+        bomLineId: bom.id,
+        itemId: bom.itemId,
+        itemCode: bom.itemCode,
+        partNumber: bom.partNumber,
+        description: bom.description,
+        brand: bom.brand,
+        unit: bom.unit,
+        coveredQuantity: input.quantity,
+        estimatedQuantity: input.quantity,
+        estimatedUnitCost: bom.estimatedUnitCost,
+        budgetModule: bom.module,
+      };
     }
     const replaces = input.coveredQuantity ?? left;
-    if (replaces <= 0 || replaces > left) fail(409, "covered_exceeds_remaining", index, `${name}: a substitute can replace up to the ${left} ${bom.unit} still to request.`, { shortage: left, covered: replaces });
+    if (replaces <= 0 || replaces > left)
+      fail(409, "covered_exceeds_remaining", index, `${name}: a substitute can replace up to the ${left} ${bom.unit} still to request.`, { shortage: left, covered: replaces });
     if (!input.description && !input.partNumber && !input.itemCode) fail(400, "validation_failed", index, "describe the substitute item.");
     covered.set(bom.id, (covered.get(bom.id) ?? 0) + replaces);
-    return { ...base, lineType: "Substitute", bomLineId: bom.id, itemId: null, itemCode: input.itemCode ?? "", partNumber: input.partNumber ?? "",
-      description: input.description ?? input.partNumber ?? input.itemCode ?? "", brand: input.brand ?? "", unit: input.unit ?? bom.unit,
-      coveredQuantity: replaces, estimatedQuantity: replaces, estimatedUnitCost: bom.estimatedUnitCost, budgetModule: bom.module };
+    return {
+      ...base,
+      lineType: "Substitute",
+      bomLineId: bom.id,
+      itemId: null,
+      itemCode: input.itemCode ?? "",
+      partNumber: input.partNumber ?? "",
+      description: input.description ?? input.partNumber ?? input.itemCode ?? "",
+      brand: input.brand ?? "",
+      unit: input.unit ?? bom.unit,
+      coveredQuantity: replaces,
+      estimatedQuantity: replaces,
+      estimatedUnitCost: bom.estimatedUnitCost,
+      budgetModule: bom.module,
+    };
   });
 }
 
@@ -212,8 +347,12 @@ export function planPrLines(inputs: PrLineInput[], bomLines: Map<number, BomLine
  * count against it, so the PR that takes a module over its budget carries the overrun, not the ones that were within it when raised.
  */
 export async function moduleBudgets(transaction: TransactionType, bomId: number, prId: number | null): Promise<ModuleBudget[]> {
-  const request = new sql.Request(transaction); request.input("bom", sql.BigInt, bomId); request.input("pr", sql.BigInt, prId); request.input("none", sql.NVarChar(200), NO_MODULE);
-  const rows = (await request.query<{ module: string; budget: number | string; elsewhere: number | string; this_request: number | string }>(`WITH budgets AS (
+  const request = new sql.Request(transaction);
+  request.input("bom", sql.BigInt, bomId);
+  request.input("pr", sql.BigInt, prId);
+  request.input("none", sql.NVarChar(200), NO_MODULE);
+  const rows = (
+    await request.query<{ module: string; budget: number | string; elsewhere: number | string; this_request: number | string }>(`WITH budgets AS (
       SELECT COALESCE(NULLIF(LTRIM(RTRIM(ci.module)),N''),@none) module,SUM(bl.qty_required*bl.est_unit_cost) budget
       FROM dbo.bom_lines bl LEFT JOIN dbo.cost_items ci ON ci.id=bl.estimate_line_id
       WHERE bl.bom_id=@bom AND bl.deleted_at IS NULL AND bl.section_code<>N'SVC' GROUP BY COALESCE(NULLIF(LTRIM(RTRIM(ci.module)),N''),@none)),
@@ -222,7 +361,8 @@ export async function moduleBudgets(transaction: TransactionType, bomId: number,
       FROM dbo.mat_pr_lines l INNER JOIN dbo.mat_prs pr ON pr.id=l.pr_id AND pr.deleted_at IS NULL AND pr.status IN(${REQUESTING_PR_STATUSES})
       WHERE l.bom_id=@bom GROUP BY l.budget_module)
     SELECT COALESCE(b.module,r.module) module,COALESCE(b.budget,0) budget,COALESCE(r.elsewhere,0) elsewhere,COALESCE(r.this_request,0) this_request
-    FROM budgets b FULL OUTER JOIN requested r ON r.module=b.module ORDER BY 1;`)).recordset;
+    FROM budgets b FULL OUTER JOIN requested r ON r.module=b.module ORDER BY 1;`)
+  ).recordset;
   return rows.map((row) => ({ module: row.module, budget: Number(row.budget), requestedElsewhere: Number(row.elsewhere), thisRequest: Number(row.this_request) }));
 }
 
@@ -231,20 +371,34 @@ export async function moduleBudgets(transaction: TransactionType, bomId: number,
  * As with a module, only earlier requests count against it, so the request that takes the Unit over carries the overrun.
  */
 export async function unitBudgetOf(transaction: TransactionType, prId: number): Promise<({ id: number; module: string; discipline: string; drawingNo: string; unitName: string } & UnitBudget) | null> {
-  const request = new sql.Request(transaction); request.input("pr", sql.BigInt, prId);
-  const row = (await request.query<Record<string, unknown>>(`SELECT u.id,u.module,u.discipline,u.drawing_no,u.unit_name,u.budget,
+  const request = new sql.Request(transaction);
+  request.input("pr", sql.BigInt, prId);
+  const row = (
+    await request.query<Record<string, unknown>>(`SELECT u.id,u.module,u.discipline,u.drawing_no,u.unit_name,u.budget,
       COALESCE((SELECT SUM(l.line_total) FROM dbo.mat_pr_lines l WHERE l.pr_id=pr.id),0) this_request,
       COALESCE((SELECT SUM(l.line_total) FROM dbo.mat_pr_lines l INNER JOIN dbo.mat_prs other ON other.id=l.pr_id AND other.deleted_at IS NULL AND other.status IN(${REQUESTING_PR_STATUSES})
         WHERE other.unit_id=u.id AND other.id<pr.id),0) elsewhere
-    FROM dbo.mat_prs pr INNER JOIN dbo.project_purchase_units u ON u.id=pr.unit_id WHERE pr.id=@pr AND pr.deleted_at IS NULL;`)).recordset[0];
+    FROM dbo.mat_prs pr INNER JOIN dbo.project_purchase_units u ON u.id=pr.unit_id WHERE pr.id=@pr AND pr.deleted_at IS NULL;`)
+  ).recordset[0];
   if (!row) return null;
-  return { id: Number(row.id), module: String(row.module), discipline: String(row.discipline), drawingNo: String(row.drawing_no), unitName: String(row.unit_name),
-    budget: Number(row.budget), requestedElsewhere: Number(row.elsewhere), thisRequest: Number(row.this_request) };
+  return {
+    id: Number(row.id),
+    module: String(row.module),
+    discipline: String(row.discipline),
+    drawingNo: String(row.drawing_no),
+    unitName: String(row.unit_name),
+    budget: Number(row.budget),
+    requestedElsewhere: Number(row.elsewhere),
+    thisRequest: Number(row.this_request),
+  };
 }
 
 export async function budgetPicture(transaction: TransactionType, projectId: number, excludePrId: number | null): Promise<BudgetPicture> {
-  const request = new sql.Request(transaction); request.input("project", sql.BigInt, projectId); request.input("exclude", sql.BigInt, excludePrId);
-  const row = (await request.query<Record<string, number | string>>(`SELECT
+  const request = new sql.Request(transaction);
+  request.input("project", sql.BigInt, projectId);
+  request.input("exclude", sql.BigInt, excludePrId);
+  const row = (
+    await request.query<Record<string, number | string>>(`SELECT
     COALESCE((SELECT t.material_total FROM dbo.projects p INNER JOIN dbo.v_estimate_totals t ON t.estimate_id=p.estimate_id WHERE p.id=@project),0) approved_budget,
     COALESCE((SELECT SUM(-st.qty*st.unit_cost) FROM dbo.stock_txns st WHERE st.project_id=@project AND st.txn_type IN(N'MIR_ISSUE',N'MIR_RETURN')),0) actual_consumed,
     COALESCE((SELECT SUM(CASE WHEN pol.qty>COALESCE(gr.received_qty,0) THEN (pol.qty-COALESCE(gr.received_qty,0))*pol.unit_price ELSE 0 END)
@@ -254,12 +408,28 @@ export async function budgetPicture(transaction: TransactionType, projectId: num
     COALESCE((SELECT SUM(prl.line_total) FROM dbo.mat_pr_lines prl INNER JOIN dbo.mat_prs pr ON pr.id=prl.pr_id AND pr.deleted_at IS NULL
       WHERE pr.project_id=@project AND pr.status IN(N'Draft',N'In Approval',N'Approved') AND (@exclude IS NULL OR pr.id<>@exclude)),0) sibling_open_pr,
     COALESCE((SELECT SUM(prl.line_total) FROM dbo.mat_pr_lines prl INNER JOIN dbo.mat_prs pr ON pr.id=prl.pr_id AND pr.deleted_at IS NULL
-      WHERE pr.id=@exclude AND pr.status IN(N'Draft',N'In Approval',N'Approved')),0) this_amount;`)).recordset[0]!;
-  const approvedBudget = Number(row.approved_budget); const actualConsumed = Number(row.actual_consumed); const openCommitment = Number(row.open_commitment);
-  const reservedValue = Number(row.reserved_value); const siblingOpenPrValue = Number(row.sibling_open_pr); const amount = Number(row.this_amount);
-  const forecastBefore = actualConsumed + openCommitment + reservedValue + siblingOpenPrValue; const forecastAfter = forecastBefore + amount;
-  return { approvedBudget, actualConsumed, openCommitment, reservedValue, siblingOpenPrValue, amount, forecastBefore, forecastAfter,
-    remainingAfter: approvedBudget - forecastAfter, withinBudget: forecastAfter <= approvedBudget };
+      WHERE pr.id=@exclude AND pr.status IN(N'Draft',N'In Approval',N'Approved')),0) this_amount;`)
+  ).recordset[0]!;
+  const approvedBudget = Number(row.approved_budget);
+  const actualConsumed = Number(row.actual_consumed);
+  const openCommitment = Number(row.open_commitment);
+  const reservedValue = Number(row.reserved_value);
+  const siblingOpenPrValue = Number(row.sibling_open_pr);
+  const amount = Number(row.this_amount);
+  const forecastBefore = actualConsumed + openCommitment + reservedValue + siblingOpenPrValue;
+  const forecastAfter = forecastBefore + amount;
+  return {
+    approvedBudget,
+    actualConsumed,
+    openCommitment,
+    reservedValue,
+    siblingOpenPrValue,
+    amount,
+    forecastBefore,
+    forecastAfter,
+    remainingAfter: approvedBudget - forecastAfter,
+    withinBudget: forecastAfter <= approvedBudget,
+  };
 }
 
 /**
@@ -267,9 +437,12 @@ export async function budgetPicture(transaction: TransactionType, projectId: num
  * the module budget is the limit, not the estimate's exact item or unit price.
  */
 export async function procurementRuleFlags(transaction: TransactionType, prId: number): Promise<RuleFlag[]> {
-  const request = new sql.Request(transaction); request.input("pr", sql.BigInt, prId);
-  const header = (await request.query<{ bom_id: number | string; priority: string; amount: number | string }>(`SELECT pr.bom_id,pr.priority,
-    COALESCE((SELECT SUM(l.line_total) FROM dbo.mat_pr_lines l WHERE l.pr_id=pr.id),0) amount FROM dbo.mat_prs pr WHERE pr.id=@pr AND pr.deleted_at IS NULL;`)).recordset[0];
+  const request = new sql.Request(transaction);
+  request.input("pr", sql.BigInt, prId);
+  const header = (
+    await request.query<{ bom_id: number | string; priority: string; amount: number | string }>(`SELECT pr.bom_id,pr.priority,
+    COALESCE((SELECT SUM(l.line_total) FROM dbo.mat_pr_lines l WHERE l.pr_id=pr.id),0) amount FROM dbo.mat_prs pr WHERE pr.id=@pr AND pr.deleted_at IS NULL;`)
+  ).recordset[0];
   if (!header) throw new ApiError(404, "pr_not_found", "Purchase requisition not found.");
   const flags = moduleBudgetFlags(await moduleBudgets(transaction, Number(header.bom_id), prId));
   flags.push(...unitBudgetFlags(await unitBudgetOf(transaction, prId)));

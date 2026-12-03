@@ -208,6 +208,7 @@ type PurchaseRequisitionDetail = {
     original: { itemCode: string; description: string; unit: string } | null;
     sectionCode?: string | null;
     erp?: LineErpView;
+    quotationLineIds?: number[];
     /** What the PR-Form says of the line (migration 115), and the line of this request it is a part of. */
     material?: string | null;
     treatment?: string | null;
@@ -2357,6 +2358,11 @@ function PrDetailModal({
                                 <a href={line.attachmentUrl} target="_blank" rel="noopener noreferrer">
                                   <Icon name="externalLink" /> <LocalizedText text={"Link แบบ/ใบเสนอราคา"} />
                                 </a>
+                              </small>
+                            ) : null}
+                            {line.quotationLineIds?.length ? (
+                              <small className="muted">
+                                {t("PRQT.linked")} {line.quotationLineIds.length}
                               </small>
                             ) : null}
                             {line.remark ? <small className="muted">{line.remark}</small> : null}

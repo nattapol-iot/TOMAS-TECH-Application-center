@@ -6060,6 +6060,18 @@ export const GUIDES: readonly Guide[] = [
         missing: { th: "ปุ่มนี้อยู่ท้ายแต่ละแถว เพิ่มแถวก่อน", en: "The button is at the end of every row; add a row first.", jp: "ボタンは各行の末尾にあります。先に行を追加してください。" },
       },
       {
+        target: "pr.quotation-lines",
+        action: "next",
+        view: "purchase",
+        title: { th: "ผูกรายการใบเสนอราคา (QT)", en: "Link quotation lines (QT)", jp: "見積明細（QT）を関連付ける" },
+        body: {
+          th: "ถ้าโปรเจกต์มี QT ใน ERP ให้กด 'เลือก QT' ในแต่ละแถว ค้นด้วยเลข QT เลขบรรทัด หรือชื่อรายการ ติ๊กได้หลายรายการแล้วกด 'ใช้รายการที่เลือก' ทำให้ครบก่อนส่งอนุมัติ ถ้ายังไม่พร้อมให้บันทึกร่างไว้ได้",
+          en: "If the project has a quotation in ERP, press Select QT in each row. Search by QT number, line number or item. Tick one or more results and apply the selection. Link every line before submitting, or save a draft to finish later.",
+          jp: "ERPに見積がある案件では、各行で「見積明細を選択」を押します。見積番号・行番号・品目で検索し、1件以上にチェックして適用します。承認申請前に全行を関連付けます。途中で下書き保存もできます。",
+        },
+        missing: { th: "ส่วนนี้ขึ้นเมื่อเลือก BOM ของโปรเจกต์", en: "This step appears once you select a project BOM.", jp: "案件のBOMを選ぶと表示されます。" },
+      },
+      {
         target: "pr.summary",
         action: "next",
         view: "purchase",

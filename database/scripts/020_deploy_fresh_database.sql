@@ -202,6 +202,7 @@ GO
 :r database/migrations/138_leader_project_manager.sql
 :r database/migrations/139_access_admin.sql
 :r database/migrations/140_menu_access_rules.sql
+:r database/migrations/141_pr_quotation_line_links.sql
 
 USE [$(DatabaseName)];
 GO
