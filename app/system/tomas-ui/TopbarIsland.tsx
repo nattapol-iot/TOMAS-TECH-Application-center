@@ -12,7 +12,6 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-  ScrollArea,
   TooltipHint,
 } from "@tomas-tc/ui";
 import { useState } from "react";
@@ -135,8 +134,12 @@ export function TopbarIsland({
               </Button>
             </PopoverTrigger>
           </TooltipHint>
-          <PopoverContent align="end" className="w-80 p-0">
-            <div className="flex items-center justify-between border-b px-3 py-2">
+          <PopoverContent
+            align="end"
+            collisionPadding={8}
+            className="flex max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[var(--radix-popover-content-available-width)] flex-col overflow-hidden p-0"
+          >
+            <div className="flex shrink-0 items-center justify-between border-b px-3 py-2">
               <div className="min-w-0">
                 <div className="text-xs font-semibold">{notificationsLabel}</div>
                 <div className="text-[11px] text-muted-foreground">
@@ -148,34 +151,32 @@ export function TopbarIsland({
               </Button>
             </div>
             {notifications.length ? (
-              <ScrollArea className="max-h-80">
-                <div className="divide-y">
-                  {notifications.map((row) => (
-                    <button
-                      key={row.key}
-                      type="button"
-                      className={
-                        row.isRead
-                          ? "flex w-full items-start gap-2.5 px-3 py-2.5 text-left text-xs hover:bg-accent"
-                          : "flex w-full items-start gap-2.5 bg-primary/5 px-3 py-2.5 text-left text-xs hover:bg-accent"
-                      }
-                      onClick={() => {
-                        setNotifOpen(false);
-                        onSelectNotification(row.key);
-                      }}
-                    >
-                      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                        <NamedIcon name={row.isMaterial ? "package" : "bell"} className="size-3.5" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium text-foreground">{row.title}</span>
-                        {row.detail ? <span className="block line-clamp-2 text-[11px] text-muted-foreground">{row.detail}</span> : null}
-                        <span className="mt-0.5 block text-[10px] text-muted-foreground">{row.time}</span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </ScrollArea>
+              <div data-slot="topbar-notification-list" className="min-h-0 max-h-80 divide-y overflow-x-hidden overflow-y-auto overscroll-contain">
+                {notifications.map((row) => (
+                  <button
+                    key={row.key}
+                    type="button"
+                    className={
+                      row.isRead
+                        ? "flex w-full items-start gap-2.5 px-3 py-2.5 text-left text-xs hover:bg-accent"
+                        : "flex w-full items-start gap-2.5 bg-primary/5 px-3 py-2.5 text-left text-xs hover:bg-accent"
+                    }
+                    onClick={() => {
+                      setNotifOpen(false);
+                      onSelectNotification(row.key);
+                    }}
+                  >
+                    <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                      <NamedIcon name={row.isMaterial ? "package" : "bell"} className="size-3.5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium text-foreground">{row.title}</span>
+                      {row.detail ? <span className="block line-clamp-2 text-[11px] text-muted-foreground [overflow-wrap:anywhere]">{row.detail}</span> : null}
+                      <span className="mt-0.5 block text-[10px] text-muted-foreground">{row.time}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
             ) : (
               <div className="flex flex-col items-center gap-1.5 py-6 text-xs text-muted-foreground">
                 <NamedIcon name="check-circle-2" className="size-5 text-muted-foreground/70" />

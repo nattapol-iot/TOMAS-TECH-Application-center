@@ -65,6 +65,13 @@ test("the built island: every rule under .tui, no @layer left, the package's uti
   assert.equal(other.css, "button { color: red }\n:root { --x: 1 }");
 });
 
+test("the notification rows use the constrained element itself as the scrollbar", async () => {
+  const topbar = await source("app/system/tomas-ui/TopbarIsland.tsx");
+  assert.match(topbar, /max-h-\[var\(--radix-popover-content-available-height\)\]/);
+  assert.match(topbar, /<div data-slot="topbar-notification-list" className="min-h-0 max-h-80 divide-y overflow-x-hidden overflow-y-auto overscroll-contain">/);
+  assert.doesNotMatch(topbar, /<ScrollArea/);
+});
+
 test("the app's PostCSS runs Tailwind, then the scope; the island root wears Pegasus and portals stay inside an island", async () => {
   const [config, island, frame] = await Promise.all([source("postcss.config.mjs"), source("app/system/tomas-ui/tomas-ui-island.css"), source("app/system/tomas-ui/TomasUi.tsx")]);
   assert.match(config, /plugins: \[tailwind\(\), tomasUiScope\(\)\]/);
