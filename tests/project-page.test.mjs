@@ -19,7 +19,12 @@ test("the project page's Overview is the @tomas-tc/ui boxes: the figures row and
   const code = tab.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
   assert.doesNotMatch(code, /amount|baht|THB|฿/i);
   // A box is a kit Card keyed by data-box, never a class its own content uses (a box once became .po-dates).
-  assert.match(kit, /<Card key=\{box\.key\} className="gap-3 py-4" data-box=\{box\.key\}>/);
+  assert.match(kit, /<Card key=\{box\.key\} className=\{`gap-3 py-4\$\{box\.wide \? " md:col-span-2" : ""\}`\} data-box=\{box\.key\}>/);
+  // Three columns at most and the plan box across two of them: five columns cut the heading names and their dates in half.
+  assert.match(kit, /className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3" data-guide="projectPage\.boxes"/);
+  // Every box's button names where it goes, and carries the box it leads from, because several lead to the plan.
+  assert.match(kit, /aria-label=\{`\$\{box\.openLabel\} · \$\{box\.title\}`\}/);
+  assert.doesNotMatch(tab, /openLabel: uiText\("ProjectPage\.open\.short"\)/);
   for (const mark of ["projectPage.summary", "projectPage.boxes"]) assert.ok(kit.includes(`data-guide="${mark}"`), mark);
 });
 

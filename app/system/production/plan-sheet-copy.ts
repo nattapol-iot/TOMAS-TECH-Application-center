@@ -16,7 +16,14 @@ export const PLAN_SHEET_COPY: Record<string, { en: string; th: string; jp: strin
     ["Sheet.colAfter", "After", "ต่อจาก", "前工程"],
     ["Sheet.colPlanHours", "Plan h", "ชม.แผน", "計画 h"],
     ["Sheet.vendorGroup", "Outsourced to", "จ้างภายนอก", "外注先"],
-    ["Sheet.follow", "To follow up", "ต้องตาม", "要フォロー"],
+    ["Sheet.follow", "To follow up", "เรื่องต้องตาม", "要フォロー"],
+    /* Why this figure is larger than the "rows to chase" the list and the Overview show. */
+    [
+      "Sheet.followScope",
+      "Everything the plan checks: the rows to chase the project list counts, and time short, hours not confirmed, new holidays and the customer file as well.",
+      "ทุกเรื่องที่แผนงานตรวจ: งานต้องตามที่รายการโปรเจกต์นับ บวกเวลาไม่พอ ชั่วโมงที่ยังไม่ยืนยัน วันหยุดใหม่ และไฟล์ลูกค้า",
+      "計画が確認するすべて：案件一覧が数える要対応の作業に加え、時間不足・工数未確定・新しい休日・顧客ファイルも含みます。",
+    ],
     [
       "Sheet.budgetUnclassified",
       "{hours} h of the budget are Estimate labor lines with no discipline. Give those lines a discipline in the Estimate to compare by discipline.",

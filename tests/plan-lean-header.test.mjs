@@ -20,7 +20,8 @@ test("the Plan opens on one row: a project box that searches, the plan in brief 
   assert.match(plan, /<Panel flush>\n\s*\{rows\.length \|\| sheetView \? \(?\s*<div ref=\{fullscreenRef\}/, "the panel no longer repeats the project's name");
   // Rows are added on the Sheet itself; the old Add heading button of the Team Plan Gantt is gone (2026-11-25).
   assert.doesNotMatch(plan, /data-guide="plan\.add"/);
-  assert.match(plan, /<RowDisclosure\s+label=\{uiText\("Plan\.more"\)\}\s+triggerClassName="btn default"\s+guide="plan\.more"/);
+  // The plan's own menu is named for what it holds; two menus both called More sat on the same project page.
+  assert.match(plan, /<RowDisclosure\s+label=\{uiText\("Plan\.tools"\)\}\s+triggerClassName="btn default"\s+guide="plan\.more"/);
 });
 
 test("More holds what is used now and then: Excel, baseline, full screen and refresh", async () => {
@@ -54,9 +55,11 @@ test("the new words are in three languages and the guide says where things went"
   const copy = await source("app/system/production/crm-copy.ts");
   assert.match(copy, /\["Plan\.more", "More", "เพิ่มเติม", "その他"\]/);
   assert.match(copy, /\["Plan\.legendToggle", "Colour key", "คำอธิบายสี", "色の説明"\]/);
+  const i18n = await source("app/system/i18n.ts");
+  assert.match(i18n, /"Plan\.tools": \{ en: "Plan tools", th: "เครื่องมือแผนงาน", jp: "計画ツール" \}/);
   const guide = await source("app/system/production/guide-catalog.ts");
   const step = guide.slice(guide.indexOf('target: "plan.view"'), guide.indexOf('target: "plan.view"') + 2200);
-  assert.match(step, /Export Excel, Create baseline, เต็มจอ และ Refresh อยู่ในปุ่ม 'เพิ่มเติม'/);
-  assert.match(step, /Full screen and Refresh are under More\./);
-  assert.match(step, /「その他」にあります/);
+  assert.match(step, /Export Excel, Create baseline, เต็มจอ และ Refresh อยู่ในปุ่ม 'เครื่องมือแผนงาน'/);
+  assert.match(step, /Full screen and Refresh are under Plan tools\./);
+  assert.match(step, /「計画ツール」にあります/);
 });
