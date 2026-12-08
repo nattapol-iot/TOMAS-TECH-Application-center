@@ -50,6 +50,8 @@ test("the folder list holds the folders with files, and the uploader still offer
   assert.doesNotMatch(nav, /PROJECT_DOCUMENT_FOLDERS\.map/, "and not from all of them");
   // The folder being filtered on stays listed, or pressing it again would be the only way back and it would be gone.
   assert.match(tab, /code === folder/);
+  // And the box around them is as tall as the folders in it, not stretched to the files beside it.
+  assert.match(tab, /<div className="grid items-start gap-3 md:grid-cols-\[18rem_minmax\(0,1fr\)\]">/);
   // A file still goes into any of the twenty: the choice on each uploaded row is the whole list.
   const rows = tab.slice(tab.indexOf('aria-label={t("ProjectDocs.folder")}'));
   assert.match(rows.slice(0, 600), /PROJECT_DOCUMENT_FOLDERS\.map\(\(\[code, name\]\) => \(/, "the uploader offers every folder");
