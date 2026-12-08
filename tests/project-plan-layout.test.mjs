@@ -182,18 +182,25 @@ const layout = (chain, rules, viewport, rootStyle = {}) => {
 /** What globals.css gives .main, checked in the first case below. */
 const MAIN_STYLE = { display: "flex", "flex-direction": "column" };
 
+/*
+ * reserve is what each box spends on something other than the rows, measured on the live page (1700x990, 2026-12-08).
+ * It is the budget: a band added above or below the plan is a reserve going up, and ROWS_FLOOR below then fails, so the
+ * height has to come out of something else rather than out of the rows.
+ */
 const PLAN_CHAIN = [
   { name: ".main", classes: "main", root: true },
-  { name: ".page", classes: "page", reserve: 56 },
+  { name: ".page", classes: "page", reserve: 88 },
   { name: "the Projects frame", classes: "pg-skin pg-screen project-v2" },
-  { name: ".project-page", classes: "project-page" },
-  { name: ".project-page-body", classes: "project-page-body", reserve: 170 },
+  { name: ".project-page", classes: "project-page", reserve: 125 },
+  { name: ".project-page-body", classes: "project-page-body", reserve: 117 },
   { name: ".panel", classes: "panel" },
   { name: ".panel-body", classes: "panel-body flush" },
-  { name: ".plan-gantt", classes: "plan-gantt", reserve: 50 },
-  { name: ".plan-sheet", classes: "plan-sheet", reserve: 150 },
+  { name: ".plan-gantt", classes: "plan-gantt", reserve: 0 },
+  { name: ".plan-sheet", classes: "plan-sheet", reserve: 123 },
   { name: ".ps-scroll", classes: "ps-scroll" },
 ];
+/* The sheet's own header takes 78 px of the scroller, so this is about twelve rows on a 900 px window. */
+const ROWS_FLOOR = 420;
 
 test("Projects > Plan: every box between the page and the sheet is in the one-scroll-surface column", async () => {
   const [scope, app, core, ui, planning, sheet] = await Promise.all([
@@ -223,12 +230,18 @@ test("Projects > Plan: every box between the page and the sheet is in the one-sc
   const mainRule = globals.slice(globals.indexOf(".main {"), globals.indexOf("}", globals.indexOf(".main {")));
   assert.match(mainRule, /display: flex;/, ".main is a flex box");
   assert.match(mainRule, /flex-direction: column;/, ".main is a column");
-  const rules = mediaRules(await source("app/system/production/plan-sheet.css"), "@media (min-width: 981px) and (min-height: 650px)");
+  const rules = mediaRules(await source("app/system/production/plan-sheet.css"), "@media (min-width: 981px) and (min-height: 560px)");
   const chain = buildChain(PLAN_CHAIN);
   const heights = layout(chain, rules, 900, MAIN_STYLE);
   for (const node of chain) assert.ok(heights.get(node.name) > 0, `${node.name} collapsed to ${heights.get(node.name)} px — the plan would show an empty page`);
   // The rows need room to be worth scrolling, and the sheet keeps the floor its own rule sets.
   assert.ok(heights.get(".ps-scroll") >= 140, `the sheet's rows got ${heights.get(".ps-scroll")} px`);
+  // And they need to be worth looking at: the plan is the page, not a strip under four bands (owner 2026-12-08).
+  assert.ok(heights.get(".ps-scroll") >= ROWS_FLOOR, `the plan's rows got ${heights.get(".ps-scroll")} px of a 900 px window, under the ${ROWS_FLOOR} px floor`);
+  // The header only stays put while the rows are what scrolls, so the rule has to reach a short laptop window too.
+  const css = await source("app/system/production/plan-sheet.css");
+  assert.match(css, /@media \(min-width: 981px\) and \(min-height: 560px\)/, "the one-scroll-surface rule reaches a 560 px window");
+  assert.match(css, /\.plan-sheet \.grid thead \{[^}]*position: sticky;[^}]*top: 0/, "the sheet's column header is stuck to the top of the rows");
 });
 
 test("the flex pass still reports the collapse the old rule caused, so a green run here means something", () => {

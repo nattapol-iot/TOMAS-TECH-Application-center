@@ -993,7 +993,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 18px;
-  padding: 8px 12px;
+  padding: 6px 12px;
   border-top: 1px solid var(--sh-border);
   color: var(--sh-muted);
   font-size: 12px;
@@ -1011,7 +1011,29 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
+}
+.plan-sheet .status-keys {
   margin-left: auto;
+}
+.plan-sheet .status-keys > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--sh-muted);
+  cursor: pointer;
+  list-style: none;
+}
+.plan-sheet .status-keys > summary::-webkit-details-marker {
+  display: none;
+}
+.plan-sheet .status-keys > summary::after {
+  content: " ⌄";
+}
+.plan-sheet .status-keys[open] > summary::after {
+  content: " ⌃";
+}
+.plan-sheet .status-keys[open] .keys {
+  padding-top: 6px;
 }
 .plan-sheet kbd {
   padding: 0 4px;
@@ -1522,8 +1544,12 @@
  * the plan in a 1 px box with the rows in the DOM and nothing on screen. So the chain is written as "every ancestor of
  * the sheet on this page" rather than as a list of class names, and a frame added later joins it by itself.
  * tests/project-plan-layout.test.mjs walks the chain the screens really build and fails when a box drops out of it.
+ *
+ * The window has to be 560 px tall for this, not the 650 it once was: the bands around the plan were cut down, so
+ * the rows still have room on a short laptop window — and the header only stays put while the rows are the thing
+ * that scrolls. Below that the page scrolls as a whole and the header goes with it.
  */
-@media (min-width: 981px) and (min-height: 650px) {
+@media (min-width: 981px) and (min-height: 560px) {
   .main:has(.project-page .plan-sheet) {
     height: 100dvh;
   }
@@ -1542,6 +1568,22 @@
     flex: 1 1 auto;
     height: auto;
     min-height: 140px;
+  }
+  /* The page's own breathing room is for a page that scrolls; here it is rows the person cannot see. */
+  .main:has(.project-page .plan-sheet) > .page {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  /* The same goes for the one-line bands above and below the plan: card padding, no card. */
+  .main:has(.project-page .plan-sheet) .plan-manhours {
+    margin-bottom: 8px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .main:has(.project-page .plan-sheet) .plan-project-history {
+    margin-bottom: 0;
+    padding-top: 7px;
+    padding-bottom: 7px;
   }
 }
 .plan-gantt.is-fullscreen > .plan-sheet {
