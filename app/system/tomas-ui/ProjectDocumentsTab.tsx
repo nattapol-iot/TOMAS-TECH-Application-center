@@ -83,6 +83,12 @@ export function ProjectDocumentsTab({ project, canWrite, notify }: { project: Pr
     for (const document of documents ?? []) byFolder.set(document.folderCode, (byFolder.get(document.folderCode) ?? 0) + 1);
     return byFolder;
   }, [documents]);
+  /*
+   * Only the folders that hold something, plus the one being filtered on. The list is twenty folders long and a
+   * project that has just started has files in none of them: twenty rows of nought, and the uploader below them off
+   * the screen (owner 2026-12-08). Every folder is still offered where a folder is chosen, on each uploaded row.
+   */
+  const usedFolders = useMemo(() => PROJECT_DOCUMENT_FOLDERS.filter(([code]) => counts.get(code) || code === folder), [counts, folder]);
   const sourceCounts = useMemo(() => {
     const bySource = new Map<DocumentSource, number>();
     for (const document of documents ?? []) bySource.set(documentSource(document), (bySource.get(documentSource(document)) ?? 0) + 1);
@@ -198,7 +204,7 @@ export function ProjectDocumentsTab({ project, canWrite, notify }: { project: Pr
             <span>{t("ProjectDocs.allFolders")}</span>
             <b className="font-mono text-xs tabular-nums">{documents?.length ?? 0}</b>
           </button>
-          {PROJECT_DOCUMENT_FOLDERS.map(([code, name]) => (
+          {usedFolders.map(([code, name]) => (
             <button
               key={code}
               type="button"
