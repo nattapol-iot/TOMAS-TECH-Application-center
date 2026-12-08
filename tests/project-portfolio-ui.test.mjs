@@ -65,12 +65,13 @@ test("sortable headers are buttons with aria-sort and the sort is remembered per
   assert.match(portfolio, /try \{\s*window\.localStorage\.setItem\(sortStorageKey, JSON\.stringify\(next\)\);\s*\} catch/);
 });
 
-test("rows open worst health first and page on the client with the 10-row default", () => {
+test("rows open worst health first and page on the client, a page holding the open projects", () => {
   const lib = read("lib/project-portfolio.ts");
   assert.match(lib, /PORTFOLIO_HEALTH_ORDER: readonly PortfolioHealth\[\] = \["Delayed", "At Risk", "No plan", "On Track", "On Hold", "Completed"\]/);
   assert.match(lib, /DEFAULT_PORTFOLIO_SORT: PortfolioSort = \{ key: "health", direction: "asc" \}/);
   assert.match(portfolio, /sortPortfolio\(view\.rows, sort\)/);
-  assert.match(portfolio, /const \[pageSize, setPageSize\] = useLinkedState\("rows", 10, numberLink\)/);
+  /* Ten rows made five pages of the 43 open projects, on the screen people start the day on (owner 2026-12-08). */
+  assert.match(portfolio, /const \[pageSize, setPageSize\] = useLinkedState\("rows", 50, numberLink\)/);
   assert.match(portfolio, /perPage=\{pageSize\}/);
   assert.match(kit, /<Pagination page=\{props\.page\} perPage=\{props\.perPage\} total=\{props\.total\} perPageOptions=\{\[10, 25, 50, 100\]\}/);
   assert.match(portfolio, /sorted\.slice\(\(currentPage - 1\) \* pageSize, currentPage \* pageSize\)/);

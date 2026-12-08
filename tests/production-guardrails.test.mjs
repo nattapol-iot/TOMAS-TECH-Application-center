@@ -307,11 +307,12 @@ test("My Work exposes schedule effort without changing the audited update path",
   assert.match(nodeRoute, /await insertAudit\(transaction/);
 });
 
-test("production Projects table defaults to 10 rows and supports page-size selection", async () => {
+test("production Projects table holds the open projects on one page and supports page-size selection", async () => {
   const screen = await readFile(new URL("app/system/production/CoreScreens.tsx", root), "utf8");
   const projects = screen.slice(screen.indexOf("export function ProductionProjects"), screen.indexOf("function ProjectDocumentsModal"));
 
-  assert.match(projects, /const \[pageSize, setPageSize\] = useLinkedState\("rows", 10, numberLink\)/);
+  /* 50, not 10: 43 open projects over ten rows was five pages of the screen the day starts on (owner 2026-12-08). */
+  assert.match(projects, /const \[pageSize, setPageSize\] = useLinkedState\("rows", 50, numberLink\)/);
   // The portfolio loads every project in scope once and pages in memory.
   assert.match(projects, /listProjectOverview\(\{ includeClosed \}\)/);
   assert.match(projects, /sorted\.slice\(\(currentPage - 1\) \* pageSize, currentPage \* pageSize\)/);

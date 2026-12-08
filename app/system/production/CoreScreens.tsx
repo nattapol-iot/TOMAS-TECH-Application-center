@@ -938,7 +938,7 @@ export function ProductionProjects({
   const [overview, setOverview] = useState<{ items: ProjectOverviewItem[]; loadedAt: number } | null>(null);
   // On the link, not remembered: back from a project's page the list opens on the page it was on (QA 2026-11-26).
   const [page, setPage] = useLinkedState("page", 1, numberLink, { remember: false });
-  const [pageSize, setPageSize] = useLinkedState("rows", 10, numberLink);
+  const [pageSize, setPageSize] = useLinkedState("rows", 50, numberLink);
   // The search is on the link but not remembered: a forgotten word would hide projects next time.
   const [search, setSearch] = useLinkedState("q", "", textLink, { remember: false });
   const [status, setStatus] = useLinkedState("status", "All status", PORTFOLIO_STATUS_LINK);
@@ -1929,7 +1929,7 @@ function ProjectOverviewTab({
       key: "dates",
       title: copy("วันสำคัญ", "Key dates", "主要日程"),
       openLabel: toThePlan,
-      onOpen: toPlan,
+      onOpen: null,
       body: {
         kind: "facts",
         rows: [
@@ -1942,7 +1942,7 @@ function ProjectOverviewTab({
       key: "hours",
       title: copy("ชั่วโมงตามสาขา", "Hours by discipline", "分野別の時間"),
       openLabel: toThePlan,
-      onOpen: toPlan,
+      onOpen: null,
       body: loaded((answer) => ({
         kind: "table",
         empty: copy("ยังไม่มีงบหรือชั่วโมง", "No budget or hours yet", "予算・時間はまだありません"),
@@ -2014,7 +2014,7 @@ function ProjectOverviewTab({
       key: "activity",
       title: copy("ความเคลื่อนไหวล่าสุด", "Latest activity", "最近の動き"),
       openLabel: toThePlan,
-      onOpen: toPlan,
+      onOpen: null,
       body: loaded((answer) => ({
         kind: "list",
         empty: copy("ยังไม่มีความเคลื่อนไหว", "Nothing yet", "まだありません"),

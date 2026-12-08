@@ -5,7 +5,7 @@ import test from "node:test";
 const root = new URL("../", import.meta.url);
 const source = async (path) => (await readFile(new URL(path, root), "utf8")).replace(/\r\n/g, "\n");
 
-test("the project page's Overview is the @tomas-tc/ui boxes: the figures row and the eight boxes, each a way on (task doc 5.3)", async () => {
+test("the project page's Overview is the @tomas-tc/ui boxes: the figures row and the eight boxes, and one way on to the plan (task doc 5.3)", async () => {
   const [core, kit] = await Promise.all([source("app/system/production/CoreScreens.tsx"), source("app/system/tomas-ui/ProjectOverviewBoxes.tsx")]);
   const tab = core.slice(core.indexOf("function ProjectOverviewTab("), core.indexOf("// Deleting is offered only after the API"));
   assert.match(core, /const ProjectOverviewBoxes = lazy\(\(\) => import\("\.\.\/tomas-ui\/ProjectOverviewBoxes"\)/);
@@ -15,6 +15,14 @@ test("the project page's Overview is the @tomas-tc/ui boxes: the figures row and
   // Purchase requests open the Cost tab only for those who see it; payments open Edit project only for writers.
   assert.match(tab, /onOpen: seesCost \? \(\) => onTab\("cost"\) : null,/);
   assert.match(tab, /onOpen: onEdit,/);
+  /*
+   * Key dates, Hours by discipline and Latest activity all carried the same "View the plan" button as the plan's own
+   * box, with the Plan tab one click above them: four buttons to one place. The plan box keeps it, the other three
+   * report what the plan holds and say so (owner 2026-12-08).
+   */
+  assert.strictEqual((tab.match(/onOpen: toPlan,/g) ?? []).length, 1, "only one box opens the plan");
+  const headings = tab.slice(tab.indexOf('key: "headings",'), tab.indexOf('key: "dates",'));
+  assert.match(headings, /onOpen: toPlan,/, "and it is the box the plan's own progress is in");
   // Money is never shown here.
   const code = tab.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
   assert.doesNotMatch(code, /amount|baht|THB|฿/i);
