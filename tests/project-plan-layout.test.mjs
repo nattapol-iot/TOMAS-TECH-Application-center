@@ -209,6 +209,25 @@ const PLAN_CHAIN = [
 /* 900 - 553, less the 26 px row that would be half-shown: about eleven rows, which is what the live page gives. */
 const ROWS_FLOOR = 340;
 
+/*
+ * The same sheet on the Projects > All plans tab, where ProductionApp.tsx draws it under ".project-body" instead of a
+ * project's own ".project-page". The rule used to name ".project-page", so this page got no scroll surface: it scrolled
+ * as a whole and the header went with it. Reserves read off the live page (#/projects/plan/75, 1328x937, 2026-12-08),
+ * with the page's padding taken at the 24 px this rule sets.
+ */
+const ALL_PLANS_CHAIN = [
+  { name: ".main", classes: "main", root: true },
+  { name: ".page", classes: "page", reserve: 112 },
+  { name: "the Projects frame", classes: "pg-skin pg-screen project-v2", reserve: 24 },
+  { name: ".project-body", classes: "project-body", reserve: 49 },
+  { name: ".panel", classes: "panel", reserve: 162 },
+  { name: ".panel-body", classes: "panel-body flush", reserve: 2 },
+  { name: ".plan-gantt", classes: "plan-gantt", reserve: 12 },
+  { name: ".plan-sheet", classes: "plan-sheet", reserve: 125 },
+  { name: ".ps-scroll", classes: "ps-scroll" },
+];
+const ALL_PLANS_FLOOR = 400;
+
 test("Projects > Plan: every box between the page and the sheet is in the one-scroll-surface column", async () => {
   const [scope, app, core, ui, planning, sheet] = await Promise.all([
     source("app/system/production/ProjectScope.tsx"),
@@ -249,6 +268,20 @@ test("Projects > Plan: every box between the page and the sheet is in the one-sc
   const css = await source("app/system/production/plan-sheet.css");
   assert.match(css, /@media \(min-width: 981px\) and \(min-height: 560px\)/, "the one-scroll-surface rule reaches a 560 px window");
   assert.match(css, /\.plan-sheet \.grid thead \{[^}]*position: sticky;[^}]*top: 0/, "the sheet's column header is stuck to the top of the rows");
+});
+
+test("Projects > All plans gets the same scroll surface, though it draws the sheet under another box", async () => {
+  const app = await source("app/system/ProductionApp.tsx");
+  assert.match(app, /<div className="project-body">/, ".project-body");
+  assert.match(app.slice(app.indexOf('<div className="project-body">')), /<ProductionProjectSchedule/, "the plan screen is drawn inside it");
+  const css = await source("app/system/production/plan-sheet.css");
+  const rules = mediaRules(css, "@media (min-width: 981px) and (min-height: 560px)");
+  // The rule has to find the page by the sheet, not by the screen around it, or a second screen drops out of the column.
+  assert.ok(!/:has\(\.project-page \.plan-sheet\)/.test(css), "the one-scroll-surface rule is written for the sheet, not for one screen that holds it");
+  const chain = buildChain(ALL_PLANS_CHAIN);
+  const heights = layout(chain, rules, 900, MAIN_STYLE);
+  for (const node of chain) assert.ok(heights.get(node.name) > 0, `${node.name} collapsed to ${heights.get(node.name)} px on All plans`);
+  assert.ok(heights.get(".ps-scroll") >= ALL_PLANS_FLOOR, `All plans gave its rows ${heights.get(".ps-scroll")} px of a 900 px window, under the ${ALL_PLANS_FLOOR} px floor`);
 });
 
 test("the flex pass still reports the collapse the old rule caused, so a green run here means something", () => {
