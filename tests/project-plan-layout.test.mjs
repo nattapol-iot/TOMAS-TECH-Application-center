@@ -189,18 +189,25 @@ const MAIN_STYLE = { display: "flex", "flex-direction": "column" };
  */
 const PLAN_CHAIN = [
   { name: ".main", classes: "main", root: true },
-  { name: ".page", classes: "page", reserve: 88 },
-  { name: "the Projects frame", classes: "pg-skin pg-screen project-v2" },
-  { name: ".project-page", classes: "project-page", reserve: 125 },
-  { name: ".project-page-body", classes: "project-page-body", reserve: 117 },
-  { name: ".panel", classes: "panel" },
-  { name: ".panel-body", classes: "panel-body flush" },
-  { name: ".plan-gantt", classes: "plan-gantt", reserve: 0 },
-  { name: ".plan-sheet", classes: "plan-sheet", reserve: 123 },
+  { name: ".page", classes: "page", reserve: 112 },
+  { name: "the Projects frame", classes: "pg-skin pg-screen project-v2", reserve: 24 },
+  { name: ".project-page", classes: "project-page", reserve: 12 },
+  { name: ".project-page-body", classes: "project-page-body", reserve: 147 },
+  { name: ".panel", classes: "panel", reserve: 120 },
+  { name: ".panel-body", classes: "panel-body flush", reserve: 2 },
+  { name: ".plan-gantt", classes: "plan-gantt", reserve: 12 },
+  { name: ".plan-sheet", classes: "plan-sheet", reserve: 124 },
   { name: ".ps-scroll", classes: "ps-scroll" },
 ];
-/* The sheet's own header takes 78 px of the scroller, so this is about twelve rows on a 900 px window. */
-const ROWS_FLOOR = 420;
+/*
+ * 553 px of the window goes to something other than the rows, and these are its real parts, each read off the live
+ * page (PJ260173 > Plan, 1328x937, 2026-12-08): the top bar and the page's padding, the Projects frame, the project's
+ * head and tabs, the man-hour and history bands around the panel, and the sheet's own tools, header and status line.
+ * A band added anywhere along the chain is one of these numbers going up, and the floor below then fails: the height
+ * has to come out of something else rather than out of the rows.
+ */
+/* 900 - 553, less the 26 px row that would be half-shown: about eleven rows, which is what the live page gives. */
+const ROWS_FLOOR = 340;
 
 test("Projects > Plan: every box between the page and the sheet is in the one-scroll-surface column", async () => {
   const [scope, app, core, ui, planning, sheet] = await Promise.all([
