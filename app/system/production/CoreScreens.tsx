@@ -1151,7 +1151,7 @@ export function ProductionProjects({
   /** What each row on this page shows, in the reader's language (task doc 5.1). */
   const listRows: ProjectListRow[] = paged.map((item) => {
     const slip = formatSlip(item.status === "Closed" ? null : item.slipDays);
-    const customerLine = [item.customerName, item.endUserName].filter(Boolean).join(" / ");
+    const customerLine = [...new Set([item.customerName?.trim(), item.endUserName?.trim()].filter(Boolean))].join(" / ");
     const shown = item.status === "Closed" ? "Completed" : (item.health ?? "No plan");
     const actual = Math.round(Number(item.progress) || 0);
     const planned = item.plannedProgress === null || item.plannedProgress === undefined ? null : Math.round(item.plannedProgress);
@@ -1666,6 +1666,7 @@ export function ProjectPage({
             label: uiText("Plan.more"),
             actions: actions.filter((action) => action.key !== "edit").map((action) => ({ key: action.key, label: uiText(action.label), danger: Boolean(action.danger), onSelect: action.onSelect })),
           }}
+          detailsLabel={copy("รายละเอียดโครงการ", "Project details", "プロジェクト詳細")}
           facts={facts.map(([label, value]) => ({ label: uiText(label), value }))}
           tabs={tabs.map((value) => ({ id: value, label: uiText(`ProjectPage.tab.${value}`), ...(value === "issues" ? { guide: "projectPage.issues" } : {}) }))}
           activeTab={shownTab}

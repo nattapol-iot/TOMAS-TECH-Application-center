@@ -874,7 +874,7 @@ export function registerScheduleRoutes(app: FastifyInstance, database: Database,
       if (project.status === "Closed") throw new ApiError(409, "project_closed", "A closed project's schedule cannot be changed.");
       // Only this row's version is checked: a save on a sibling task must not make this progress update conflict. input.scheduleVersion is accepted and ignored.
       if (!task.rowVersion.equals(input.rowVersion)) throw concurrency();
-      await demandProgressWriter(transaction, task, project, actor);
+      const managed = await demandProgressWriter(transaction, task, project, actor);
       const changes: Array<[string, unknown, unknown]> = [
         ["percent_complete", task.percentComplete, input.percentComplete],
         ["actual_start", task.actualStart, input.actualStart],
@@ -902,6 +902,10 @@ export function registerScheduleRoutes(app: FastifyInstance, database: Database,
         )
       ).recordset[0];
       if (!row) throw concurrency();
+      if (managed)
+        await update.query(
+          `UPDATE dbo.resource_tasks SET percent_done=@percent,execution_status=@status,actual_start=@actual_start,actual_end=@actual_finish,updated_at=SYSUTCDATETIME() WHERE schedule_task_id=@id;`,
+        );
       for (const [field, before, after] of changes)
         await appendUpdate(transaction, task.projectId, id, actor.id, field, before == null ? null : String(before), after == null ? null : String(after), input.remark);
       await insertAudit(

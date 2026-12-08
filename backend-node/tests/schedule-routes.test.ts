@@ -381,14 +381,27 @@ function harness(actor: Actor, options: { managedAssignee?: number | null; permi
 const lockedScheduleVersion = (statement: string) => /SELECT TOP\(1\) row_version FROM dbo\.schedule_tasks WITH \(UPDLOCK,HOLDLOCK\)/.test(statement);
 
 /** Answers for the progress route on task 11. rights = what the is_pic/has_pics/has_children/managed/is_member probe returns; the row has a PIC unless hasPics is false. */
-function progressAnswers(task: Record<string, unknown>, rights: { isPic: boolean; hasPics?: boolean; hasChildren?: boolean; managed?: boolean; isMember?: boolean }) {
+function progressAnswers(
+  task: Record<string, unknown>,
+  rights: { isPic: boolean; hasPics?: boolean; hasChildren?: boolean; managed?: boolean; resourceState?: string; acknowledged?: boolean; assignee?: number; isMember?: boolean },
+) {
   return (statement: string): Answer | undefined => {
     if (statement.includes("FROM dbo.schedule_tasks WITH (UPDLOCK,HOLDLOCK) WHERE id=@id AND deleted_at IS NULL")) return { recordset: [task] };
     if (statement.includes("FROM dbo.projects p WHERE p.id=@project_id")) return { recordset: [{ allowed: true }] };
     if (statement.includes("FROM dbo.projects WITH (UPDLOCK,HOLDLOCK) WHERE id=@project")) return { recordset: [projectRaw()] };
     if (statement.includes(" is_pic,"))
       return {
-        recordset: [{ is_pic: rights.isPic, has_pics: rights.hasPics ?? true, has_children: rights.hasChildren ?? false, managed: rights.managed ?? false, is_member: rights.isMember ?? false }],
+        recordset: [
+          {
+            is_pic: rights.isPic,
+            has_pics: rights.hasPics ?? true,
+            has_children: rights.hasChildren ?? false,
+            resource_state: rights.managed ? (rights.resourceState ?? "Approved") : null,
+            acknowledged_at: rights.managed && rights.acknowledged !== false ? "2026-10-01" : null,
+            assignee_id: rights.managed ? (rights.assignee ?? 30) : null,
+            is_member: rights.isMember ?? false,
+          },
+        ],
       };
     if (statement.includes("UPDATE dbo.schedule_tasks SET percent_done=")) return { recordset: [{ row_version: NEXT_VERSION }] };
     if (statement.includes("SELECT project_id FROM dbo.schedule_tasks WHERE id=@source")) return { recordset: [{ project_id: PROJECT_ID }] };
@@ -416,8 +429,8 @@ test("canPostProgress: a PIC, the project manager or an Admin may post on a leaf
   assert.equal(canPostProgress(leaf), false, "someone who is neither PIC, manager nor Admin");
   for (const who of [{ isPic: true }, { isManager: true }, { isAdmin: true }]) assert.equal(canPostProgress({ ...leaf, ...who, isLeaf: false }), false, "phase or roll-up row");
   assert.equal(canPostProgress({ ...leaf, managed: true, isPic: true }), true);
-  assert.equal(canPostProgress({ ...leaf, managed: true, isManager: true }), false);
-  assert.equal(canPostProgress({ ...leaf, managed: true, isAdmin: true }), false);
+  assert.equal(canPostProgress({ ...leaf, managed: true, isManager: true }), true);
+  assert.equal(canPostProgress({ ...leaf, managed: true, isAdmin: true }), true);
 });
 
 test("canPostProgress: a project member may post on a leaf that has no PIC, never on someone else's row", () => {
@@ -627,29 +640,45 @@ test("a stale task row version still conflicts", async (t) => {
   }
 });
 
-test("a Resource Plan row refuses the project manager's progress before the route runs (resource-tasks preHandler)", async (t) => {
-  const { app, transactions } = harness({ id: MANAGER_ID, role: "Project Manager" }, { managedAssignee: 30, withResourceTasks: true });
-  const statements = installSqlMock(t, progressAnswers(taskRaw({ id: 11 }), { isPic: false, managed: true }));
-  try {
-    const response = await app.inject({ method: "POST", url: "/api/v1/schedule/tasks/11/updates", payload: progressPayload() });
-    assert.equal(response.statusCode, 409, response.body);
-    assert.equal(response.json().code, "acknowledgment_required");
-    assert.deepEqual(transactions, []);
-    assert.equal(statements.length, 0);
-  } finally {
-    await app.close();
+test("managed progress preserves acknowledgment, approval, project scope and assignee checks", async (t) => {
+  for (const [label, actor, extra, expected] of [
+    ["awaiting acknowledgment", { id: MANAGER_ID, role: "Admin" }, { acknowledged: false }, 409],
+    ["closed assignment", { id: MANAGER_ID, role: "Project Manager" }, { resourceState: "Closed" }, 409],
+    ["PM of another project", { id: 31, role: "Project Manager" }, {}, 403],
+    ["former assignee still listed as PIC", { id: 31, role: "Engineer" }, { isPic: true }, 409],
+  ] as const) {
+    await t.test(label, async (sub) => {
+      const { app, transactions } = harness(actor, { withResourceTasks: true });
+      const statements = installSqlMock(sub, progressAnswers(taskRaw({ id: 11 }), { isPic: false, managed: true, ...extra }));
+      try {
+        const response = await app.inject({ method: "POST", url: "/api/v1/schedule/tasks/11/updates", payload: progressPayload() });
+        assert.equal(response.statusCode, expected, response.body);
+        assert.deepEqual(transactions, ["rolled-back"]);
+        assert.ok(!statements.some((s) => s.statement.includes("UPDATE dbo.schedule_tasks SET percent_done=")));
+      } finally {
+        await app.close();
+      }
+    });
   }
 });
 
-test("the managed check also holds inside the route: a manager who is not PIC cannot post on a Resource Plan row", async (t) => {
-  const { app } = harness({ id: MANAGER_ID, role: "Project Manager" });
-  installSqlMock(t, progressAnswers(taskRaw({ id: 11 }), { isPic: false, managed: true }));
-  try {
-    const response = await app.inject({ method: "POST", url: "/api/v1/schedule/tasks/11/updates", payload: progressPayload() });
-    assert.equal(response.statusCode, 403, response.body);
-    assert.equal(response.json().code, "schedule_pic_required");
-  } finally {
-    await app.close();
+test("an acknowledged Resource Plan leaf accepts progress from the project PM and an additional Admin role", async (t) => {
+  for (const actor of [
+    { id: MANAGER_ID, role: "Project Manager" },
+    { id: 99, role: "Engineer", roles: ["Engineer", "Admin"] },
+  ]) {
+    await t.test(actor.role, async (sub) => {
+      const { app, transactions } = harness(actor, { managedAssignee: 30, withResourceTasks: true });
+      const statements = installSqlMock(sub, progressAnswers(taskRaw({ id: 11 }), { isPic: false, managed: true }));
+      try {
+        const response = await app.inject({ method: "POST", url: "/api/v1/schedule/tasks/11/updates", payload: progressPayload() });
+        assert.equal(response.statusCode, 200, response.body);
+        assert.deepEqual(transactions, ["committed"]);
+        assert.ok(statements.some((s) => s.statement.includes("UPDATE dbo.resource_tasks SET percent_done=")));
+      } finally {
+        await app.close();
+      }
+    });
   }
 });
 
@@ -753,7 +782,7 @@ test("GET schedule: canProgress and managedByResourcePlan per row", async (t) =>
         1: { managed: false, can: false },
         3: { managed: false, can: false },
         4: { managed: false, can: true },
-        5: { managed: true, can: false },
+        5: { managed: true, can: true },
         6: { managed: false, can: false },
         7: { managed: false, can: true },
       });
@@ -836,7 +865,7 @@ test("GET schedule: canProgress and managedByResourcePlan per row", async (t) =>
       const flags = flagsById((await app.inject({ method: "GET", url: `/api/v1/projects/${PROJECT_ID}/schedule` })).json().tasks);
       assert.deepEqual(
         [4, 5, 7].map((id) => flags[id]!.can),
-        [true, false, true],
+        [true, true, true],
       );
     } finally {
       await app.close();

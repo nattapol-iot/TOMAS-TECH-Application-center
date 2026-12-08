@@ -21,7 +21,7 @@ import { downloadErpEstimateWorkbookBytes } from "../../../lib/erp-estimate-work
 import { readWorkbookSheets } from "../../../lib/import-spreadsheet";
 import { cellsToGrid, importChanges, readPlanTable, type ImportedPlan } from "../../../lib/plan-excel-import";
 import { linkedStart, nextWorkDay } from "../../../lib/gantt";
-import { percentChangePatch, statusChangePatch } from "../../../lib/my-work";
+import { canProgressScheduleRow, percentChangePatch, statusChangePatch } from "../../../lib/my-work";
 import { HOURS_PER_DAY, headingRisk, planFit, taskFit, type PlanFit } from "../../../lib/capacity-plan";
 import { workingDays } from "../../../lib/resource-planning";
 import { boardWindow, usePlanCapacity } from "./plan-capacity";
@@ -281,6 +281,7 @@ const GLYPH = {
 
 export function PlanSheet({
   schedule,
+  progressActor,
   team,
   today,
   lockedIds,
@@ -294,6 +295,7 @@ export function PlanSheet({
   project,
 }: {
   schedule: ProjectSchedule;
+  progressActor: { userId: number; overseesProject: boolean; hasProgressPermission: boolean };
   /** The people a row may be given: everyone for a planner, the project's own people for a member (usePlanTeam). */
   team: readonly { id: number; name: string; email?: string; department?: string | null }[];
   today: string;
@@ -319,6 +321,7 @@ export function PlanSheet({
   const [pending, setPending] = useState<readonly Pending[]>([]);
   const [saving, setSaving] = useState<readonly Saving[]>([]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(() => new Set());
+  const [showSheetDetails, setShowSheetDetails] = useState(false);
   const [headingsOnly, setHeadingsOnly] = useState(false);
   const [disciplineFilter, setDisciplineFilter] = useState<string | null>(null);
   // The team's departments, kept while they stay the same: the team list is a new array on every render of a member's view.
@@ -1045,7 +1048,12 @@ export function PlanSheet({
     if (column === "wbs" || column === "work" || column === "hact" || column === "hleft" || column === "hday" || column === "fit") return "Sheet.calculated";
     if (column === "done" || column === "status") {
       if (task.kind === "phase" || row.parent) return "Sheet.headingNoProgress";
-      return task.canProgress ? "" : "Sheet.progressRights";
+      if (canProgressScheduleRow(task, { ...progressActor, scheduleAllowsProgress: schedule.canUpdateProgress })) return "";
+      if (schedule.projectStatus === "Closed") return "Sheet.closedProgress";
+      if (!schedule.canUpdateProgress) return "Sheet.readOnly";
+      if (task.resourceProgressState === "awaitingAcknowledgment") return "Sheet.awaitingAck";
+      if (task.resourceProgressState === "inactive") return "Sheet.resourceInactive";
+      return "Sheet.progressRights";
     }
     if (task.id > 0) {
       if (!canPlan && !task.canEditOwn) return "Sheet.readOnly";
@@ -1960,7 +1968,7 @@ export function PlanSheet({
     if (!cell) return;
     const top = (cell.parentElement as HTMLElement).offsetTop,
       bottom = top + cell.offsetHeight,
-      head = 60;
+      head = box.querySelector("thead")?.offsetHeight ?? 60;
     if (top - head < box.scrollTop) box.scrollTop = Math.max(0, top - head);
     else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight;
     if (active.col >= stickyCount) {
@@ -3489,6 +3497,10 @@ export function PlanSheet({
           <Glyph d={folded ? GLYPH.unfold : GLYPH.fold} />
           {t(folded ? "Sheet.showColumns" : "Sheet.foldColumns")}
         </button>
+        <button type="button" className="btn" aria-expanded={showSheetDetails} data-guide="plan.sheetDisplay" onClick={() => setShowSheetDetails(!showSheetDetails)}>
+          {t("Sheet.displayDetails")}
+          {disciplineFilter ? ` · ${disciplineLabel(disciplineFilter)}` : ""}
+        </button>
         <span className="grow" />
         <button type="button" className="btn" data-guide="plan.sheetTemplate" onClick={openTemplates}>
           {t("Sheet.tpl")}
@@ -3502,91 +3514,93 @@ export function PlanSheet({
           {t("Sheet.export")}
         </button>
       </div>
-      {budget.length ? (
-        <div className="ps-budget" data-guide="plan.sheetHours" role="group" aria-label={t("Sheet.budgetLabel")}>
-          <span className="ps-budget-lbl">{t("Sheet.budgetLabel")}</span>
-          <button type="button" className="ps-budget-all" aria-pressed={disciplineFilter === null} onClick={() => setDisciplineFilter(null)}>
-            {t("Sheet.budgetAll")}
+      <div hidden={!showSheetDetails}>
+        {budget.length ? (
+          <div className="ps-budget" data-guide="plan.sheetHours" role="group" aria-label={t("Sheet.budgetLabel")}>
+            <span className="ps-budget-lbl">{t("Sheet.budgetLabel")}</span>
+            <button type="button" className="ps-budget-all" aria-pressed={disciplineFilter === null} onClick={() => setDisciplineFilter(null)}>
+              {t("Sheet.budgetAll")}
+            </button>
+            {budget.map((item) => {
+              const over = item.budget > 0 && item.plan > item.budget;
+              return (
+                <button
+                  key={item.discipline}
+                  type="button"
+                  className={`ps-budget-item${over ? " over" : ""}`}
+                  aria-pressed={disciplineFilter === item.discipline}
+                  title={over ? t("Sheet.budgetOver") : item.discipline === "Unassigned" && item.budget ? t("Sheet.budgetUnclassified").replace("{hours}", hoursText(item.budget) || "0") : undefined}
+                  onClick={() => setDisciplineFilter((current) => (current === item.discipline ? null : item.discipline))}
+                >
+                  <b>{disciplineLabel(item.discipline)}</b>
+                  <span className="ps-mono">
+                    {t("Sheet.budgetLine")
+                      .replace("{plan}", hoursText(item.plan) || "0")
+                      .replace("{budget}", item.budget ? hoursText(item.budget) : "–")
+                      .replace("{actual}", hoursText(item.actual) || "0")}
+                  </span>
+                  <i className="ps-budget-bar" aria-hidden="true">
+                    <i style={{ width: `${Math.min(100, item.budget ? (item.plan / item.budget) * 100 : item.plan ? 100 : 0)}%` }} />
+                    <i className="act" style={{ width: `${Math.min(100, item.budget ? (item.actual / item.budget) * 100 : 0)}%` }} />
+                  </i>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+        <div className="legend" aria-label={t("Sheet.legendLabel")}>
+          <span>
+            <i className="sw task" />
+            {t("Sheet.legendTask")}
+          </span>
+          <span>
+            <i className="sw part" />
+            {t("Sheet.legendDone")}
+          </span>
+          <span>
+            <i className="sw full" />
+            {t("Sheet.legendFull")}
+          </span>
+          <span>
+            <i className="sw head" />
+            {t("Sheet.legendHeading")}
+          </span>
+          <span>
+            <i className="sw promised" />
+            {t("Sheet.legendPromised")}
+          </span>
+          <span>
+            <i className="sw fc" />
+            {t("Sheet.legendForecast")}
+          </span>
+          <button type="button" className="ps-legend-hol" data-guide="plan.sheetHolidays" title={t("Sheet.holidaysOpen")} onClick={() => setHolidaysOpen(true)}>
+            <i className="sw hol" />
+            {t("Sheet.holiday")}
           </button>
-          {budget.map((item) => {
-            const over = item.budget > 0 && item.plan > item.budget;
-            return (
-              <button
-                key={item.discipline}
-                type="button"
-                className={`ps-budget-item${over ? " over" : ""}`}
-                aria-pressed={disciplineFilter === item.discipline}
-                title={over ? t("Sheet.budgetOver") : item.discipline === "Unassigned" && item.budget ? t("Sheet.budgetUnclassified").replace("{hours}", hoursText(item.budget) || "0") : undefined}
-                onClick={() => setDisciplineFilter((current) => (current === item.discipline ? null : item.discipline))}
-              >
-                <b>{disciplineLabel(item.discipline)}</b>
-                <span className="ps-mono">
-                  {t("Sheet.budgetLine")
-                    .replace("{plan}", hoursText(item.plan) || "0")
-                    .replace("{budget}", item.budget ? hoursText(item.budget) : "–")
-                    .replace("{actual}", hoursText(item.actual) || "0")}
-                </span>
-                <i className="ps-budget-bar" aria-hidden="true">
-                  <i style={{ width: `${Math.min(100, item.budget ? (item.plan / item.budget) * 100 : item.plan ? 100 : 0)}%` }} />
-                  <i className="act" style={{ width: `${Math.min(100, item.budget ? (item.actual / item.budget) * 100 : 0)}%` }} />
-                </i>
-              </button>
-            );
-          })}
+          <span>
+            <i className="sw now" />
+            {`${t("Sheet.today")} ${dayDate(today)}`}
+          </span>
+          <span>
+            <i className="sw late" />
+            {t("Sheet.legendLate")}
+          </span>
+          <span>
+            <i className="sw blk" />
+            {t("Sheet.stBlocked")}
+          </span>
+          <span>
+            <i className="sw out" />
+            {t("Sheet.legendOut")}
+          </span>
+          <span>
+            <svg width="24" height="10" aria-hidden="true">
+              <path d="M1 2 H8 V8 H22" className="ln" />
+            </svg>
+            {t("Sheet.legendLink")}
+          </span>
+          <span>{t("Sheet.legendNote")}</span>
         </div>
-      ) : null}
-      <div className="legend" aria-label={t("Sheet.legendLabel")}>
-        <span>
-          <i className="sw task" />
-          {t("Sheet.legendTask")}
-        </span>
-        <span>
-          <i className="sw part" />
-          {t("Sheet.legendDone")}
-        </span>
-        <span>
-          <i className="sw full" />
-          {t("Sheet.legendFull")}
-        </span>
-        <span>
-          <i className="sw head" />
-          {t("Sheet.legendHeading")}
-        </span>
-        <span>
-          <i className="sw promised" />
-          {t("Sheet.legendPromised")}
-        </span>
-        <span>
-          <i className="sw fc" />
-          {t("Sheet.legendForecast")}
-        </span>
-        <button type="button" className="ps-legend-hol" data-guide="plan.sheetHolidays" title={t("Sheet.holidaysOpen")} onClick={() => setHolidaysOpen(true)}>
-          <i className="sw hol" />
-          {t("Sheet.holiday")}
-        </button>
-        <span>
-          <i className="sw now" />
-          {`${t("Sheet.today")} ${dayDate(today)}`}
-        </span>
-        <span>
-          <i className="sw late" />
-          {t("Sheet.legendLate")}
-        </span>
-        <span>
-          <i className="sw blk" />
-          {t("Sheet.stBlocked")}
-        </span>
-        <span>
-          <i className="sw out" />
-          {t("Sheet.legendOut")}
-        </span>
-        <span>
-          <svg width="24" height="10" aria-hidden="true">
-            <path d="M1 2 H8 V8 H22" className="ln" />
-          </svg>
-          {t("Sheet.legendLink")}
-        </span>
-        <span>{t("Sheet.legendNote")}</span>
       </div>
       <div ref={frame} className="ps-scroll" role="grid" tabIndex={0} aria-label={t("Sheet.label")} onKeyDown={onKeyDown} onCopy={onCopy} onPaste={onPaste}>
         <table className="grid" style={{ width: tableWidth, ["--dw" as string]: `${DW}px` } as React.CSSProperties}>

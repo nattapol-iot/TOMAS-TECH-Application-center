@@ -21,12 +21,10 @@ export const canFinishWork = (initialStatus: string): boolean => initialStatus !
  */
 type TimedTask = { status: string; planFinish: string | null; actualFinish?: string | null; forecastFinish?: string | null };
 
-export const isLateAgainstPlan = (task: TimedTask, today: string): boolean =>
-  task.status !== "Done" && Boolean(task.planFinish) && task.planFinish!.slice(0, 10) < today;
+export const isLateAgainstPlan = (task: TimedTask, today: string): boolean => task.status !== "Done" && Boolean(task.planFinish) && task.planFinish!.slice(0, 10) < today;
 
 /** Late with no finish forecast yet: the assignee owes the PM a date. */
-export const needsForecastDate = (task: TimedTask, today: string): boolean =>
-  isLateAgainstPlan(task, today) && !task.actualFinish && !task.forecastFinish;
+export const needsForecastDate = (task: TimedTask, today: string): boolean => isLateAgainstPlan(task, today) && !task.actualFinish && !task.forecastFinish;
 
 export const STALE_IN_PROGRESS_DAYS = 5;
 
@@ -38,8 +36,7 @@ type ProgressState = { status: string; percentComplete: number; actualStart: str
 export type ProgressPatch = { percentComplete?: number; status?: string; actualStart?: string | null; actualFinish?: string | null; forecastFinish?: string | null };
 
 /** The server refuses a forecast before the actual start, so a newly stamped start clears an older forecast. */
-const withStart = (task: ProgressState, start: string, patch: ProgressPatch): ProgressPatch =>
-  task.forecastFinish && task.forecastFinish < start ? { ...patch, forecastFinish: null } : patch;
+const withStart = (task: ProgressState, start: string, patch: ProgressPatch): ProgressPatch => (task.forecastFinish && task.forecastFinish < start ? { ...patch, forecastFinish: null } : patch);
 
 /**
  * What one click on the 0/25/50/75/100 strip saves. 100 finishes the task today; a value in between
@@ -65,15 +62,10 @@ export function statusChangePatch(task: ProgressState, status: string, today: st
 }
 
 /** What the My Work badge and the "Needs update" filter count: late, blocked, owing a forecast, or quiet. */
-export const myWorkNeedsAttention = (
-  task: TimedTask & { canUpdate: boolean; updatedAt: string },
-  today: string,
-  nowMs: number,
-): boolean => task.canUpdate && task.status !== "Done"
-  && (isLateAgainstPlan(task, today) || task.status === "Blocked" || needsForecastDate(task, today) || isStaleInProgress(task, nowMs));
+export const myWorkNeedsAttention = (task: TimedTask & { canUpdate: boolean; updatedAt: string }, today: string, nowMs: number): boolean =>
+  task.canUpdate && task.status !== "Done" && (isLateAgainstPlan(task, today) || task.status === "Blocked" || needsForecastDate(task, today) || isStaleInProgress(task, nowMs));
 
-export const needsZeroProgressFinishConfirmation = (initialPercent: number, nextStatus: string): boolean =>
-  initialPercent === 0 && nextStatus === "Done";
+export const needsZeroProgressFinishConfirmation = (initialPercent: number, nextStatus: string): boolean => initialPercent === 0 && nextStatus === "Done";
 
 type DayRequestWork = {
   canUpdate: boolean;
@@ -86,31 +78,30 @@ type DayRequestWork = {
 export const offersDayRequest = (item: DayRequestWork): boolean => item.canUpdate && !item.managedByResourcePlan;
 
 /** The server's verdict when it sent one; otherwise the same rule worked out here. */
-export const canRequestMoreDays = (item: DayRequestWork): boolean =>
-  item.canRequestDays ?? (offersDayRequest(item) && !item.pendingRequest);
+export const canRequestMoreDays = (item: DayRequestWork): boolean => item.canRequestDays ?? (offersDayRequest(item) && !item.pendingRequest);
 
 /** The server already refuses details under a managed row; the guard keeps an older response from offering one. */
-export const offersPersonalTask = (item: { canAddDetail: boolean; managedByResourcePlan?: boolean | undefined }): boolean =>
-  item.canAddDetail && !item.managedByResourcePlan;
+export const offersPersonalTask = (item: { canAddDetail: boolean; managedByResourcePlan?: boolean | undefined }): boolean => item.canAddDetail && !item.managedByResourcePlan;
 
 type ScheduleRowRights = {
   kind: string;
   children: readonly unknown[];
   pics: readonly { id: number }[];
   canProgress?: boolean | undefined;
+  managedByResourcePlan?: boolean | undefined;
 };
 
-/** Use the per-row canProgress flag when the API sends it; an older API only allowed the assigned PIC on a leaf. */
-export function canProgressScheduleRow(
-  task: ScheduleRowRights,
-  context: { scheduleAllowsProgress: boolean; hasProgressPermission: boolean; userId: number },
-): boolean {
+/** Prefer the server verdict. Older responses lack the row flag; managed tasks need an explicit verdict. */
+export function canProgressScheduleRow(task: ScheduleRowRights, context: { scheduleAllowsProgress: boolean; hasProgressPermission: boolean; userId: number; overseesProject?: boolean }): boolean {
   if (typeof task.canProgress === "boolean") return task.canProgress;
-  return context.scheduleAllowsProgress
-    && context.hasProgressPermission
-    && task.kind !== "phase"
-    && task.children.length === 0
-    && task.pics.some((pic) => pic.id === context.userId);
+  return (
+    context.scheduleAllowsProgress &&
+    context.hasProgressPermission &&
+    task.kind !== "phase" &&
+    task.children.length === 0 &&
+    !task.managedByResourcePlan &&
+    (context.overseesProject === true || task.pics.some((pic) => pic.id === context.userId))
+  );
 }
 
 /**
@@ -122,19 +113,19 @@ export function canImportDrawingRow(
   task: ScheduleRowRights & { managedByResourcePlan?: boolean | undefined },
   context: { scheduleAllowsProgress: boolean; hasSigningRequest: boolean; userId: number },
 ): boolean {
-  return context.scheduleAllowsProgress
-    && context.hasSigningRequest
-    && task.kind !== "phase"
-    && task.children.length === 0
-    && !task.managedByResourcePlan
-    && task.pics.some((pic) => pic.id === context.userId);
+  return (
+    context.scheduleAllowsProgress &&
+    context.hasSigningRequest &&
+    task.kind !== "phase" &&
+    task.children.length === 0 &&
+    !task.managedByResourcePlan &&
+    task.pics.some((pic) => pic.id === context.userId)
+  );
 }
 
 /** The server's canAnswerRequests when it sent one; an older API let every plan owner answer. */
-export const canAnswerDayRequests = (
-  schedule: { canPlan: boolean; canAnswerRequests?: boolean | undefined },
-  hasPlanPermission: boolean,
-): boolean => hasPlanPermission && (schedule.canAnswerRequests ?? schedule.canPlan);
+export const canAnswerDayRequests = (schedule: { canPlan: boolean; canAnswerRequests?: boolean | undefined }, hasPlanPermission: boolean): boolean =>
+  hasPlanPermission && (schedule.canAnswerRequests ?? schedule.canPlan);
 
 type SortMode = "priority" | "due" | "project";
 
@@ -144,15 +135,14 @@ type SortableWorkGroup = {
   updatedAt: string;
 };
 
-export function sortMyWorkGroups<T extends { group: SortableWorkGroup }>(
-  groups: readonly T[],
-  mode: SortMode,
-  projectKey: (entry: T) => string,
-): T[] {
+export function sortMyWorkGroups<T extends { group: SortableWorkGroup }>(groups: readonly T[], mode: SortMode, projectKey: (entry: T) => string): T[] {
   const result = [...groups];
   if (mode === "project") return result.sort((left, right) => projectKey(left).localeCompare(projectKey(right), undefined, { numeric: true }));
   if (mode === "due") return result.sort((left, right) => (left.group.nearestDue ?? "9999-12-31").localeCompare(right.group.nearestDue ?? "9999-12-31"));
-  return result.sort((left, right) => left.group.urgency - right.group.urgency
-    || (left.group.nearestDue ?? "9999-12-31").localeCompare(right.group.nearestDue ?? "9999-12-31")
-    || Date.parse(left.group.updatedAt) - Date.parse(right.group.updatedAt));
+  return result.sort(
+    (left, right) =>
+      left.group.urgency - right.group.urgency ||
+      (left.group.nearestDue ?? "9999-12-31").localeCompare(right.group.nearestDue ?? "9999-12-31") ||
+      Date.parse(left.group.updatedAt) - Date.parse(right.group.updatedAt),
+  );
 }

@@ -425,7 +425,8 @@
 /* The sheet: frozen header and columns, cells like Excel */
 .plan-sheet .ps-scroll {
   position: relative;
-  height: clamp(380px, calc(100vh - 290px), 880px);
+  height: clamp(240px, 58dvh, 880px);
+  overscroll-behavior: contain;
   overflow: auto;
   outline: none;
 }
@@ -448,10 +449,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.plan-sheet .grid thead th {
+.plan-sheet .grid thead {
   position: sticky;
   top: 0;
   z-index: 3;
+}
+.plan-sheet .grid thead th {
   border-bottom: 1px solid var(--sh-border);
   background: var(--sh-head-bg);
   color: var(--sh-muted);
@@ -461,11 +464,8 @@
   text-align: left;
   text-transform: none;
 }
-.plan-sheet .grid thead tr.h2 th {
-  top: 24px;
-}
-.plan-sheet .grid thead tr.h3 th {
-  top: 42px;
+.plan-sheet .grid thead th:not(.stk) {
+  position: relative;
 }
 .plan-sheet .grid thead th.lh {
   height: 60px;
@@ -970,9 +970,6 @@
   .plan-sheet .tools {
     padding: 8px;
   }
-  .plan-sheet .legend {
-    display: none;
-  }
   .plan-sheet .status .keys {
     display: none;
   }
@@ -1440,4 +1437,40 @@
   margin: 0 0 6px;
   color: var(--sh-muted);
   font-size: 12px;
+}
+
+/* One scroll surface for the desktop sheet. Header and tool rows take their natural height. */
+@media (min-width: 981px) and (min-height: 650px) {
+  .main:has(.project-page .plan-sheet) {
+    height: 100dvh;
+  }
+  .main > .page:has(.project-page .plan-sheet),
+  .project-page:has(.plan-sheet),
+  .project-page-body:has(.plan-sheet),
+  .project-page-body .panel:has(.plan-sheet),
+  .project-page-body .panel-body:has(.plan-sheet),
+  .project-page-body .plan-gantt:has(.plan-sheet),
+  .project-page-body .plan-sheet {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .project-page-body .plan-sheet > :not(.ps-scroll) {
+    flex-shrink: 0;
+  }
+  .project-page-body .plan-sheet .ps-scroll {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 140px;
+  }
+}
+.plan-gantt.is-fullscreen > .plan-sheet {
+  flex: 1;
+  min-height: 0;
+}
+.plan-gantt.is-fullscreen .ps-scroll {
+  flex: 1;
+  height: auto;
+  min-height: 0;
 }

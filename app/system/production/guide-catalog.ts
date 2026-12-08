@@ -1947,9 +1947,9 @@ const PROJECT_PAGE: Guide = {
       view: "projects",
       title: { th: "หัวของหน้า", en: "The page's header", jp: "ページの見出し" },
       body: {
-        th: "ชื่อ เลขโปรเจกต์ สุขภาพของแผน ลูกค้า PM วิศวกรหลัก PO และวันส่งมอบ ปุ่มขั้นงานใช้เปลี่ยนขั้นตามกติกาเดิม รวมถึงพักงานและปิดโปรเจกต์",
-        en: "Name, number, the plan's health, customer, PM, lead engineer, PO and delivery date. The stage button moves the project along by the usual rules, including putting it on hold and closing it.",
-        jp: "名前・番号・計画の健全性・顧客・PM・リードエンジニア・PO・納期です。段階ボタンで従来のルールどおり段階を変更でき、保留や完了も行えます。",
+        th: "หัวหน้าแสดงชื่อโครงการ ลูกค้า และสถานะแผน เปิด “รายละเอียดโครงการ” เพื่อดู PM วิศวกรหลัก PO และกำหนดส่ง ปุ่มขั้นงานใช้เปลี่ยนขั้นตามกติกาเดิม รวมถึงพักงานและปิดโปรเจกต์",
+        en: "The header shows the project, customer and plan health. Open Project details for the PM, lead engineer, PO and delivery date. The stage button moves the project along by the usual rules, including putting it on hold and closing it.",
+        jp: "案件名・顧客・計画の状態を表示します。「プロジェクト詳細」でPM・リードエンジニア・PO・納期を確認できます。段階ボタンで従来のルールどおり段階を変更でき、保留や完了も行えます。",
       },
       missing: { th: "เปิดหน้าของโปรเจกต์ก่อน หรือกด 'ถัดไป'", en: "Open a project's page first, or press Next.", jp: "先に案件のページを開くか、「次へ」を押します。" },
     },
@@ -2454,6 +2454,17 @@ const PROJECT_PLAN: Guide = {
         jp: "このボタンでテンプレートを計画に追加します。テンプレートと開始日を選ぶと、稼働日から日付を計算します（土日と会社休日を除く）。担当者は後で割り当てます。この計画を新しいテンプレートとして保存することもできます（行・担当側・分野・稼働日・初期時間。担当者や日付は保存しません）。テンプレートは誰でも作成・変更できます。",
       },
       missing: { th: "เปิด 'แผนงาน' ก่อน หรือกด 'ถัดไป'", en: "Open the Plan sheet first, or press Next.", jp: "先に「計画表」を開くか、「次へ」を押します。" },
+    },
+    {
+      target: "plan.sheetDisplay",
+      action: "click",
+      view: "projects",
+      title: { th: "ชั่วโมงและสัญลักษณ์", en: "Hours and legend", jp: "工数と凡例" },
+      body: {
+        th: "เปิดดูชั่วโมงรายสาขาและสีในแผน เลื่อนในตารางเพื่อให้หัวคอลัมน์และวันที่อยู่กับที่ งานจากแผนกำลังคนต้องได้รับอนุมัติและรับทราบก่อนที่ผู้ทำ PM หรือ Admin จะลงความคืบหน้าได้",
+        en: "Show discipline hours and the legend. Scroll inside the sheet to keep column names and dates visible. On a Resource Plan task, the assignee, project manager or Admin can update progress after approval and acknowledgment.",
+        jp: "分野別の工数と凡例を表示します。表内をスクロールすると列名と日付が固定されます。リソース計画のタスクは承認と担当者の受諾後に担当者・案件PM・管理者が進捗を更新できます。",
+      },
     },
     {
       target: "plan.sheetHolidays",

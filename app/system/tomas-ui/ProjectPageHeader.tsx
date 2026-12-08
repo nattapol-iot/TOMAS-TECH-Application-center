@@ -21,6 +21,7 @@ export type ProjectPageHeaderProps<Tab extends string> = {
   stage: { label: string; menuLabel: string; busy: boolean; options: { value: string; label: string; onSelect: () => void }[] } | null;
   edit: { label: string; onSelect: () => void } | null;
   more: { label: string; actions: ProjectHeaderAction[] };
+  detailsLabel: string;
   facts: { label: string; value: ReactNode }[];
   tabs: { id: Tab; label: string; guide?: string }[];
   activeTab: Tab;
@@ -30,24 +31,21 @@ export type ProjectPageHeaderProps<Tab extends string> = {
 export function ProjectPageHeader<Tab extends string>(props: ProjectPageHeaderProps<Tab>) {
   return (
     <TomasUi className="project-page-head">
-      <div className="grid gap-3" data-guide="projectPage.header">
-        <div>
-          <Button variant="outline" size="sm" onClick={props.onBack}>
+      <div className="grid min-w-0 gap-1" data-guide="projectPage.header">
+        <div className="flex flex-wrap items-start gap-2">
+          <Button variant="ghost" size="sm" aria-label={props.backLabel} title={props.backLabel} onClick={props.onBack}>
             <NamedIcon name="chevron-left" />
-            {props.backLabel}
           </Button>
-        </div>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="grid min-w-0 gap-1">
-            <h1 className="truncate text-xl font-semibold text-foreground">{props.title}</h1>
+          <div className="grid min-w-0 flex-1 gap-1">
+            <h1 className="text-lg font-semibold leading-tight text-foreground">{props.title}</h1>
             <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               <Badge variant="outline" className={TONE_BADGE[props.health.tone]}>
                 {props.health.label}
               </Badge>
-              {props.customer ? <span className="truncate">{props.customer}</span> : null}
+              {props.customer ? <span className="break-words">{props.customer}</span> : null}
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             {props.stage ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -93,16 +91,21 @@ export function ProjectPageHeader<Tab extends string>(props: ProjectPageHeaderPr
             ) : null}
           </div>
         </div>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
-          {props.facts.map((fact) => (
-            <div key={fact.label} className="grid gap-0.5">
-              <dt className="text-xs text-muted-foreground">{fact.label}</dt>
-              <dd className="text-sm font-medium text-foreground">{fact.value}</dd>
-            </div>
-          ))}
-        </dl>
+        <details className="text-sm">
+          <summary className="w-fit cursor-pointer text-muted-foreground" data-guide="projectPage.facts">
+            {props.detailsLabel}
+          </summary>
+          <dl className="my-2 flex flex-wrap gap-x-6 gap-y-1">
+            {props.facts.map((fact) => (
+              <div key={fact.label} className="grid gap-0.5">
+                <dt className="text-xs text-muted-foreground">{fact.label}</dt>
+                <dd className="text-sm font-medium text-foreground">{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
         <Tabs value={props.activeTab} onValueChange={(value) => props.onTab(value as Tab)}>
-          <TabsList>
+          <TabsList className="max-w-full flex-wrap h-auto">
             {props.tabs.map((tab) => (
               <TabsTrigger key={tab.id} value={tab.id} data-tab={tab.id} data-guide={tab.guide}>
                 {tab.label}

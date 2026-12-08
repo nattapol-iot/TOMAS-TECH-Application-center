@@ -24,17 +24,10 @@ export function registerResourceTaskRoutes(app: FastifyInstance, db: Database, u
     const body = request.body && typeof request.body === "object" ? (request.body as Record<string, unknown>) : {};
     const candidates = [decodedId, Number(body.parentId ?? 0), Number(body.predecessorId ?? 0)].filter((n) => Number.isSafeInteger(n) && n > 0);
     for (const id of candidates) {
-      const rows = await db.query<{ acknowledged_at: unknown; assignee_id: number; state: string }>(
-        "SELECT acknowledged_at,assignee_id,state FROM dbo.resource_tasks WHERE schedule_task_id=@id",
-        (q) => q.input("id", sql.BigInt, id),
-      );
-      const row = rows.recordset[0];
-      if (!row) continue;
-      if (match && id === decodedId && match[1] === "updates") {
-        const actor = await users.required(request);
-        if (!row.acknowledged_at || row.state !== "Approved" || Number(row.assignee_id) !== actor.id)
-          throw new ApiError(409, "acknowledgment_required", "Acknowledge this approved task in My Work before updating progress.");
-      } else throw new ApiError(409, "managed_resource_task", "Manage this task through Resource Plan task approval. Keep it as an independent leaf task.");
+      // The progress route checks approval, acknowledgment and the writer under the same lock as the update.
+      if (id === decodedId && match?.[1] === "updates") continue;
+      const rows = await db.query("SELECT 1 AS managed FROM dbo.resource_tasks WHERE schedule_task_id=@id", (q) => q.input("id", sql.BigInt, id));
+      if (rows.recordset.length) throw new ApiError(409, "managed_resource_task", "Manage this task through Resource Plan task approval. Keep it as an independent leaf task.");
     }
   });
   const actorFor = async (request: FastifyRequest) => {
