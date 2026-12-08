@@ -244,6 +244,55 @@
 .plan-sheet .ps-follow-wrap {
   position: relative;
 }
+/* Insert row and the placements beside it read as one control: one filled shape split by a hairline. */
+.plan-sheet .ps-add-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.plan-sheet .ps-add-wrap .btn.ps-add-main {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.plan-sheet .ps-add-wrap .btn.ps-add-more {
+  margin-left: 1px;
+  padding-right: 6px;
+  padding-left: 6px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.plan-sheet .ps-add-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--sh-border);
+  border-radius: 8px;
+  background: var(--sh-card);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--sh-fg) 14%, transparent);
+  font-size: 12.5px;
+}
+.plan-sheet .ps-add-menu button {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--sh-fg);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.plan-sheet .ps-add-menu button:hover:not(:disabled) {
+  background: var(--sh-primary-soft);
+}
+.plan-sheet .ps-add-menu button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
 .plan-sheet .btn.ps-follow-on b {
   color: var(--sh-red);
 }
@@ -1051,6 +1100,21 @@
   background: var(--sh-card);
   box-shadow: 0 10px 28px color-mix(in srgb, var(--sh-fg) 14%, transparent);
   font-size: 12.5px;
+}
+/* The name above each run of commands in the row menu: adding, moving, and the rest. */
+.plan-sheet .ps-menu-group {
+  padding: 8px 8px 2px;
+  border-top: 1px solid var(--sh-line);
+  margin-top: 4px;
+  color: var(--sh-muted);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.plan-sheet .ps-menu-head + .ps-menu-group,
+.plan-sheet .ps-menu-group:first-of-type {
+  border-top: 0;
+  margin-top: 0;
 }
 .plan-sheet .ps-menu-head {
   overflow: hidden;

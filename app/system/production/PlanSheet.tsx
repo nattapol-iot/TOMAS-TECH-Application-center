@@ -326,6 +326,8 @@ export function PlanSheet({
   const teamDepartmentsKey = JSON.stringify(team.map((person) => [person.id, person.department ?? ""]));
   const teamDepartments = useMemo(() => new Map((JSON.parse(teamDepartmentsKey) as [number, string][]).filter(([, department]) => Boolean(department))), [teamDepartmentsKey]);
   const [followOpen, setFollowOpen] = useState(false);
+  /** The placements beside Insert row: open only while the person asks for somewhere other than below. */
+  const [addOpen, setAddOpen] = useState(false);
   // Task doc 4.1-4.3: save this plan as a master schedule, or add one to it from a start date.
   const [templateOpen, setTemplateOpen] = useState(false);
   const [templates, setTemplates] = useState<ScheduleTemplate[] | null>(null);
@@ -1318,6 +1320,14 @@ export function PlanSheet({
     const siblings = parent ? parent.task.children : schedule.tasks;
     return { parentId: row.task.parentId, beforeId: siblings[siblings.findIndex((task) => task.id === row.task.id) + 1]?.id ?? null, kind: row.task.parentId === null ? "phase" : "task" };
   };
+  /** Where a row goes just above this one; null when the row itself or its parent takes no new row. */
+  const placeAbove = (row: Row | null): Omit<Draft, "key" | "start" | "text"> | null => {
+    if (!row) return null;
+    const { task } = row;
+    const parent = task.parentId === null ? null : model.byId.get(task.parentId);
+    if (task.kind === "detail" || (parent ? lockedIds.has(parent.task.id) || (!canPlan && !parent.task.canAddChild) : !canPlan)) return null;
+    return { parentId: task.parentId, beforeId: task.id, kind: task.parentId === null ? "phase" : "task" };
+  };
   const draftStart = (place: Omit<Draft, "key" | "start" | "text">): string | null => {
     if (place.kind === "phase") return null;
     const parent = place.parentId === null ? null : model.byId.get(place.parentId);
@@ -1927,6 +1937,20 @@ export function PlanSheet({
       window.removeEventListener("keydown", close);
     };
   }, [followOpen]);
+  useEffect(() => {
+    if (!addOpen) return;
+    const close = (event: Event) => {
+      if (event instanceof MouseEvent && event.target instanceof Element && event.target.closest(".ps-add-wrap")) return;
+      if (event instanceof KeyboardEvent && event.key !== "Escape") return;
+      setAddOpen(false);
+    };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", close);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", close);
+    };
+  }, [addOpen]);
   useLayoutEffect(() => {
     const element = rowMenu.current;
     if (!menu || !element) return;
@@ -2498,6 +2522,14 @@ export function PlanSheet({
     if (row.finish && (!planLast || row.finish > planLast)) planLast = row.finish;
   }
   const removal = activeRow && !busy ? removeFor(activeRow.task) : undefined;
+  /* Adding a row was scattered: the toolbar could only add below, while above and sub task hid in the row's
+     right-click menu. The same three placements now sit on the one button, named as the row menu names them. */
+  const addPlaces = [
+    { key: "above", place: placeAbove(activeRow), label: t(activeRow?.task.kind === "phase" ? "Sheet.insertHeadingAbove" : "Sheet.insertAbove") },
+    { key: "below", place: placeFor(activeRow, false), label: t(activeRow && (activeRow.task.kind === "phase" || activeRow.rollup) ? "Sheet.addUnder" : "Sheet.addBelow") },
+    { key: "sub", place: placeFor(activeRow, true), label: t("Sheet.addSubTitle") },
+  ];
+  const addBelow = addPlaces.find((item) => item.key === "below")?.place ?? null;
   const pendingSave = busy || pending.length > 0 || saving.length > 0;
   const moveTitle = (how: "up" | "down" | "in" | "out", key: string) => {
     const move = moveFor(activeRow, how);
@@ -2806,39 +2838,38 @@ export function PlanSheet({
     enqueue({ type: "pr", taskId: row.task.id, prNo });
     say(prNo ? t("Sheet.prLinked").replace("{pr}", prNo) : t("Sheet.prUnlinked"));
   };
-  const menuItems: { key: string; label: string; disabled?: boolean }[] = [];
+  // The row's menu ran as one list of a dozen commands. group names the first item of each run and the menu draws
+  // that name above it, so adding, arranging and the rest read as three short lists instead of one long one.
+  const menuItems: { key: string; label: string; disabled?: boolean; group?: string }[] = [];
   const menuPlaces: Record<string, Omit<Draft, "key" | "start" | "text"> | null> = {};
   if (menu && menuRow) {
     const { task } = menuRow;
-    const parent = task.parentId === null ? null : model.byId.get(task.parentId);
-    const above =
-      task.kind === "detail" || (parent ? lockedIds.has(parent.task.id) || (!canPlan && !parent.task.canAddChild) : !canPlan)
-        ? null
-        : { parentId: task.parentId, beforeId: task.id, kind: (task.parentId === null ? "phase" : "task") as "phase" | "task" };
-    const below = placeFor(menuRow, false),
+    const above = placeAbove(menuRow),
+      below = placeFor(menuRow, false),
       sub = placeFor(menuRow, true),
       removal = removeFor(task);
     menuPlaces.above = above;
     menuPlaces.below = below;
     menuPlaces.sub = sub;
     menuItems.push(
-      { key: "above", label: t(task.kind === "phase" ? "Sheet.insertHeadingAbove" : "Sheet.insertAbove"), disabled: !above },
+      { key: "above", group: t("Sheet.groupAdd"), label: t(task.kind === "phase" ? "Sheet.insertHeadingAbove" : "Sheet.insertAbove"), disabled: !above },
       { key: "below", label: t(task.kind === "phase" || menuRow.rollup ? "Sheet.addUnder" : "Sheet.addBelow"), disabled: !below },
       { key: "sub", label: t("Sheet.addSubTitle"), disabled: !sub },
-      { key: "in", label: t("Sheet.indentTitle"), disabled: typeof moveFor(menuRow, "in") === "string" },
+      { key: "in", group: t("Sheet.groupArrange"), label: t("Sheet.indentTitle"), disabled: typeof moveFor(menuRow, "in") === "string" },
       { key: "out", label: t("Sheet.outdentTitle"), disabled: typeof moveFor(menuRow, "out") === "string" },
       { key: "up", label: t("Sheet.moveUpTitle"), disabled: typeof moveFor(menuRow, "up") === "string" },
       { key: "down", label: t("Sheet.moveDownTitle"), disabled: typeof moveFor(menuRow, "down") === "string" },
-      { key: "open", label: t("Sheet.openTask") },
+      { key: "open", group: t("Sheet.groupOpenDelete"), label: t("Sheet.openTask") },
       { key: "delete", label: t("Plan.deleteRow"), disabled: !removal || busy },
     );
     if (task.laborSource === "Outsourced" && canPlan) menuItems.splice(menuItems.length - 1, 0, { key: "pr", label: t("Sheet.prLink") });
     if (task.kind !== "phase") {
       const members = task.pics.filter((pic) => pic.active !== false);
-      menuItems.unshift(...members.map((pic) => ({ key: `workload:${pic.id}`, label: members.length > 1 ? `${t("Sheet.openMemberWorkload")} · ${pic.name}` : t("Sheet.openMemberWorkload") })), {
-        key: "staffing",
-        label: t("Sheet.openDailyStaffing"),
-      });
+      const people = [
+        ...members.map((pic) => ({ key: `workload:${pic.id}`, label: members.length > 1 ? `${t("Sheet.openMemberWorkload")} · ${pic.name}` : t("Sheet.openMemberWorkload") })),
+        { key: "staffing", label: t("Sheet.openDailyStaffing") },
+      ];
+      menuItems.unshift(...people.map((item, index) => (index ? item : { ...item, group: t("Sheet.groupPeople") })));
     }
   }
 
@@ -3321,7 +3352,14 @@ export function PlanSheet({
           }}
         >
           <div className="ps-menu-head">{`${menuRow.task.wbs} ${menuRow.fields.name}`}</div>
-          {menuItems.map((item) => (
+          {menuItems.flatMap((item, index) => [
+            ...(item.group && item.group !== menuItems[index - 1]?.group
+              ? [
+                  <div key={`${item.key}-group`} className="ps-menu-group">
+                    {item.group}
+                  </div>,
+                ]
+              : []),
             <button
               key={item.key}
               type="button"
@@ -3334,8 +3372,8 @@ export function PlanSheet({
               }}
             >
               {item.label}
-            </button>
-          ))}
+            </button>,
+          ])}
         </div>
       ) : null}
       <div className="tools">
@@ -3368,11 +3406,43 @@ export function PlanSheet({
           </button>
         </div>
         <div className="grp" data-guide="plan.sheetAdd">
-          {/* The sheet's primary action, told apart from the tools around it; Ctrl+Enter still does the same. */}
-          <button type="button" className="btn pri" disabled={!placeFor(activeRow, false)} title={t("Sheet.insertTitle")} onClick={() => openDraft(placeFor(activeRow, false))}>
-            <Glyph d={GLYPH.plus} />
-            {t("Sheet.insertRow")}
-          </button>
+          {/* The sheet's primary action, told apart from the tools around it; Ctrl+Enter still adds below, as before. */}
+          <span className="ps-add-wrap">
+            <button type="button" className="btn pri ps-add-main" disabled={!addBelow} title={t("Sheet.insertTitle")} onClick={() => openDraft(addBelow)}>
+              <Glyph d={GLYPH.plus} />
+              {t("Sheet.insertRow")}
+            </button>
+            <button
+              type="button"
+              className="btn pri ps-add-more"
+              aria-haspopup="menu"
+              aria-expanded={addOpen}
+              aria-label={t("Sheet.addWhere")}
+              title={t("Sheet.addWhere")}
+              disabled={addPlaces.every((item) => !item.place)}
+              onClick={() => setAddOpen((open) => !open)}
+            >
+              <Glyph d={GLYPH.down} />
+            </button>
+            {addOpen ? (
+              <div className="ps-add-menu" role="menu" aria-label={t("Sheet.addWhere")}>
+                {addPlaces.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="menuitem"
+                    disabled={!item.place}
+                    onClick={() => {
+                      setAddOpen(false);
+                      openDraft(item.place);
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </span>
           <button type="button" className="btn ic" aria-label={t("Sheet.outdent")} {...moveTitle("out", "Sheet.outdentTitle")} onClick={() => moveRow("out")}>
             <Glyph d={GLYPH.outdent} />
           </button>
