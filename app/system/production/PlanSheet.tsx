@@ -3774,29 +3774,33 @@ export function PlanSheet({
             t("Sheet.autoSave")
           )}
         </span>
-        <span className="keys">
-          <span>
-            <kbd>Enter</kbd> {t("Sheet.keyDown")}
+        {/* The keys were a second line under every plan, read once and then in the way; they open on request. */}
+        <details className="status-keys">
+          <summary>{t("Sheet.keysLabel")}</summary>
+          <span className="keys">
+            <span>
+              <kbd>Enter</kbd> {t("Sheet.keyDown")}
+            </span>
+            <span>
+              <kbd>Tab</kbd> {t("Sheet.keyRight")}
+            </span>
+            <span>
+              <kbd>F2</kbd> {t("Sheet.keyEdit")}
+            </span>
+            <span>
+              <kbd>Ctrl</kbd>+<kbd>V</kbd> {t("Sheet.keyPaste")}
+            </span>
+            <span>
+              <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>→</kbd> {t("Sheet.keyIndent")}
+            </span>
+            <span>
+              <kbd>Ctrl</kbd>+<kbd>D</kbd> {t("Sheet.keyFill")}
+            </span>
+            <span>
+              <kbd>Ctrl</kbd>+<kbd>Z</kbd> {t("Sheet.undo")}
+            </span>
           </span>
-          <span>
-            <kbd>Tab</kbd> {t("Sheet.keyRight")}
-          </span>
-          <span>
-            <kbd>F2</kbd> {t("Sheet.keyEdit")}
-          </span>
-          <span>
-            <kbd>Ctrl</kbd>+<kbd>V</kbd> {t("Sheet.keyPaste")}
-          </span>
-          <span>
-            <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>→</kbd> {t("Sheet.keyIndent")}
-          </span>
-          <span>
-            <kbd>Ctrl</kbd>+<kbd>D</kbd> {t("Sheet.keyFill")}
-          </span>
-          <span>
-            <kbd>Ctrl</kbd>+<kbd>Z</kbd> {t("Sheet.undo")}
-          </span>
-        </span>
+        </details>
       </div>
     </section>
   );

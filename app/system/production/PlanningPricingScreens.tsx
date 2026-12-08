@@ -4362,6 +4362,19 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
   const summary = activeSchedule?.summary;
   const planned = summary?.plannedProgress === null || summary?.plannedProgress === undefined ? null : Math.round(summary.plannedProgress);
   const slip = summary?.slipDays ?? selectedProject?.slipDays ?? null;
+  const levelSwitch = (
+    <div className="seg-control" role="group" aria-label={uiText("Plan.levelLabel")} data-guide="plan.level">
+      {(["sheet", "member", "people"] as const).map((value) => (
+        <button key={value} type="button" className={level === value ? "on" : ""} aria-pressed={level === value} onClick={() => changeLevel(value)}>
+          {uiText(PLAN_LEVEL_LABEL[value])}
+        </button>
+      ))}
+    </div>
+  );
+  /* The row under the panel's top edge held the view switch and the Gantt's own controls. The Sheet and Daily
+     staffing have no Gantt controls, so once the switch moves up to the plan's line that row is empty: the rows of
+     the plan take its height instead. */
+  const showGanttControls = fullscreenActive || (!sheetView && !peopleView);
   return (
     <>
       <Toolbar>
@@ -4404,6 +4417,7 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
           </span>
         ) : null}
         <span className="spacer" />
+        {activeSchedule && summary && !fullscreenActive ? levelSwitch : null}
         <RowDisclosure
           label={uiText("Plan.tools")}
           triggerClassName="btn default"
@@ -4439,62 +4453,58 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
                     <HealthBadge health={summary.health ?? selectedProject?.health ?? "No plan"} />
                   </div>
                 ) : null}
-                <div className="plan-gantt-controls">
-                  <div className="seg-control" role="group" aria-label={uiText("Plan.levelLabel")} data-guide="plan.level">
-                    {(["sheet", "member", "people"] as const).map((value) => (
-                      <button key={value} type="button" className={level === value ? "on" : ""} aria-pressed={level === value} onClick={() => changeLevel(value)}>
-                        {uiText(PLAN_LEVEL_LABEL[value])}
-                      </button>
-                    ))}
-                  </div>
-                  {peopleView || sheetView ? null : (
-                    <GanttToolbar
-                      zoom={zoom}
-                      allowFit
-                      compact
-                      onZoom={(next) => {
-                        setZoom(next);
-                        setAnchor(today);
-                      }}
-                      onShift={(direction) => {
-                        if (zoom !== "fit") setAnchor((value) => shiftGanttAnchor(zoom, value, direction));
-                      }}
-                      onToday={() => {
-                        if (zoom === "fit") setZoom("quarter");
-                        setAnchor(today);
-                      }}
-                    />
-                  )}
-                  <div className="gantt-nav" data-guide="plan.view">
-                    {/* One button that flips: expand while anything is folded, otherwise collapse. */}
+                {!showGanttControls ? null : (
+                  <div className="plan-gantt-controls">
+                    {fullscreenActive ? levelSwitch : null}
                     {peopleView || sheetView ? null : (
-                      <button type="button" className="btn ghost sm" onClick={anyFolded ? expandAll : collapseAll}>
-                        <Icon name={anyFolded ? "plus" : "minus"} />
-                        {uiText(anyFolded ? "Expand all" : "Gantt.collapseAll")}
-                      </button>
-                    )}
-                    {peopleView || sheetView ? null : (
-                      <button type="button" className="btn ghost sm" aria-expanded={legendOpen} onClick={toggleLegend}>
-                        <Icon name="help" />
-                        {uiText("Plan.legendToggle")}
-                      </button>
-                    )}
-                    {/* Full screen opens from More; the way back stays here, where the Gantt covers the page. */}
-                    {fullscreenActive ? (
-                      <button
-                        type="button"
-                        className="btn ghost sm"
-                        title={uiText("Gantt.exitFullScreen")}
-                        onClick={() => {
-                          void toggleFullscreen();
+                      <GanttToolbar
+                        zoom={zoom}
+                        allowFit
+                        compact
+                        onZoom={(next) => {
+                          setZoom(next);
+                          setAnchor(today);
                         }}
-                      >
-                        <Icon name="minimize" />
-                        {uiText("Gantt.exitFullScreen")}
-                      </button>
-                    ) : null}
+                        onShift={(direction) => {
+                          if (zoom !== "fit") setAnchor((value) => shiftGanttAnchor(zoom, value, direction));
+                        }}
+                        onToday={() => {
+                          if (zoom === "fit") setZoom("quarter");
+                          setAnchor(today);
+                        }}
+                      />
+                    )}
+                    <div className="gantt-nav" data-guide="plan.view">
+                      {/* One button that flips: expand while anything is folded, otherwise collapse. */}
+                      {peopleView || sheetView ? null : (
+                        <button type="button" className="btn ghost sm" onClick={anyFolded ? expandAll : collapseAll}>
+                          <Icon name={anyFolded ? "plus" : "minus"} />
+                          {uiText(anyFolded ? "Expand all" : "Gantt.collapseAll")}
+                        </button>
+                      )}
+                      {peopleView || sheetView ? null : (
+                        <button type="button" className="btn ghost sm" aria-expanded={legendOpen} onClick={toggleLegend}>
+                          <Icon name="help" />
+                          {uiText("Plan.legendToggle")}
+                        </button>
+                      )}
+                      {/* Full screen opens from More; the way back stays here, where the Gantt covers the page. */}
+                      {fullscreenActive ? (
+                        <button
+                          type="button"
+                          className="btn ghost sm"
+                          title={uiText("Gantt.exitFullScreen")}
+                          onClick={() => {
+                            void toggleFullscreen();
+                          }}
+                        >
+                          <Icon name="minimize" />
+                          {uiText("Gantt.exitFullScreen")}
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
-                </div>
+                )}
                 {peopleView || sheetView || !legendOpen ? null : <GanttLegend baseline={Boolean(activeSchedule.latestBaseline)} target={Boolean(target)} />}
                 {memberView ? (
                   <div className="info-strip plan-member-note" role="note" data-guide="plan.memberLegend">

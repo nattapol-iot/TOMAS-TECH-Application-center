@@ -274,6 +274,7 @@ export const PLAN_SHEET_COPY: Record<string, { en: string; th: string; jp: strin
     ["Sheet.insertAbove", "Insert a row above", "แทรกแถวด้านบน", "上に行を挿入"],
     ["Sheet.insertHeadingAbove", "Insert a main heading above", "แทรกหัวข้อหลักด้านบน", "上に大見出しを挿入"],
     ["Sheet.addWhere", "Where to add the row", "จะเพิ่มแถวตรงไหน", "行を追加する位置"],
+    ["Sheet.keysLabel", "Keyboard shortcuts", "แป้นลัด", "ショートカットキー"],
     ["Sheet.groupAdd", "Add a row", "เพิ่มแถว", "行を追加"],
     ["Sheet.groupArrange", "Move and indent", "ย้ายและเยื้อง", "移動と字下げ"],
     ["Sheet.groupOpenDelete", "Open or delete", "เปิดหรือลบ", "開く・削除"],
