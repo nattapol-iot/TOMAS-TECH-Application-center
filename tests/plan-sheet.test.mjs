@@ -142,6 +142,28 @@ test("the Sheet is the plan's first view, with its guide marks and copy", async 
   assert.match(await source("app/system/i18n.ts"), /\.\.\.PLAN_SHEET_COPY,/);
 });
 
+test("adding a row is one control with the three placements, and the row menu reads in groups", async () => {
+  const sheet = await source("app/system/production/PlanSheet.tsx");
+  // Above / below / sub task are worked out once and used by both the toolbar and the row menu, so they cannot drift.
+  assert.match(sheet, /const placeAbove = \(row: Row \| null\)/);
+  assert.match(sheet, /const above = placeAbove\(menuRow\),\s+below = placeFor\(menuRow, false\),\s+sub = placeFor\(menuRow, true\),/);
+  const places = sheet.slice(sheet.indexOf("const addPlaces = ["), sheet.indexOf("const addBelow ="));
+  for (const part of ["placeAbove(activeRow)", "placeFor(activeRow, false)", "placeFor(activeRow, true)"]) assert.ok(places.includes(part), part);
+  // The primary button still adds below, which is what Ctrl+Enter does; the chevron beside it holds the other two.
+  assert.match(sheet, /<button type="button" className="btn pri ps-add-main" disabled=\{!addBelow\}/);
+  assert.match(sheet, /className="btn pri ps-add-more"[\s\S]{0,260}aria-label=\{t\("Sheet\.addWhere"\)\}/);
+  assert.match(sheet, /<div className="ps-add-menu" role="menu" aria-label=\{t\("Sheet\.addWhere"\)\}>/);
+  assert.match(sheet, /event\.key === "Enter"\) \{\s+event\.preventDefault\(\);\s+openDraft\(placeFor\(activeRow, false\)\);/, "Ctrl+Enter still adds the row below");
+  // The row menu names each run of commands instead of listing a dozen in a row.
+  for (const group of ["Sheet.groupPeople", "Sheet.groupAdd", "Sheet.groupArrange", "Sheet.groupOpenDelete"]) assert.ok(sheet.includes(`group: t("${group}")`), group);
+  assert.match(sheet, /item\.group !== menuItems\[index - 1\]\?\.group/, "a group's name is drawn once, above its first command");
+  assert.match(sheet, /className="ps-menu-group"/);
+  const css = await source("app/system/production/plan-sheet.css");
+  for (const rule of [".ps-add-wrap", ".ps-add-menu", ".ps-menu-group"]) assert.ok(css.includes(`.plan-sheet ${rule}`), rule);
+  // Every way of adding a row is still there: the row's +, the sub task button, the bottom row and its two links.
+  for (const key of ["Sheet.addEnd", "Sheet.addTaskEnd", "Sheet.addHeadingEnd", "Sheet.subAdd", "Sheet.addSubTitle"]) assert.ok(sheet.includes(`"${key}"`), key);
+});
+
 test("a task under a main heading may wait for its member (owner 2026-11-24)", async () => {
   const routes = await source("backend-node/src/routes/schedule.ts");
   assert.match(routes, /if \(parent\.kind === "phase"\) return \[\];/);
