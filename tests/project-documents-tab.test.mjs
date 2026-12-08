@@ -40,3 +40,17 @@ test("the project page's Documents tab: folders with counts, sources, search and
   assert.match(tab, /uploadProjectDocument\(project\.id, \{ file: item\.file, folderCode: item\.folderCode, documentType: item\.documentType\.trim\(\) \}\)/);
   assert.doesNotMatch(tab, /className=\{[^}]*"empty"/, "the app's .empty class would turn a folder into a placeholder box");
 });
+
+test("the folder list holds the folders with files, and the uploader still offers all twenty (owner 2026-12-08)", async () => {
+  const tab = await source("app/system/tomas-ui/ProjectDocumentsTab.tsx");
+  // Twenty folders at nought pushed the uploader off a new project's screen.
+  assert.match(tab, /const usedFolders = useMemo\(\(\) => PROJECT_DOCUMENT_FOLDERS\.filter\(\(\[code\]\) => counts\.get\(code\) \|\| code === folder\), \[counts, folder\]\);/);
+  const nav = tab.slice(tab.indexOf('aria-label={t("ProjectDocs.folders")}'), tab.indexOf('<div className="grid min-w-0 content-start gap-3">'));
+  assert.match(nav, /\{usedFolders\.map\(\(\[code, name\]\) => \(/, "the folder list is drawn from the folders that hold something");
+  assert.doesNotMatch(nav, /PROJECT_DOCUMENT_FOLDERS\.map/, "and not from all of them");
+  // The folder being filtered on stays listed, or pressing it again would be the only way back and it would be gone.
+  assert.match(tab, /code === folder/);
+  // A file still goes into any of the twenty: the choice on each uploaded row is the whole list.
+  const rows = tab.slice(tab.indexOf('aria-label={t("ProjectDocs.folder")}'));
+  assert.match(rows.slice(0, 600), /PROJECT_DOCUMENT_FOLDERS\.map\(\(\[code, name\]\) => \(/, "the uploader offers every folder");
+});
