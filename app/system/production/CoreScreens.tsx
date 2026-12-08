@@ -965,7 +965,7 @@ export function ProductionProjects({
   const [documentsProject, setDocumentsProject] = useState<ProjectSummary | null>(null);
   const [endUserProject, setEndUserProject] = useState<ProjectSummary | null>(null);
   const [membersProject, setMembersProject] = useState<ProjectSummary | null>(null);
-  const [editingProject, setEditingProject] = useState<ProjectSummary | null>(null);
+  const [editingProject, setEditingProject] = useState<ProjectOverviewItem | null>(null);
   const [deletingProject, setDeletingProject] = useState<ProjectSummary | null>(null);
   // Only the newest request may land: toggling "Show closed" twice must not show the older answer.
   const latestRequest = useRef(0);
@@ -1344,6 +1344,7 @@ export function ProductionProjects({
               target: uiText(PORTFOLIO_SORT_LABEL.target),
               slip: uiText(PORTFOLIO_SORT_LABEL.slip),
               progress: uiText(PORTFOLIO_SORT_LABEL.progress),
+              progressRule: uiText("Portfolio.actualVsPlanned"),
               hours: uiText("Portfolio.colHours"),
               follow: uiText("Portfolio.colFollow"),
               followRule: uiText("Portfolio.followRule"),
@@ -1483,6 +1484,7 @@ export function ProductionProjects({
         <EditProjectModal
           bootstrap={bootstrap}
           project={editingProject}
+          planProgress={planProgressOf(editingProject)}
           withPlan={false}
           {...(openProjectSchedule
             ? {
@@ -1627,7 +1629,10 @@ export function ProjectPage({
         )}
       </div>
     );
-  const customerLine = [item.customerName, item.endUserName].filter(Boolean).join(" / ");
+  // The end user is often the customer itself, and the head then read the same long company name twice.
+  const plainName = (name: string) => name.replace(/[\s.,()]+/g, "").toLocaleLowerCase("en");
+  const customerLine =
+    item.endUserName && plainName(item.endUserName) !== plainName(item.customerName ?? "") ? `${item.customerName} / ${item.endUserName}` : (item.customerName ?? item.endUserName ?? "");
   const facts: [string, ReactNode][] = [
     ...(item.canChangeStatus && item.allowedStatuses.length ? [] : ([["Portfolio.colStage", uiText(item.status)]] as [string, ReactNode][])),
     ["Portfolio.colPm", item.managerName],
@@ -1663,7 +1668,7 @@ export function ProjectPage({
           }
           edit={canWrite ? { label: uiText("Edit project"), onSelect: () => setEditing(true) } : null}
           more={{
-            label: uiText("Plan.more"),
+            label: uiText("ProjectPage.actions"),
             actions: actions.filter((action) => action.key !== "edit").map((action) => ({ key: action.key, label: uiText(action.label), danger: Boolean(action.danger), onSelect: action.onSelect })),
           }}
           detailsLabel={copy("รายละเอียดโครงการ", "Project details", "プロジェクト詳細")}
@@ -1702,6 +1707,7 @@ export function ProjectPage({
         <EditProjectModal
           bootstrap={bootstrap}
           project={{ ...item, progress: item.typedProgress }}
+          planProgress={planProgressOf(item)}
           withPlan={false}
           onOpenPlan={() => {
             setEditing(false);
@@ -1843,11 +1849,24 @@ function ProjectOverviewTab({
   const over = Boolean(item.budgetHours && (item.actualHours ?? 0) > item.budgetHours);
   const actual = Math.round(Number(item.progress) || 0);
   const planned = item.plannedProgress === null || item.plannedProgress === undefined ? null : Math.round(item.plannedProgress);
+  // Slip is the forecast finish measured against the target delivery, so the cell says which way as well as how far.
+  const slipDays = item.status === "Closed" ? null : item.slipDays;
+  const slipWay = slipDays === null ? null : slipDays > 0 ? "Late" : slipDays < 0 ? "Ahead" : "OnTime";
+  const slipAway = String(Math.abs(slipDays ?? 0));
+  /*
+   * A project with no plan, or one whose plan the server could not read, has no figure to show. A 0 there reads as
+   * "nothing to chase" and sent people looking for work that was never counted, so those cells show a dash and say why.
+   */
+  const planRead = !item.scheduleError && item.taskCount > 0;
+  const noFigure = uiText(item.scheduleError ? "Portfolio.scheduleError" : "Portfolio.noPlanFigure");
   const cells: OverviewCell[] = [
     {
       key: "progress",
       label: uiText("Portfolio.colProgress"),
-      value: planned === null ? `${actual}%` : `${actual} / ${planned}`,
+      value: `${actual}%`,
+      // Two bare numbers side by side ("72 / 69") said nothing; the second one is named.
+      note: item.progressSource === "manual" ? uiText("Portfolio.manual") : planned === null ? undefined : uiText("Portfolio.progressNote").replace("{n}", String(planned)),
+      hint: item.progressSource === "manual" ? uiText("Portfolio.manualHint") : uiText("Portfolio.actualVsPlanned"),
       progress: {
         actual,
         planned,
@@ -1860,15 +1879,17 @@ function ProjectOverviewTab({
       key: "slip",
       label: uiText("Portfolio.colSlip"),
       value: slip === null ? "–" : uiText("Portfolio.slipDays").replace("{n}", slip),
+      ...(slipWay ? { note: uiText(`Portfolio.slip${slipWay}Short`), hint: uiText(`Portfolio.slip${slipWay}`).replace("{n}", slipAway) } : { note: noFigure }),
       ...((item.slipDays ?? 0) > 0 && item.status !== "Closed" ? { tone: "red" as const } : {}),
       onSelect: toPlan,
     },
     {
       key: "follow",
       label: uiText("Portfolio.colFollow"),
-      hint: uiText("Portfolio.followRule"),
-      value: String(item.followUps ?? 0),
-      ...(item.followUps ? { tone: "amber" as const } : {}),
+      hint: planRead ? uiText("Portfolio.followRule") : noFigure,
+      value: planRead ? String(item.followUps ?? 0) : "–",
+      ...(planRead ? {} : { note: noFigure }),
+      ...(planRead && item.followUps ? { tone: "amber" as const } : {}),
       onSelect: toPlan,
     },
     {
@@ -1881,22 +1902,14 @@ function ProjectOverviewTab({
     { key: "milestone", label: uiText("ProjectPage.nextMilestone"), value: milestone, onSelect: toPlan },
     { key: "requests", label: uiText("ProjectPage.dayRequests"), value: String(item.pendingRequests), ...(item.pendingRequests ? { tone: "amber" as const } : {}), onSelect: toPlan },
   ];
+  const toThePlan = uiText("ProjectPage.open.plan");
+  // The plan first and two columns wide: it is what the page is read for, and its names and dates were the ones cut off.
   const boxes: OverviewBox[] = [
-    {
-      key: "dates",
-      title: copy("วันสำคัญ", "Key dates", "主要日程"),
-      onOpen: toPlan,
-      body: {
-        kind: "facts",
-        rows: [
-          ...dates.map(([label, value]) => ({ label: uiText(label), value: value ? formatDate(value) : "—" })),
-          { label: uiText("ProjectPage.nextMilestone"), value: milestone === "–" ? "—" : milestone },
-        ],
-      },
-    },
     {
       key: "headings",
       title: copy("ความคืบหน้าตามหัวข้อ", "Progress by heading", "見出し別の進捗"),
+      openLabel: toThePlan,
+      wide: true,
       onOpen: toPlan,
       body: loaded((answer) => ({
         kind: "bars",
@@ -1913,8 +1926,22 @@ function ProjectOverviewTab({
       })),
     },
     {
+      key: "dates",
+      title: copy("วันสำคัญ", "Key dates", "主要日程"),
+      openLabel: toThePlan,
+      onOpen: toPlan,
+      body: {
+        kind: "facts",
+        rows: [
+          ...dates.map(([label, value]) => ({ label: uiText(label), value: value ? formatDate(value) : "—" })),
+          { label: uiText("ProjectPage.nextMilestone"), value: milestone === "–" ? "—" : milestone },
+        ],
+      },
+    },
+    {
       key: "hours",
       title: copy("ชั่วโมงตามสาขา", "Hours by discipline", "分野別の時間"),
+      openLabel: toThePlan,
       onOpen: toPlan,
       body: loaded((answer) => ({
         kind: "table",
@@ -1936,6 +1963,7 @@ function ProjectOverviewTab({
     {
       key: "purchase",
       title: copy("ใบขอซื้อ (PR)", "Purchase requests", "購買依頼"),
+      openLabel: uiText("ProjectPage.open.purchase"),
       onOpen: seesCost ? () => onTab("cost") : null,
       body: loaded((answer) => ({
         kind: "counts",
@@ -1946,6 +1974,7 @@ function ProjectOverviewTab({
     {
       key: "team",
       title: copy("ทีมและชั่วโมงสัปดาห์นี้", "Team and hours this week", "チームと今週の時間"),
+      openLabel: uiText("ProjectPage.open.team"),
       onOpen: onMembers,
       body: loaded((answer) => ({
         kind: "counts",
@@ -1961,6 +1990,7 @@ function ProjectOverviewTab({
     {
       key: "documents",
       title: copy("เอกสารล่าสุด", "Latest documents", "最新の文書"),
+      openLabel: uiText("ProjectPage.open.documents"),
       onOpen: () => onTab("documents"),
       body: loaded((answer) => ({
         kind: "list",
@@ -1976,12 +2006,14 @@ function ProjectOverviewTab({
     {
       key: "payments",
       title: uiText("CRM.customerPayments"),
+      openLabel: uiText("ProjectPage.open.payments"),
       onOpen: onEdit,
       body: { kind: "counts", empty: "–", rows: PAYMENT_STEPS.map((step) => ({ key: step.code, label: uiText(step.label), value: "–", done: paid.has(step.code) })) },
     },
     {
       key: "activity",
       title: copy("ความเคลื่อนไหวล่าสุด", "Latest activity", "最近の動き"),
+      openLabel: toThePlan,
       onOpen: toPlan,
       body: loaded((answer) => ({
         kind: "list",
@@ -2002,12 +2034,7 @@ function ProjectOverviewTab({
         </div>
       }
     >
-      <ProjectOverviewBoxes
-        openLabel={uiText("ProjectPage.open.short")}
-        cells={cells}
-        error={error ? { message: error, retryLabel: uiText("Try again"), onRetry: () => setAttempt((value) => value + 1) } : null}
-        boxes={boxes}
-      />
+      <ProjectOverviewBoxes cells={cells} error={error ? { message: error, retryLabel: uiText("Try again"), onRetry: () => setAttempt((value) => value + 1) } : null} boxes={boxes} />
     </Suspense>
   );
 }
@@ -2459,9 +2486,19 @@ function useScheduleTemplates() {
 
 // A project is edited in place rather than through a wizard: the lifecycle rules decide which
 // statuses the dropdown may offer, so the screen can never ask for a move the API would refuse.
+/**
+ * What the plan says the progress is, when a plan drives it; null while the project has none, where the figure typed on
+ * the project is the only one there is (project-health.ts, projects route progressSource).
+ */
+const planProgressOf = (item: ProjectOverviewItem) =>
+  item.progressSource === "schedule"
+    ? { actual: Math.round(Number(item.progress) || 0), planned: item.plannedProgress === null || item.plannedProgress === undefined ? null : Math.round(item.plannedProgress) }
+    : null;
+
 function EditProjectModal({
   bootstrap,
   project,
+  planProgress = null,
   onClose,
   onSaved,
   withPlan = true,
@@ -2469,6 +2506,8 @@ function EditProjectModal({
 }: {
   bootstrap: BootstrapData;
   project: ProjectSummary;
+  /** Set when the plan works the progress out: the dialog then shows that figure instead of taking one (owner 2026-12-08). */
+  planProgress?: { actual: number; planned: number | null } | null;
   onClose: () => void;
   onSaved: (number: string) => Promise<void>;
   /** V2 (owner 2026-11-22) edits the plan on the Plan tab only: the dialog leaves the plan untouched and links there. */
@@ -2658,17 +2697,28 @@ function EditProjectModal({
           </label>
           <label className="field">
             <span>
-              <LocalizedText text={"Portfolio.typedProgress"} />
+              <LocalizedText text={planProgress && !closing ? "Portfolio.colProgress" : "Portfolio.typedProgress"} />
             </span>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step={1}
-              disabled={closing}
-              value={closing ? 100 : form.progress}
-              onChange={(event) => set("progress", event.target.value === "" ? "" : Number(event.target.value))}
-            />
+            {planProgress && !closing ? (
+              /* The page works this out from the plan; a box taking a number here offered a second, wrong answer (it read 0
+                 beside an Overview showing 72%). The typed figure is kept as it is and still saved. */
+              <input
+                type="text"
+                readOnly
+                title={uiText("Portfolio.progressFromPlan")}
+                value={planProgress.planned === null ? `${planProgress.actual}%` : `${planProgress.actual}% · ${uiText("Portfolio.progressNote").replace("{n}", String(planProgress.planned))}`}
+              />
+            ) : (
+              <input
+                type="number"
+                min={0}
+                max={100}
+                step={1}
+                disabled={closing}
+                value={closing ? 100 : form.progress}
+                onChange={(event) => set("progress", event.target.value === "" ? "" : Number(event.target.value))}
+              />
+            )}
           </label>
           <label className="field">
             <span>

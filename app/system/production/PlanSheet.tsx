@@ -272,8 +272,6 @@ const GLYPH = {
   up: ["m18 15-6-6-6 6"],
   down: ["m6 9 6 6 6-6"],
   trash: ["M3 6h18", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"],
-  fold: ["m11 17-5-5 5-5", "m18 17-5-5 5-5"],
-  unfold: ["m13 17 5-5-5-5", "m6 17 5-5-5-5"],
   download: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "m7 10 5 5 5-5", "M12 15V3"],
   upload: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "m17 8-5-5-5 5", "M12 3v12"],
   calendar: ["M16 2v4M8 2v4M3 10h18", "M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"],
@@ -3370,7 +3368,8 @@ export function PlanSheet({
           </button>
         </div>
         <div className="grp" data-guide="plan.sheetAdd">
-          <button type="button" className="btn" disabled={!placeFor(activeRow, false)} title={t("Sheet.insertTitle")} onClick={() => openDraft(placeFor(activeRow, false))}>
+          {/* The sheet's primary action, told apart from the tools around it; Ctrl+Enter still does the same. */}
+          <button type="button" className="btn pri" disabled={!placeFor(activeRow, false)} title={t("Sheet.insertTitle")} onClick={() => openDraft(placeFor(activeRow, false))}>
             <Glyph d={GLYPH.plus} />
             {t("Sheet.insertRow")}
           </button>
@@ -3408,6 +3407,7 @@ export function PlanSheet({
             type="button"
             className={`btn${followCount ? " ps-follow-on" : ""}`}
             data-guide="plan.sheetFollow"
+            title={t("Sheet.followScope")}
             aria-expanded={followOpen}
             disabled={!followCount}
             onClick={() => setFollowOpen((open) => !open)}
@@ -3493,10 +3493,8 @@ export function PlanSheet({
             </div>
           ) : null}
         </span>
-        <button type="button" className="btn" aria-pressed={folded} title={t("Sheet.foldTitle")} onClick={toggleFold}>
-          <Glyph d={folded ? GLYPH.unfold : GLYPH.fold} />
-          {t(folded ? "Sheet.showColumns" : "Sheet.foldColumns")}
-        </button>
+        {/* Hiding the columns is done from the TASK column's own header («/»), its one place: a second button here said
+            the same thing twice and took room from the rows. */}
         <button type="button" className="btn" aria-expanded={showSheetDetails} data-guide="plan.sheetDisplay" onClick={() => setShowSheetDetails(!showSheetDetails)}>
           {t("Sheet.displayDetails")}
           {disciplineFilter ? ` · ${disciplineLabel(disciplineFilter)}` : ""}
@@ -3633,6 +3631,7 @@ export function PlanSheet({
                       <button
                         type="button"
                         className="colfold"
+                        data-guide="plan.sheetColumns"
                         aria-pressed={folded}
                         title={t("Sheet.foldTitle")}
                         aria-label={t(folded ? "Sheet.showColumns" : "Sheet.foldColumns")}

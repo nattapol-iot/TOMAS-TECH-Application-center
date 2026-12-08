@@ -1,7 +1,7 @@
 /** Copy for the cost overview of projects (ProjectCostScreen.tsx); merged into DICTIONARY (i18n.ts). */
 export const PROJECT_COST_COPY: Record<string, { en: string; th: string; jp: string }> = Object.fromEntries(
   [
-    ["Projects.tabCost", "Cost", "ต้นทุน", "コスト"],
+    ["Projects.tabCost", "All costs", "ต้นทุนทุกโครงการ", "全体のコスト"],
     ["Cost.title", "Project cost", "ต้นทุนโครงการ", "プロジェクトコスト"],
     [
       "Cost.subtitle",

@@ -10,7 +10,8 @@ import { TomasUi } from "./TomasUi";
 
 export type OverviewProgress = { actual: number; planned: number | null; text: string; tone: KitTone };
 
-export type OverviewCell = { key: string; label: string; value: string; tone?: KitTone; progress?: OverviewProgress; onSelect: () => void; hint?: string };
+/** note is the second figure in words, so a cell never shows two bare numbers side by side. */
+export type OverviewCell = { key: string; label: string; value: string; note?: string; tone?: KitTone; progress?: OverviewProgress; onSelect: () => void; hint?: string };
 
 export type OverviewBody =
   | { kind: "loading" }
@@ -20,10 +21,10 @@ export type OverviewBody =
   | { kind: "counts"; empty: string; rows: { key: string; label: string; sub?: string; value: string; done?: boolean }[] }
   | { kind: "list"; empty: string; rows: { key: string; label: string; sub: string }[] };
 
-export type OverviewBox = { key: string; title: string; onOpen: (() => void) | null; body: OverviewBody };
+/** openLabel names where the button goes ("View the plan"), never just "Open"; wide gives a box two columns. */
+export type OverviewBox = { key: string; title: string; openLabel: string; onOpen: (() => void) | null; wide?: boolean; body: OverviewBody };
 
 export type ProjectOverviewBoxesProps = {
-  openLabel: string;
   cells: OverviewCell[];
   error: { message: string; retryLabel: string; onRetry: () => void } | null;
   boxes: OverviewBox[];
@@ -69,10 +70,11 @@ function Body({ body }: { body: OverviewBody }) {
       return body.rows.length ? (
         <ul className="grid gap-2.5">
           {body.rows.map((row) => (
-            <li key={row.key} className="grid grid-cols-[minmax(0,1fr)_6rem_2.5rem] items-center gap-2">
+            <li key={row.key} className="grid grid-cols-[minmax(0,1fr)_minmax(5rem,14rem)_2.75rem] items-center gap-2">
+              {/* A heading's name wraps to a second line and its dates stay whole: both were cut off even on a wide screen. */}
               <span className="grid min-w-0">
-                <span className={`truncate text-sm ${row.late ? "font-medium text-destructive" : ""}`}>{row.label}</span>
-                <small className="truncate text-xs text-muted-foreground">{row.sub}</small>
+                <span className={`line-clamp-2 text-sm ${row.late ? "font-medium text-destructive" : ""}`}>{row.label}</span>
+                <small className="text-xs text-muted-foreground">{row.sub}</small>
               </span>
               {row.progress === null ? (
                 <span className="text-muted-foreground">–</span>
@@ -169,6 +171,7 @@ export function ProjectOverviewBoxes(props: ProjectOverviewBoxesProps) {
               ) : (
                 <strong className={`text-lg font-semibold ${cell.tone ? TONE_TEXT[cell.tone] : "text-foreground"}`}>{cell.value}</strong>
               )}
+              {cell.note ? <small className="text-xs text-muted-foreground">{cell.note}</small> : null}
             </button>
           ))}
         </div>
@@ -180,15 +183,18 @@ export function ProjectOverviewBoxes(props: ProjectOverviewBoxesProps) {
             </Button>
           </div>
         ) : null}
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-3" data-guide="projectPage.boxes">
+        {/* Three columns at most, and a box only as tall as it needs: five narrow columns cut the names and dates in
+            half and left the small boxes mostly white. The plan takes two of the three. */}
+        <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3" data-guide="projectPage.boxes">
           {props.boxes.map((box) => (
-            <Card key={box.key} className="gap-3 py-4" data-box={box.key}>
+            <Card key={box.key} className={`gap-3 py-4${box.wide ? " md:col-span-2" : ""}`} data-box={box.key}>
               <CardHeader className="px-4">
                 <CardTitle className="text-sm">{box.title}</CardTitle>
                 {box.onOpen ? (
                   <CardAction>
-                    <Button variant="ghost" size="sm" onClick={box.onOpen}>
-                      {props.openLabel}
+                    {/* Several boxes lead to the plan, so the accessible name carries the box they lead from. */}
+                    <Button variant="ghost" size="sm" onClick={box.onOpen} aria-label={`${box.openLabel} · ${box.title}`}>
+                      {box.openLabel}
                       <NamedIcon name="arrow-right" />
                     </Button>
                   </CardAction>

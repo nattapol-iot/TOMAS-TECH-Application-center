@@ -214,7 +214,7 @@ export type ProjectListRow = {
 type SortKey = "health" | "number" | "name" | "pm" | "target" | "slip" | "progress" | "lastUpdate";
 
 export type ProjectListTableProps = {
-  labels: Record<SortKey | "actions" | "stage" | "hours" | "follow" | "followRule", string> & { ascending: string; descending: string };
+  labels: Record<SortKey | "actions" | "stage" | "hours" | "follow" | "followRule" | "progressRule", string> & { ascending: string; descending: string };
   sort: { key: SortKey; direction: "asc" | "desc" };
   onSort: (key: SortKey) => void;
   rows: ProjectListRow[];
@@ -227,13 +227,21 @@ export type ProjectListTableProps = {
 
 /** Columns a phone (720 px or less) leaves out. */
 const PHONE_HIDDEN = "max-[720px]:hidden";
+/*
+ * The list ran past its own width on a 1440 laptop and put the rows to chase — the column people open the list for —
+ * behind a sideways scroll. The two columns the list is least read for stand down as the window narrows: the hours
+ * against the budget (the project's Overview and its Plan both carry it) and when it was last updated (the "No update
+ * 7d+" chip filters on it). Nothing is dropped; a wide screen still shows all twelve.
+ */
+const WIDE_ONLY = "max-2xl:hidden";
+const LARGE_ONLY = "max-xl:hidden";
 
 const BAR: Record<KitTone, string> = { green: "bg-emerald-600", amber: "bg-amber-500", blue: "bg-primary", red: "bg-red-600", slate: "bg-slate-400", violet: "bg-violet-600" };
 
 export function ProjectListTable(props: ProjectListTableProps) {
   const { labels, sort } = props;
-  const sortHead = (key: SortKey, extra?: ReactNode, className = "") => (
-    <TableHead className={className} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : undefined}>
+  const sortHead = (key: SortKey, extra?: ReactNode, className = "", title?: string) => (
+    <TableHead className={className} title={title} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : undefined}>
       <span className="inline-flex items-center gap-1">
         <button type="button" onClick={() => props.onSort(key)} className="inline-flex items-center gap-1 font-medium hover:text-foreground">
           {labels[key]}
@@ -260,12 +268,13 @@ export function ProjectListTable(props: ProjectListTableProps) {
               {sortHead("pm", undefined, PHONE_HIDDEN)}
               {sortHead("target")}
               {sortHead("slip", undefined, PHONE_HIDDEN)}
-              {sortHead("progress")}
-              <TableHead className={PHONE_HIDDEN}>{labels.hours}</TableHead>
+              {/* "72 / 69" is two figures with no words: the header says which is which. */}
+              {sortHead("progress", undefined, "", labels.progressRule)}
+              <TableHead className={`${PHONE_HIDDEN} ${WIDE_ONLY}`}>{labels.hours}</TableHead>
               <TableHead data-guide="project.followCol" title={labels.followRule}>
                 {labels.follow}
               </TableHead>
-              {sortHead("lastUpdate")}
+              {sortHead("lastUpdate", undefined, LARGE_ONLY)}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -363,7 +372,7 @@ export function ProjectListTable(props: ProjectListTableProps) {
                     ) : null}
                   </div>
                 </TableCell>
-                <TableCell className={`${PHONE_HIDDEN} font-mono tabular-nums ${row.hours.over ? "font-semibold text-destructive" : ""}`} title={row.hours.title}>
+                <TableCell className={`${PHONE_HIDDEN} ${WIDE_ONLY} font-mono tabular-nums ${row.hours.over ? "font-semibold text-destructive" : ""}`} title={row.hours.title}>
                   {row.hours.text}
                 </TableCell>
                 <TableCell>
@@ -380,7 +389,7 @@ export function ProjectListTable(props: ProjectListTableProps) {
                     <span className="text-muted-foreground">{row.follow.count || "–"}</span>
                   )}
                 </TableCell>
-                <TableCell className="text-muted-foreground">{row.lastUpdate}</TableCell>
+                <TableCell className={`${LARGE_ONLY} text-muted-foreground`}>{row.lastUpdate}</TableCell>
               </TableRow>
             ))}
           </TableBody>

@@ -239,14 +239,22 @@ test("the row menu and stage come before the project name, so a small screen nee
   assert.ok(row.indexOf("row.stage.options") < row.indexOf("{row.name}"));
 });
 
-test("the portfolio's PM, slip and hours columns give way on a phone", () => {
+test("the portfolio's PM, slip and hours columns give way on a phone, hours and the last update on a narrow laptop", () => {
   assert.match(kit, /const PHONE_HIDDEN = "max-\[720px\]:hidden";/);
+  assert.match(kit, /const WIDE_ONLY = "max-2xl:hidden";/);
+  assert.match(kit, /const LARGE_ONLY = "max-xl:hidden";/);
   assert.match(kit, /sortHead\("pm", undefined, PHONE_HIDDEN\)/);
   // The project's name keeps 12rem on a 1366 px laptop instead of shrinking to its padding; the table scrolls instead.
   assert.match(kit, /sortHead\("name", undefined, "w-\[34%\] min-w-48 max-w-0"\)/);
   assert.match(kit, /sortHead\("slip", undefined, PHONE_HIDDEN\)/);
-  assert.match(kit, /<TableHead className=\{PHONE_HIDDEN\}>\{labels\.hours\}<\/TableHead>/);
+  // The rows to chase is the column the list is opened for; it sat behind a sideways scroll on a 1440 laptop, so the
+  // hours against budget and the last update stand down before it does. Nothing is dropped: a wide screen shows all.
+  assert.match(kit, /<TableHead className=\{`\$\{PHONE_HIDDEN\} \$\{WIDE_ONLY\}`\}>\{labels\.hours\}<\/TableHead>/);
+  assert.match(kit, /sortHead\("lastUpdate", undefined, LARGE_ONLY\)/);
   assert.match(kit, /<TableCell className=\{PHONE_HIDDEN\}>\{row\.pm\}<\/TableCell>/);
+  assert.match(kit, /<TableCell className=\{`\$\{LARGE_ONLY\} text-muted-foreground`\}>\{row\.lastUpdate\}<\/TableCell>/);
+  // Two figures with no words ("72 / 69"): the header says which is which.
+  assert.match(kit, /sortHead\("progress", undefined, "", labels\.progressRule\)/);
 });
 
 test("every portfolio string has Thai and Japanese copy", () => {
@@ -259,5 +267,7 @@ test("every portfolio string has Thai and Japanese copy", () => {
     assert.notEqual(translate(key, "TH"), key, `${key} has no Thai`);
     assert.notEqual(translate(key, "JP"), key, `${key} has no Japanese`);
   }
-  assert.match(screens, /<LocalizedText text=\{"Portfolio\.typedProgress"\} \/>/, "the typed progress field says when it is used");
+  // A project with a plan is not asked for a progress figure: the form shows what the plan works out, read-only.
+  assert.match(screens, /<LocalizedText text=\{planProgress && !closing \? "Portfolio\.colProgress" : "Portfolio\.typedProgress"\} \/>/, "the typed progress field says when it is used");
+  assert.match(screens, /title=\{uiText\("Portfolio\.progressFromPlan"\)\}/, "the read-only box says where the figure comes from");
 });

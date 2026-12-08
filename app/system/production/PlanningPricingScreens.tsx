@@ -4405,13 +4405,13 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
         ) : null}
         <span className="spacer" />
         <RowDisclosure
-          label={uiText("Plan.more")}
+          label={uiText("Plan.tools")}
           triggerClassName="btn default"
           guide="plan.more"
           trigger={
             <>
               <Icon name="more" />
-              {uiText("Plan.more")}
+              {uiText("Plan.tools")}
             </>
           }
           actions={moreActions}
