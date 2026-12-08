@@ -189,7 +189,8 @@ export function ProjectDocumentsTab({ project, canWrite, notify }: { project: Pr
 
   return (
     <TomasUi>
-      <div className="grid gap-3 md:grid-cols-[18rem_minmax(0,1fr)]">
+      {/* items-start: the folder list is as tall as its folders, not stretched to the height of the files beside it. */}
+      <div className="grid items-start gap-3 md:grid-cols-[18rem_minmax(0,1fr)]">
         <nav
           aria-label={t("ProjectDocs.folders")}
           data-guide="projectDocs.folders"
