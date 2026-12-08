@@ -43,9 +43,19 @@ test("the mixed daily queue sorts every source by shared urgency and due date", 
     { kind: "schedule", key: "PRJ-1", group: { urgency: 0, nearestDue: "2026-09-20", updatedAt: "2026-09-11T00:00:00Z" } },
     { kind: "estimate", key: "EST-1", group: { urgency: 0, nearestDue: "2026-09-13", updatedAt: "2026-09-09T00:00:00Z" } },
   ];
-  assert.deepEqual(sortMyWorkGroups(rows, "priority", (row) => row.key).map((row) => row.key), ["EST-1", "PRJ-1", "EST-2"]);
-  assert.deepEqual(sortMyWorkGroups(rows, "project", (row) => row.key).map((row) => row.key), ["EST-1", "EST-2", "PRJ-1"]);
-  assert.deepEqual(rows.map((row) => row.key), ["EST-2", "PRJ-1", "EST-1"], "sorting must not mutate the caller");
+  assert.deepEqual(
+    sortMyWorkGroups(rows, "priority", (row) => row.key).map((row) => row.key),
+    ["EST-1", "PRJ-1", "EST-2"],
+  );
+  assert.deepEqual(
+    sortMyWorkGroups(rows, "project", (row) => row.key).map((row) => row.key),
+    ["EST-1", "EST-2", "PRJ-1"],
+  );
+  assert.deepEqual(
+    rows.map((row) => row.key),
+    ["EST-2", "PRJ-1", "EST-1"],
+    "sorting must not mutate the caller",
+  );
 });
 
 test("a Resource Plan row never offers a day request or a personal task", () => {
@@ -74,6 +84,11 @@ test("schedule rows use the API's canProgress flag and fall back to the PIC rule
   const leaf = { kind: "task", children: [], pics: [{ id: 3 }] };
   // The PM or an Admin who is not a PIC: the new flag allows it, the old rule did not.
   assert.equal(canProgressScheduleRow({ ...leaf, canProgress: true }, context), true);
+  const pm = { ...context, overseesProject: true };
+  assert.equal(canProgressScheduleRow({ ...leaf, pics: [] }, pm), true);
+  assert.equal(canProgressScheduleRow({ ...leaf, pics: [], canProgress: false }, pm), false);
+  assert.equal(canProgressScheduleRow({ ...leaf, managedByResourcePlan: true }, pm), false);
+  assert.equal(canProgressScheduleRow(leaf, { ...pm, scheduleAllowsProgress: false }), false);
   assert.equal(canProgressScheduleRow({ ...leaf, pics: [{ id: 7 }], canProgress: false }, context), false, "a false flag is final, PIC or not");
   assert.equal(canProgressScheduleRow(leaf, context), false);
   // Fallback: an assigned PIC on a non-phase leaf with the permission and an open schedule.
@@ -150,10 +165,18 @@ test("a status change carries the percent and dates its rules need", () => {
   assert.deepEqual(statusChangePatch(task, "Done", today), { status: "Done", percentComplete: 100, actualStart: "2026-10-01", actualFinish: today });
   assert.deepEqual(statusChangePatch(task, "Blocked", today), { status: "Blocked", actualStart: "2026-10-01", actualFinish: null, percentComplete: 40 });
   // Reopening finished work keeps it below 100 and clears the finish date.
-  assert.deepEqual(statusChangePatch({ status: "Done", percentComplete: 100, actualStart: "2026-10-01", actualFinish: "2026-10-03" }, "In Progress", today),
-    { status: "In Progress", actualStart: "2026-10-01", actualFinish: null, percentComplete: 99 });
-  assert.deepEqual(statusChangePatch({ status: "Not Started", percentComplete: 0, actualStart: null, actualFinish: null }, "In Progress", today),
-    { status: "In Progress", actualStart: today, actualFinish: null, percentComplete: 0 });
+  assert.deepEqual(statusChangePatch({ status: "Done", percentComplete: 100, actualStart: "2026-10-01", actualFinish: "2026-10-03" }, "In Progress", today), {
+    status: "In Progress",
+    actualStart: "2026-10-01",
+    actualFinish: null,
+    percentComplete: 99,
+  });
+  assert.deepEqual(statusChangePatch({ status: "Not Started", percentComplete: 0, actualStart: null, actualFinish: null }, "In Progress", today), {
+    status: "In Progress",
+    actualStart: today,
+    actualFinish: null,
+    percentComplete: 0,
+  });
 });
 
 test("a start stamped by one click clears a forecast the server would reject as earlier than the start", () => {

@@ -523,10 +523,10 @@ export async function demandAssignedLeaf(transaction: TransactionType, task: Tas
 export type ProgressRights = { isLeaf: boolean; isPic: boolean; isManager: boolean; isAdmin: boolean; managed: boolean; isMember: boolean; unassigned: boolean };
 /**
  * Who may post progress on a row: a PIC, the project manager or an Admin, on a non-phase leaf; and on a row with no PIC
- * that no active team member holds (none, or only people who left or were taken off the team), any member of the project (owner decision 2026-10-26). A row Resource Plan manages stays with its PIC (its assignee).
+ * that no active team member holds (none, or only people who left or were taken off the team), any member of the project (owner decision 2026-10-26). A Resource Plan row also requires its plan to be approved and acknowledged.
  */
 export function canPostProgress(rights: ProgressRights): boolean {
-  return rights.isLeaf && (rights.isPic || (!rights.managed && (rights.isManager || rights.isAdmin || (rights.isMember && rights.unassigned))));
+  return rights.isLeaf && (rights.isPic || rights.isManager || rights.isAdmin || (!rights.managed && rights.isMember && rights.unassigned));
 }
 /** True when @actor is the manager or lead engineer of @project or listed in its members: what My Work and demandProjectScope call assigned. */
 export const PROJECT_MEMBER_SQL =
@@ -538,14 +538,23 @@ export async function isProjectMember(transaction: TransactionType, projectId: n
   return Boolean((await request.query<{ value: boolean }>(`SELECT CAST(CASE WHEN ${PROJECT_MEMBER_SQL} THEN 1 ELSE 0 END AS bit) value;`)).recordset[0]?.value);
 }
 /** The progress route's check. Day requests, member details and drawing workflow keep demandAssignedLeaf (PIC only). */
-export async function demandProgressWriter(transaction: TransactionType, task: TaskRow, project: ProjectRow, actor: CurrentUser): Promise<void> {
+export async function demandProgressWriter(transaction: TransactionType, task: TaskRow, project: ProjectRow, actor: CurrentUser): Promise<boolean> {
   const request = new sql.Request(transaction);
   request.input("task", sql.BigInt, task.id);
   request.input("actor", sql.BigInt, actor.id);
   request.input("project", sql.BigInt, project.id);
   const row = (
-    await request.query<{ is_pic: boolean; has_pics: boolean; has_children: boolean; managed: boolean; is_member: boolean }>(
-      `SELECT CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.schedule_task_pics WITH (UPDLOCK,HOLDLOCK) WHERE task_id=@task AND user_id=@actor) THEN 1 ELSE 0 END AS bit) is_pic,CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.schedule_task_pics pic WITH (UPDLOCK,HOLDLOCK) INNER JOIN dbo.schedule_tasks t ON t.id=pic.task_id INNER JOIN dbo.users u ON u.id=pic.user_id WHERE pic.task_id=@task AND ${ACTIVE_PIC_SQL}) THEN 1 ELSE 0 END AS bit) has_pics,CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.schedule_tasks WITH (UPDLOCK,HOLDLOCK) WHERE parent_id=@task AND deleted_at IS NULL) THEN 1 ELSE 0 END AS bit) has_children,CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.resource_tasks WHERE schedule_task_id=@task) THEN 1 ELSE 0 END AS bit) managed,CAST(CASE WHEN ${PROJECT_MEMBER_SQL} THEN 1 ELSE 0 END AS bit) is_member;`,
+    await request.query<{
+      is_pic: boolean;
+      has_pics: boolean;
+      has_children: boolean;
+      resource_state: string | null;
+      assignee_id: number | string | null;
+      acknowledged_at: unknown;
+      is_member: boolean;
+    }>(
+      `SELECT CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.schedule_task_pics WITH (UPDLOCK,HOLDLOCK) WHERE task_id=@task AND user_id=@actor) THEN 1 ELSE 0 END AS bit) is_pic,CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.schedule_task_pics pic WITH (UPDLOCK,HOLDLOCK) INNER JOIN dbo.schedule_tasks t ON t.id=pic.task_id INNER JOIN dbo.users u ON u.id=pic.user_id WHERE pic.task_id=@task AND ${ACTIVE_PIC_SQL}) THEN 1 ELSE 0 END AS bit) has_pics,CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.schedule_tasks WITH (UPDLOCK,HOLDLOCK) WHERE parent_id=@task AND deleted_at IS NULL) THEN 1 ELSE 0 END AS bit) has_children,r.state resource_state,r.assignee_id,r.acknowledged_at,CAST(CASE WHEN ${PROJECT_MEMBER_SQL} THEN 1 ELSE 0 END AS bit) is_member
+        FROM (VALUES (@task)) v(id) LEFT JOIN dbo.resource_tasks r WITH (UPDLOCK,HOLDLOCK) ON r.schedule_task_id=v.id;`,
     )
   ).recordset[0];
   const rights = {
@@ -553,12 +562,18 @@ export async function demandProgressWriter(transaction: TransactionType, task: T
     isPic: Boolean(row?.is_pic),
     isManager: project.managerId === actor.id,
     isAdmin: hasRole(actor, "Admin"),
-    managed: Boolean(row?.managed),
+    managed: row?.resource_state != null,
     isMember: Boolean(row?.is_member),
     unassigned: !row?.has_pics,
   };
-  if (!canPostProgress(rights))
+  if (!row || !canPostProgress(rights))
     throw new ApiError(403, "schedule_pic_required", "Only an assigned PIC, the project manager, an Admin or, on a task with no PIC, a project member can update this task's progress.");
+  if (
+    row.resource_state != null &&
+    !managedProgressReady({ state: row.resource_state, acknowledged: row.acknowledged_at != null, assigneeId: Number(row.assignee_id) }, actor.id, rights.isManager || rights.isAdmin)
+  )
+    throw new ApiError(409, "acknowledgment_required", "The Resource Plan task must be approved and acknowledged by its assignee before updating progress.");
+  return rights.managed;
 }
 /**
  * Who may answer a day request: the project manager, or anyone holding Engineering Manager or Admin as any
@@ -634,9 +649,9 @@ export async function readProjectWork(transaction: TransactionType, projectId: n
     version: (set(6) as Array<{ row_version: Buffer }>)[0]?.row_version ?? null,
   };
 }
-/** The resource-tasks.ts preHandler's rule for progress on a managed row: an Approved task its assignee has acknowledged. */
-export function managedProgressReady(managed: ManagedTask, actorId: number): boolean {
-  return managed.state === "Approved" && managed.acknowledged && managed.assigneeId === actorId;
+/** Both the sheet and the write transaction require the assignee to have acknowledged the approved task. */
+export function managedProgressReady(managed: ManagedTask, actorId: number, oversees = false): boolean {
+  return managed.state === "Approved" && managed.acknowledged && (oversees || managed.assigneeId === actorId);
 }
 /**
  * Whether the plan's dates would go round in a circle when worked out (schedule-calculator.ts): a row with children
@@ -829,7 +844,7 @@ export function taskResponse(resolved: ResolvedScheduleTask, tasks: Map<number, 
   const task = tasks.get(resolved.source.id)!;
   const managedTask = access?.managed.get(task.id),
     managed = managedTask !== undefined;
-  // A managed row also needs what the resource-tasks.ts preHandler demands, or the POST is refused with acknowledgment_required.
+  // A managed row also needs the same approval and acknowledgment checks as the update transaction.
   const memberPlan = Boolean(access?.projectCanProgress && access.isMember);
   const flags = access
     ? {
@@ -837,9 +852,10 @@ export function taskResponse(resolved: ResolvedScheduleTask, tasks: Map<number, 
         canEditOwn: memberPlan && task.kind === "task" && task.createdBy === access.actorId,
         managedByResourcePlan: managed,
         countsTowardHealth: !access.frameIds?.has(task.id),
+        ...(managedTask ? { resourceProgressState: managedTask.state !== "Approved" ? "inactive" : managedTask.acknowledged ? "ready" : "awaitingAcknowledgment" } : {}),
         canProgress:
           access.projectCanProgress &&
-          (!managedTask || managedProgressReady(managedTask, access.actorId)) &&
+          (!managedTask || managedProgressReady(managedTask, access.actorId, access.isManager || access.isAdmin)) &&
           canPostProgress({
             isLeaf: task.kind !== "phase" && !resolved.children.length,
             isPic: (pics.get(task.id) ?? []).some((pic) => pic.id === access.actorId),

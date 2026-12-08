@@ -1,4 +1,5 @@
 "use client";
+import { hasRole } from "../../../backend-node/src/user-roles";
 import { confirmDialog } from "../dialogs";
 import { useT as useStaticCopy } from "../i18n";
 
@@ -240,8 +241,9 @@ export type ScheduleTask = {
   updatedBy: number;
   /** A Resource Plan task owns this row; the server refuses plan edits and drawings on it. */
   managedByResourcePlan?: boolean;
-  /** Server verdict for the signed-in user: PIC, or the PM/Admin on a row Resource Plan does not manage. */
+  /** Progress rights for this user and row, including the linked assignment state. */
   canProgress?: boolean;
+  resourceProgressState?: "inactive" | "awaitingAcknowledgment" | "ready";
   canAddChild?: boolean;
   canEditOwn?: boolean;
   /** False for a Master Plan frame leaf, which the shared summary leaves out of late and blocked counts. */
@@ -4384,7 +4386,7 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
         {/* The plan in brief, beside the project it belongs to. Late and blocked counts are on the quick filters below. */}
         {activeSchedule && summary ? (
           <span className="plan-brief" aria-label={uiText("Plan.summary")}>
-            <HealthBadge health={summary.health ?? selectedProject?.health ?? "No plan"} />
+            {lockedProject ? null : <HealthBadge health={summary.health ?? selectedProject?.health ?? "No plan"} />}
             <strong title={`${uiText("Progress")}${planned !== null ? ` · ${uiText("Portfolio.plannedToday")} ${planned}%` : ""}`}>{number(Number(summary.percentComplete), 0)}%</strong>
             <span className="muted" title={uiText("Plan period")}>
               {summary.planStart ? `${date(summary.planStart)} – ${date(summary.planFinish)}` : uiText("Not planned")}
@@ -4506,6 +4508,11 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
                 {sheetView ? (
                   <PlanSheet
                     schedule={activeSchedule}
+                    progressActor={{
+                      userId: bootstrap.user.id,
+                      overseesProject: activeSchedule.managerId === bootstrap.user.id || hasRole(bootstrap.user, "Admin"),
+                      hasProgressPermission: bootstrap.permissions.includes("schedule.progress"),
+                    }}
                     team={planTeam.team}
                     today={today}
                     lockedIds={pendingTaskIds}
@@ -4804,6 +4811,7 @@ function PlanTaskDrawer({
     scheduleAllowsProgress: activeSchedule.canUpdateProgress,
     hasProgressPermission: bootstrap.permissions.includes("schedule.progress"),
     userId: bootstrap.user.id,
+    overseesProject: activeSchedule.managerId === bootstrap.user.id || hasRole(bootstrap.user, "Admin"),
   });
   const managed = Boolean(task.managedByResourcePlan);
   const canImportDrawing = canImportDrawingRow(task, {
