@@ -4363,7 +4363,7 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
   const planned = summary?.plannedProgress === null || summary?.plannedProgress === undefined ? null : Math.round(summary.plannedProgress);
   const slip = summary?.slipDays ?? selectedProject?.slipDays ?? null;
   const levelSwitch = (
-    <div className="seg-control" role="group" aria-label={uiText("Plan.levelLabel")} data-guide="plan.level">
+    <div className="seg-control plan-level" role="group" aria-label={uiText("Plan.levelLabel")} data-guide="plan.level">
       {(["sheet", "member", "people"] as const).map((value) => (
         <button key={value} type="button" className={level === value ? "on" : ""} aria-pressed={level === value} onClick={() => changeLevel(value)}>
           {uiText(PLAN_LEVEL_LABEL[value])}
@@ -4416,20 +4416,23 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
             ) : null}
           </span>
         ) : null}
-        <span className="spacer" />
-        {activeSchedule && summary && !fullscreenActive ? levelSwitch : null}
-        <RowDisclosure
-          label={uiText("Plan.tools")}
-          triggerClassName="btn default"
-          guide="plan.more"
-          trigger={
-            <>
-              <Icon name="more" />
-              {uiText("Plan.tools")}
-            </>
-          }
-          actions={moreActions}
-        />
+        {/* The view switch and Plan tools are one group: on a narrow window they move to the next line together, and the
+            brief beside them takes the room that is left before either of them moves (owner 2026-12-09, 16:9 notebook). */}
+        <span className="plan-top-actions">
+          {activeSchedule && summary && !fullscreenActive ? levelSwitch : null}
+          <RowDisclosure
+            label={uiText("Plan.tools")}
+            triggerClassName="btn default"
+            guide="plan.more"
+            trigger={
+              <>
+                <Icon name="more" />
+                {uiText("Plan.tools")}
+              </>
+            }
+            actions={moreActions}
+          />
+        </span>
       </Toolbar>
       {error ? (
         <LoadError
