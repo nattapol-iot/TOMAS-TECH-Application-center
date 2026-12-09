@@ -1012,6 +1012,15 @@
   flex-wrap: wrap;
   gap: 4px 12px;
 }
+/* The view switch sits on the plan's top line beside Plan tools, a 36px button: the same height, or the line reads ragged. */
+.plan-top-actions > .seg-control.plan-level {
+  height: 36px;
+  align-items: stretch;
+}
+.plan-top-actions > .seg-control.plan-level button {
+  padding-top: 0;
+  padding-bottom: 0;
+}
 .plan-sheet .status-keys {
   margin-left: auto;
 }
@@ -1573,6 +1582,14 @@
     flex: 1 1 auto;
     height: auto;
     min-height: 140px;
+  }
+  /*
+   * The footer is a copyright line under a page that scrolls to it. Here nothing scrolls, so it was 48 px of band
+   * under the plan on every screen, the bottom of a 16:9 notebook left empty (owner 2026-12-09). Which system this
+   * is still shows at the top of the menu.
+   */
+  .main:has(.plan-sheet) > .app-footer {
+    display: none;
   }
   /* The page's own breathing room is for a page that scrolls; here it is rows the person cannot see. */
   .main:has(.plan-sheet) > .page {

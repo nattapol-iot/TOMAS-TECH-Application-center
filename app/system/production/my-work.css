@@ -443,6 +443,22 @@
   flex: 0 1 380px;
   min-width: 240px;
 }
+/*
+ * The plan's top line: picker, brief, then the view switch and Plan tools as one group at the end. The brief starts
+ * from nothing and takes the room that is left, wrapping inside itself, so its length never decides where the
+ * buttons go: on All plans at 1366px the brief's 473px used to push Plan tools onto a line of its own.
+ */
+.toolbar > .plan-brief {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.plan-top-actions {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
 /* The plan in brief, on the picker's row: health, progress, period and delivery. */
 .plan-brief {
   display: inline-flex;
@@ -474,13 +490,17 @@
   height: 28px;
   font-size: var(--fs-xs);
 }
-/* The man-hour budget line under the summary (PlanManHours.tsx): estimated against planned man-days, one bar and a few figures. */
+/*
+ * The man-hour budget line under the summary (PlanManHours.tsx): estimated against planned man-days, one bar and a few
+ * figures. It sits under the plan's top line of buttons, so it keeps clear of them: it used to start 4 px above that
+ * line's bottom, and the Plan tools button's border ran into its own (owner 2026-12-09, 16:9 notebook).
+ */
 .plan-manhours {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 20px;
-  margin: -4px 0 12px;
+  margin: 8px 0 12px;
   padding: 8px 14px;
   border: 1px solid var(--line);
   border-radius: var(--r-md);

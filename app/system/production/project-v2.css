@@ -28,6 +28,10 @@
   flex-direction: column;
   gap: 12px;
 }
+/* On a project's own page the list's body renders nothing, and the frame's 12px gap was left open under the page. */
+.project-v2 > .project-body:empty {
+  display: none;
+}
 
 /* Plan tab: the project box is as tall as the buttons beside it (h-9), and the row centres them. */
 .project-v2 .toolbar:has(> .plan-project-picker) {
