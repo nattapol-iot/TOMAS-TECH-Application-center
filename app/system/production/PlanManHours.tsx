@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { ApiClientError, apiRequest } from "../api-client";
 import { currentLocale, useT } from "../i18n";
-import { Icon, Modal } from "../ui";
+import { Icon, Modal, useSavedHold } from "../ui";
 import { plannedShare, remainingManDays } from "../../../lib/manhour-budget";
 
 export type PlanManHoursData = {
@@ -134,13 +134,14 @@ function ManHourBudgetModal({ projectId, data, onClose, onSaved }: { projectId: 
   const [error, setError] = useState("");
   const typed = value.trim() === "" ? null : Number(value);
   const valid = typed === null || (Number.isFinite(typed) && typed > 0 && typed <= 100000);
+  const [saved, holdSaved] = useSavedHold();
   const submit = async () => {
     setBusy(true);
     setError("");
     try {
       await apiRequest(`/api/v1/projects/${projectId}/manhour-budget`, { method: "PUT", body: JSON.stringify({ manDays: typed }) });
       await onSaved();
-      onClose();
+      holdSaved(onClose);
     } catch (failure) {
       setError(failure instanceof ApiClientError && failure.code === "manhour_budget_from_estimate" ? "Plan.mhFromEstimateError" : failure instanceof Error ? failure.message : "Plan.mhSaveFailed");
       setBusy(false);
@@ -158,16 +159,17 @@ function ManHourBudgetModal({ projectId, data, onClose, onSaved }: { projectId: 
             {t("Cancel")}
           </button>
           <button
-            aria-busy={busy}
-            className="btn primary"
+            aria-busy={busy && !saved}
+            className={saved ? "btn primary is-saved" : "btn primary"}
             type="button"
             data-guide="plan.manhoursSave"
-            disabled={busy || !valid}
+            disabled={busy || saved || !valid}
             onClick={() => {
               void submit();
             }}
           >
-            {t(busy ? "Saving…" : "Save")}
+            {saved ? <Icon name="check" /> : null}
+            {t(saved ? "Saved" : busy ? "Saving…" : "Save")}
           </button>
         </>
       }

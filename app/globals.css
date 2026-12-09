@@ -5128,6 +5128,51 @@ body.fullscreen-overlay-open {
   }
 }
 
+/* Done feedback (2026-12-09). A save that went through turns its button
+   green with a tick for a moment before the dialog closes (useSavedHold). */
+.btn.primary.is-saved,
+.pg-skin .btn.primary.is-saved {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+  opacity: 1;
+}
+@keyframes saved-tick {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.2);
+    opacity: 1;
+  }
+}
+/* A row just approved or rejected flashes green and fades before the list
+   reloads without it (useRowExit). */
+@keyframes row-leave {
+  0%,
+  45% {
+    background: var(--green-soft);
+    opacity: 1;
+  }
+  100% {
+    background: var(--green-soft);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn.is-saved .icon {
+    animation: saved-tick 360ms var(--ease-out);
+  }
+  tr.row-leaving,
+  .table-wrap > table > tbody > tr.row-leaving {
+    animation: row-leave 700ms var(--ease-out) forwards;
+  }
+}
+tr.row-leaving {
+  pointer-events: none;
+}
+
 /* One rule for people who ask the system for less motion: transitions finish
    at once and the entrances above are skipped. Spinners keep their own slower
    rule (.spinner), so loading still shows. */

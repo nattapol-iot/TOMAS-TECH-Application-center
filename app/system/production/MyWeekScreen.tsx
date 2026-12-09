@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiClientError, apiRequest } from "../api-client";
 import { currentLocale, useT } from "../i18n";
-import { Icon, Modal } from "../ui";
+import { Icon, Modal, useSavedHold } from "../ui";
 import { WorkDayDialog } from "./WorkDaysPanel";
 import { addDays, bangkokToday, dayState, mondayOf } from "../../../lib/work-days";
 import {
@@ -514,6 +514,7 @@ function BlockEditor({ draft: initial, data, onClose, onSaved }: { draft: Draft;
   // The work of a block booked before stays a choice even when it has left the person's open work.
   const keepWork = block?.workKey && !data.backlog.some((item) => item.workKey === block.workKey) ? block : null;
 
+  const [saved, holdSaved] = useSavedHold();
   const save = async () => {
     setBusy(true);
     setError("");
@@ -522,7 +523,7 @@ function BlockEditor({ draft: initial, data, onClose, onSaved }: { draft: Draft;
         method: editing ? "PATCH" : "POST",
         body: JSON.stringify(blockBody(draft)),
       });
-      onSaved(reply?.outlookState === "Denied" ? `${t("MyWeek.saved")} · ${t("MyWeek.outlookDenied")}` : t("MyWeek.saved"));
+      holdSaved(() => onSaved(reply?.outlookState === "Denied" ? `${t("MyWeek.saved")} · ${t("MyWeek.outlookDenied")}` : t("MyWeek.saved")));
     } catch (failure) {
       setError(failure instanceof ApiClientError && failure.code === "work_block_overlap" ? "MyWeek.overlap" : failure instanceof Error ? failure.message : "MyWeek.saveFailed");
       setBusy(false);
@@ -559,9 +560,9 @@ function BlockEditor({ draft: initial, data, onClose, onSaved }: { draft: Draft;
           <button className="btn ghost" type="button" disabled={busy} onClick={onClose}>
             {t("Cancel")}
           </button>
-          <button aria-busy={busy} className="btn primary" type="button" data-guide="myweek.save" disabled={!canSave} onClick={() => void save()}>
+          <button aria-busy={busy && !saved} className={saved ? "btn primary is-saved" : "btn primary"} type="button" data-guide="myweek.save" disabled={!canSave || saved} onClick={() => void save()}>
             <Icon name="check" />
-            {t(busy ? "Saving…" : "Save")}
+            {t(saved ? "Saved" : busy ? "Saving…" : "Save")}
           </button>
         </>
       }
@@ -660,12 +661,13 @@ function MeetingDialog({ meeting, data, onClose, onSaved }: { meeting: WeekMeeti
   const when = meeting.allDay
     ? `${dayLabel(meeting.start.slice(0, 10))} · ${t("MyWeek.allDay")}`
     : `${dayLabel(meeting.start.slice(0, 10))} ${meeting.start.slice(11, 16)}–${meeting.end.slice(11, 16)}`;
+  const [saved, holdSaved] = useSavedHold();
   const save = async () => {
     setBusy(true);
     setError("");
     try {
       await apiRequest("/api/v1/me/outlook-links", { method: "PUT", body: JSON.stringify({ outlookId: meeting.id, workKey: workKey || null }) });
-      onSaved();
+      holdSaved(() => onSaved());
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "MyWeek.saveFailed");
       setBusy(false);
@@ -683,9 +685,16 @@ function MeetingDialog({ meeting, data, onClose, onSaved }: { meeting: WeekMeeti
           <button className="btn ghost" type="button" disabled={busy} onClick={onClose}>
             {t("Cancel")}
           </button>
-          <button aria-busy={busy} className="btn primary" type="button" data-guide="myweek.tieSave" disabled={busy || workKey === (meeting.linkedWorkKey ?? "")} onClick={() => void save()}>
+          <button
+            aria-busy={busy && !saved}
+            className={saved ? "btn primary is-saved" : "btn primary"}
+            type="button"
+            data-guide="myweek.tieSave"
+            disabled={busy || saved || workKey === (meeting.linkedWorkKey ?? "")}
+            onClick={() => void save()}
+          >
             <Icon name="check" />
-            {t(busy ? "Saving…" : "Save")}
+            {t(saved ? "Saved" : busy ? "Saving…" : "Save")}
           </button>
         </>
       }
