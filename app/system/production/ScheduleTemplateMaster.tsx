@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createScheduleTemplate, deleteScheduleTemplate, listScheduleTemplates, updateScheduleTemplate, type BootstrapData, type ScheduleTemplate } from "../api-client";
 import { useT } from "../i18n";
 import { LocalizedText } from "../LocalizedText";
-import { EmptyState, Icon, Modal, PageHeader, Panel } from "../ui";
+import { EmptyState, Icon, Modal, PageHeader, Panel, LoadingBlock } from "../ui";
 
 /*
  * Master Schedule: named Master Plans pulled into Create project. Everyone may read and, since
@@ -125,10 +125,9 @@ export function ScheduleTemplateMaster({ bootstrap, notify }: { bootstrap: Boots
             </table>
           </div>
         ) : loading ? (
-          <div className="empty">
-            <span className="spinner" />
+          <LoadingBlock>
             <LocalizedText text={"Loading…"} />
-          </div>
+          </LoadingBlock>
         ) : (
           <EmptyState icon="calendar" title="MasterSchedule.emptyTitle" message="MasterSchedule.emptyMessage" />
         )}

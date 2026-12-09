@@ -3,7 +3,7 @@ import { lazy, Suspense, useMemo, useRef, useState, type ClipboardEvent, type Ke
 import { apiRequest, type BootstrapData } from "../api-client";
 import { currentLocale, useT } from "../i18n";
 import { LocalizedText } from "../LocalizedText";
-import { Badge, EmptyState, Field, FilterChips, Icon, Pagination, Panel, SearchInput, TablePageSize, Toolbar, type FilterItem } from "../ui";
+import { Badge, EmptyState, Field, FilterChips, Icon, Pagination, Panel, SearchInput, TablePageSize, Toolbar, type FilterItem, LoadingBlock } from "../ui";
 import { exportXlsx } from "../../../lib/export-xlsx";
 import { readWorkbookSheets } from "../../../lib/import-spreadsheet";
 import { readPrForm } from "../../../lib/pr-form";
@@ -539,10 +539,9 @@ export function PurchaseRequestEditor({
         </div>
       ) : null}
       {workspace.loading && !workspace.data ? (
-        <div className="empty">
-          <span className="spinner" />
+        <LoadingBlock>
           <LocalizedText text={"Loading from production API…"} />
-        </div>
+        </LoadingBlock>
       ) : workspace.data ? (
         <>
           <Toolbar>

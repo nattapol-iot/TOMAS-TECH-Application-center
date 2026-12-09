@@ -3,7 +3,7 @@ import { LocalizedText } from "../LocalizedText";
 import { useLanguage, useT, type Translator } from "../i18n";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { apiRequest, type BootstrapData, type PagedResult } from "../api-client";
-import { Badge, EmptyState, Field, Icon, Modal, Pagination, Panel, SearchInput, TablePageSize, Toolbar } from "../ui";
+import { Badge, EmptyState, Field, Icon, Modal, Pagination, Panel, SearchInput, TablePageSize, Toolbar, LoadingBlock } from "../ui";
 import { idLink, textLink, useLinkedState } from "../screen-link";
 import "./resource-tasks.css";
 import { DateInput } from "../DateInput";
@@ -342,10 +342,9 @@ export function ResourceTaskWorkspace({
           />
         ) : null}
         {loading ? (
-          <div className="empty">
-            <span className="spinner" />
+          <LoadingBlock>
             <LocalizedText text={"กำลังโหลดงาน…"} />
-          </div>
+          </LoadingBlock>
         ) : newAssignmentGroups.length && variant === "new-assignments" ? (
           <div className="new-assignment-list">
             {newAssignmentGroups.map((group) => {

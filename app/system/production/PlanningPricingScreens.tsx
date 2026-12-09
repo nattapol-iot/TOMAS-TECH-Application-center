@@ -73,7 +73,7 @@ import {
   type SupplierQuotationRecord,
   type SupplierPriceHistoryRecord,
 } from "../api-client";
-import { CopyLinkButton, Badge, Drawer, EmptyState, Field, Icon, Modal, PageHeader, Panel, Pill, ProgressCell, SearchInput, Tabs, Toolbar } from "../ui";
+import { CopyLinkButton, Badge, Drawer, EmptyState, Field, Icon, Modal, PageHeader, Panel, Pill, ProgressCell, SearchInput, Tabs, Toolbar, LoadingBlock } from "../ui";
 import { COST_ITEM_LOOKUP_MIN_CHARS } from "../../../lib/cost-item-lookup";
 import { assignmentNextAction, assignmentQueueSummary, assignmentUrgency, isActionableAssignment, sectionName, sortAssignmentQueue } from "../../../lib/estimate-assignment-queue";
 import {
@@ -1186,10 +1186,9 @@ function MyEstimateAssignmentsPanel({
       </div>
       {error ? <LoadError message={error} retry={onReload} /> : null}
       {loading && !assignments.length ? (
-        <div className="empty">
-          <span className="spinner" />
+        <LoadingBlock>
           <LocalizedText text={"Loading your estimate assignments…"} />
-        </div>
+        </LoadingBlock>
       ) : null}
       {!loading && !groups.length ? (
         <EmptyState
@@ -4590,10 +4589,9 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
                 )}
               </div>
             ) : loadingSchedule ? (
-              <div className="empty">
-                <span className="spinner" />
+              <LoadingBlock>
                 <LocalizedText text={"Loading…"} />
-              </div>
+              </LoadingBlock>
             ) : (
               <EmptyState
                 icon="calendar"
@@ -4664,10 +4662,9 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
         </>
       ) : loadingProjects || loadingSchedule ? (
         <Panel>
-          <div className="empty">
-            <span className="spinner" />
+          <LoadingBlock>
             <LocalizedText text={"Loading schedule…"} />
-          </div>
+          </LoadingBlock>
         </Panel>
       ) : (
         <Panel>

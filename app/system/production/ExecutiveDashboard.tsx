@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { apiRequest, type BootstrapData } from "../api-client";
 import { useLanguage } from "../i18n";
-import { Badge, EmptyState, Icon, Modal, Panel, type Tone } from "../ui";
+import { Badge, EmptyState, Icon, Modal, Panel, type Tone, LoadingBlock } from "../ui";
 import { projectHealth, overdueTask, shiftDay, type DashboardLink, type ExecutiveData } from "../../../backend-node/src/executive-dashboard-model";
 import { periodRange, within, teamWorkload, projectManagerOptions } from "./executive-metrics";
 import "./executive-dashboard.css";
@@ -139,10 +139,7 @@ export function ExecutiveDashboard({ bootstrap, personal, approvals = null, onOp
             </button>
           </div>
         ) : (
-          <div className="exec-loading" role="status">
-            <span className="spinner" />
-            {tr("Preparing management overview…", "กำลังโหลดภาพรวมผู้บริหาร…", "経営概要を読み込み中…")}
-          </div>
+          <LoadingBlock>{tr("Preparing management overview…", "กำลังโหลดภาพรวมผู้บริหาร…", "経営概要を読み込み中…")}</LoadingBlock>
         )}
       </div>
     );

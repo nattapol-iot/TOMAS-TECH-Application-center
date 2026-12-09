@@ -17,7 +17,7 @@ import {
   type LaborPackageInput,
   type LaborPackageSummary,
 } from "../api-client";
-import { Badge, EmptyState, Icon, PageHeader, Pagination, Panel, SearchInput } from "../ui";
+import { Badge, EmptyState, Icon, PageHeader, Pagination, Panel, SearchInput, LoadingBlock } from "../ui";
 import { laborPackageInput, laborPackagePermissions, suggestedCopyCode } from "../../../lib/labor-package-master";
 
 import { useLanguage } from "../i18n";
@@ -379,10 +379,7 @@ export function LaborPackageMaster({
               </div>
             </div>
             {loadingList ? (
-              <div className="empty" role="status">
-                <span className="spinner" />
-                {t("Loading packages…")}
-              </div>
+              <LoadingBlock>{t("Loading packages…")}</LoadingBlock>
             ) : items.length ? (
               <ul className="labor-package-list">
                 {items.map((item) => (
@@ -493,10 +490,7 @@ export function LaborPackageMaster({
             ) : (
               <Panel title={t("Package details")}>
                 {loadingDetail ? (
-                  <div className="empty" role="status">
-                    <span className="spinner" />
-                    {t("Loading details…")}
-                  </div>
+                  <LoadingBlock>{t("Loading details…")}</LoadingBlock>
                 ) : (
                   <div className="labor-start">
                     <span className="labor-start-icon">

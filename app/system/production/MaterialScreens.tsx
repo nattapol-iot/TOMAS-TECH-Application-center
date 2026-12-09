@@ -17,7 +17,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest, type BootstrapData } from "../api-client";
 import { approvesPurchases } from "../approvers";
 import { useEndpoint } from "./material-endpoint";
-import { Badge, EmptyState, Field, Icon, type IconName, KpiCard, Modal, PageHeader, Pagination, Panel, SearchInput, Select, Tabs, Toolbar } from "../ui";
+import { Badge, EmptyState, Field, Icon, type IconName, KpiCard, Modal, PageHeader, Pagination, Panel, SearchInput, Select, Tabs, Toolbar, LoadingBlock } from "../ui";
 import { DateInput } from "../DateInput";
 import "./pegasus-skin.css";
 
@@ -518,10 +518,9 @@ function ActionError({ message }: { message: string }) {
 
 function Loading() {
   return (
-    <div className="empty">
-      <span className="spinner" />
+    <LoadingBlock>
       <LocalizedText text={"Loading from production API…"} />
-    </div>
+    </LoadingBlock>
   );
 }
 

@@ -4,7 +4,7 @@ import { useEffect, useId, useState } from "react";
 import type { MenuAccessRule, MenuAccessSettings as Settings, MenuAudience } from "../../../backend-node/src/menu-access-model";
 import { ApiClientError, apiRequest } from "../api-client";
 import { useT } from "../i18n";
-import { Modal, Panel, SearchInput, Toolbar } from "../ui";
+import { Modal, Panel, SearchInput, Toolbar, LoadingBlock } from "../ui";
 import { failureDialog } from "./form-bubbles";
 import "./menu-access.css";
 
@@ -226,10 +226,7 @@ export function MenuAccessSettings({ menus, notify, refreshBootstrap }: { menus:
           {t("MenuAccess.reload")}
         </button>
       ) : (
-        <div role="status" className="empty">
-          <span className="spinner" />
-          {t("Loading…")}
-        </div>
+        <LoadingBlock>{t("Loading…")}</LoadingBlock>
       )}
     </Panel>
   );

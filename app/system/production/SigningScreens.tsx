@@ -51,7 +51,7 @@ import {
   type SignTask,
   type SignVerification,
 } from "../api-client";
-import { Badge, Drawer, EmptyState, Field, Icon, KpiCard, Modal, PageHeader, Panel, SearchInput, Toolbar, type Tone } from "../ui";
+import { Badge, Drawer, EmptyState, Field, Icon, KpiCard, Modal, PageHeader, Panel, SearchInput, Toolbar, type Tone, LoadingBlock } from "../ui";
 import { DateInput } from "../DateInput";
 import { rolesOf } from "../../../backend-node/src/user-roles";
 
@@ -163,10 +163,9 @@ function useEndpoint<T>(load: (() => Promise<T>) | null, initial: T) {
 
 function Loading() {
   return (
-    <div className="empty">
-      <span className="spinner" />
+    <LoadingBlock>
       <LocalizedText text={"Loading from production API…"} />
-    </div>
+    </LoadingBlock>
   );
 }
 

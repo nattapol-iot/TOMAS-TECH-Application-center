@@ -107,7 +107,7 @@ import {
   type PagedResult,
   type SupplierPriceHistoryRecord,
 } from "../api-client";
-import { Badge, EmptyState, Field, Icon, Modal, PageHeader, Pagination, Panel, Progress, ProgressCell, SearchInput, TablePageSize, Tabs, type Tone } from "../ui";
+import { Badge, EmptyState, Field, Icon, Modal, PageHeader, Pagination, Panel, Progress, ProgressCell, SearchInput, TablePageSize, Tabs, type Tone, LoadingBlock } from "../ui";
 import { exportXlsx } from "../../../lib/export-xlsx";
 import { DateInput } from "../DateInput";
 import { ESTIMATE_OWNER_ROLES, hasRole, type RoleBearer } from "../../../backend-node/src/user-roles";
@@ -850,10 +850,9 @@ export function ProductionEstimates({
             </table>
           </div>
         ) : loading ? (
-          <div className="empty">
-            <span className="spinner" />
+          <LoadingBlock>
             <LocalizedText text={"Loading…"} />
-          </div>
+          </LoadingBlock>
         ) : (
           <EmptyState icon="file" title="No estimate matches the filters" message="ปรับตัวกรองหรือสร้าง Estimate จาก Inquiry ที่ยังไม่มี Estimate" />
         )}
@@ -1175,10 +1174,9 @@ function CreateEstimateModal({
         />
       ) : null}
       {loading ? (
-        <div className="empty">
-          <span className="spinner" />
+        <LoadingBlock>
           <LocalizedText text={"Loading inquiries…"} />
-        </div>
+        </LoadingBlock>
       ) : inquiries.length ? (
         <div className="form-grid two">
           <Field label="Registered inquiry *" span={2}>
@@ -1533,10 +1531,9 @@ Remove this module and all ${group.lines.length} cost items?`,
           />
         ) : null}
         {loading ? (
-          <div className="empty">
-            <span className="spinner" />
+          <LoadingBlock>
             <LocalizedText text={"Loading estimate workspace…"} />
-          </div>
+          </LoadingBlock>
         ) : null}
       </>
     );
@@ -4460,10 +4457,9 @@ function PriceLibraryPicker({
         </div>
       ) : null}
       {loading ? (
-        <div className="empty">
-          <span className="spinner" />
+        <LoadingBlock>
           <LocalizedText text={"Loading live Price Library…"} />
-        </div>
+        </LoadingBlock>
       ) : visible.length ? (
         <div className="table-wrap tall" style={{ marginTop: 12 }}>
           <table>
@@ -4716,10 +4712,9 @@ function CopyPreviousEstimateModal({
           </span>
         </div>
         {loading ? (
-          <div className="empty">
-            <span className="spinner" />
+          <LoadingBlock>
             <LocalizedText text={"Loading source estimate…"} />
-          </div>
+          </LoadingBlock>
         ) : sourceWorkspace ? (
           <>
             <div className="settings-list" style={{ marginTop: 12 }}>
@@ -4965,10 +4960,9 @@ function ApplyModuleTemplateModal({
         />
       </div>
       {loading ? (
-        <div className="empty">
-          <span className="spinner" />
+        <LoadingBlock>
           <LocalizedText text={"Loading templates…"} />
-        </div>
+        </LoadingBlock>
       ) : templates.length ? (
         <div className="table-wrap estimate-template-picker-list">
           <table>

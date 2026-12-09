@@ -39,7 +39,7 @@ import {
 } from "../api-client";
 import { LocalizedText } from "../LocalizedText";
 import { currentLocale } from "../i18n";
-import { EmptyState, Icon, Modal, Panel } from "../ui";
+import { EmptyState, Icon, Modal, Panel, LoadingBlock } from "../ui";
 
 /*
  * The ERP sheet.
@@ -1257,10 +1257,9 @@ export function EstimateErpSheetPanel({
         {!unsaved.length && summary && !summary.reconciled ? reconciliation : null}
 
         {loading && !summary ? (
-          <div className="empty">
-            <span className="spinner" />
+          <LoadingBlock>
             <LocalizedText text={"Loading the ERP sheet…"} />
-          </div>
+          </LoadingBlock>
         ) : null}
 
         {broken.length ? (
