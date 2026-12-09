@@ -188,10 +188,11 @@ const MAIN_STYLE = { display: "flex", "flex-direction": "column" };
  * plan is a reserve going up, and the floors below then fail, so the height has to come out of something else rather
  * than out of the rows.
  *
- * Read off the live page on a 16:9 notebook, the owner's main screen (PJ260173 > Plan, 1366x768, 2026-12-09): the top
- * bar, the page's padding, the project's head and tabs, the man-hour and history bands around the panel, and the
- * sheet's own tools, header and status line (124 px at 1366, where its tools take two lines) with the 12 px above it.
- * 505 px in all. The footer is not in it: .main holds it after the page, and layoutWithFooter() below adds it back if
+ * Read off the page on a 16:9 notebook, the owner's main screen (PJ260168 > Plan, 1366x768, 2026-12-09, after the head
+ * went to one line): the top bar, the page's padding, the project's head with its tabs on one 36 px line and the gap
+ * under it, the plan's summary line with the man-hours on a slim line under it, the history band under the panel, and
+ * the sheet's own tools, header and status line with the 12 px above it. 408 px in all; it was 505 while the head took
+ * three lines and the man-hours a boxed band of their own. The footer is not in it: .main holds it after the page, and layoutWithFooter() below adds it back if
  * the plan's rule stops taking it away.
  */
 const TOP_BAR = 64;
@@ -200,19 +201,21 @@ const PLAN_CHAIN = [
   { name: ".main", classes: "main", root: true },
   { name: ".page", classes: "page", reserve: TOP_BAR },
   { name: "the Projects frame", classes: "pg-skin pg-screen project-v2", reserve: 24 },
-  // 0, not 12: the frame's gap used to stay open under the page for the list's body, empty on a project's own page.
-  { name: ".project-page", classes: "project-page", reserve: 0 },
-  { name: ".project-page-body", classes: "project-page-body", reserve: 147 },
-  { name: ".panel", classes: "panel", reserve: 132 },
-  { name: ".panel-body", classes: "panel-body flush", reserve: 2 },
-  { name: ".plan-gantt", classes: "plan-gantt", reserve: 0 },
-  { name: ".plan-sheet", classes: "plan-sheet", reserve: 136 },
+  // The project's head, one 36 px line with its tabs, and the 12 px under it. The frame's gap no longer stays open under
+  // the page for the list's body, empty on a project's own page.
+  { name: ".project-page", classes: "project-page", reserve: 48 },
+  // The plan's summary line with the man-hours under it (76 px) and the history band under the panel (34 px).
+  { name: ".project-page-body", classes: "project-page-body", reserve: 110 },
+  { name: ".panel", classes: "panel", reserve: 2 },
+  { name: ".panel-body", classes: "panel-body flush", reserve: 0 },
+  { name: ".plan-gantt", classes: "plan-gantt", reserve: 12 },
+  { name: ".plan-sheet", classes: "plan-sheet", reserve: 148 },
   { name: ".ps-scroll", classes: "ps-scroll" },
 ];
-/* 900 - 505 = 395 px of rows: a few pixels of slack, so a new band of any height fails it. */
-const ROWS_FLOOR = 388;
-/* 768 - 505 = 263 px on the 1366x768 notebook itself: the header and about seven rows, against five before. */
-const NOTEBOOK_ROWS_FLOOR = 255;
+/* 900 - 408 = 492 px of rows: a few pixels of slack, so a new band of any height fails it. */
+const ROWS_FLOOR = 485;
+/* 768 - 408 = 360 px on the 1366x768 notebook itself: about four rows more than the 263 px the three-line head left. */
+const NOTEBOOK_ROWS_FLOOR = 352;
 
 /*
  * The same sheet on the Projects > All plans tab, where ProductionApp.tsx draws it under ".project-body" instead of a
@@ -376,6 +379,9 @@ test("on a 16:9 notebook the plan's top line keeps its two buttons together, lev
   // The switch is as tall as the 36 px Plan tools button beside it, not 32.
   assert.match(planning, /<div className="seg-control plan-level" role="group"/);
   assert.match(sheetCss, /\.plan-top-actions > \.seg-control\.plan-level \{\s*height: 36px;/);
-  // The man-hour band under the line keeps clear of it: it began 4 px above the buttons' bottom edge.
-  assert.match(workCss, /\.plan-manhours \{[^}]*margin: 8px 0 12px;/);
+  // The man-hours ride in the same toolbar on a line of their own after everything else, so they never squeeze the top
+  // line, and they are no longer a boxed band of their own between the line and the plan (owner 2026-12-09).
+  assert.match(workCss, /\.toolbar > \.plan-manhours \{\s*flex: 1 1 100%;\s*order: 1;/);
+  assert.match(line, /<PlanManHours projectId=\{activeSchedule\.projectId\}/, "the man-hours are drawn inside the plan's top toolbar");
+  assert.doesNotMatch(workCss, /\.plan-manhours \{[^}]*(border|margin: 8px)/);
 });
