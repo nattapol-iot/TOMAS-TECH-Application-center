@@ -430,7 +430,7 @@ test("a Leader leads their team: plans its projects, assesses its Engineers, rev
     assert.equal((await source(path)).match(/leaderTeamProjectSql\("p"\)/g)?.length, count, path);
   const projectScope = await source("backend-node/src/project-scope.ts");
   assert.match(projectScope, /request\.input\("leader_team", sql\.NVarChar\(40\), myWork \? "" : leaderTeamOf\(user\)\);/);
-  assert.equal((await source("backend-node/src/routes/projects.ts")).match(/sqlRequest\.input\("leader_team", sql\.NVarChar\(40\), leaderTeamOf\(actor\)\);/g)?.length, 5);
+  assert.equal((await source("backend-node/src/routes/projects.ts")).match(/sqlRequest\.input\("leader_team", sql\.NVarChar\(40\), leaderTeamOf\(actor\)\);/g)?.length, 4); // the Cost tab's own route left with the tab (owner 2026-12-09)
   // Since migration 138 a Leader is also project-elevated, as a Project Manager is; other projects' site credentials stay
   // closed to them, because the reveal scope leaves a Leader's elevation out.
   assert.match(projectScope, /const ELEVATED_ROLES = new Set\(\["Admin", "Engineering Manager", "Project Manager", "Leader", "Purchasing", "Warehouse", "Inventory Controller"\]\);/);

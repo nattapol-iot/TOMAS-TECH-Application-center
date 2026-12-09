@@ -42,7 +42,6 @@ export type ProjectListHeadProps = {
   mine: { label: string; options: Choice<boolean>[]; value: boolean; onChange: (value: boolean) => void };
   mode: { label: string; options: Choice<"list" | "timeline">[]; value: "list" | "timeline"; onChange: (value: "list" | "timeline") => void };
   more: { label: string; actions: ListAction[] };
-  ceo: { label: string; onSelect: () => void } | null;
   create: { label: string; onSelect: () => void } | null;
   summary: { label: string; cells: { key: string | null; label: string; value: number; tone: KitTone; pressed: boolean }[]; onPick: (key: string | null) => void };
   chips: { label: string; items: { key: string; label: string; value: number; tone: KitTone; guide?: string }[]; active: string | null; onPick: (key: string | null) => void };
@@ -75,12 +74,6 @@ export function ProjectListHead(props: ProjectListHeadProps) {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-            {props.ceo ? (
-              <Button variant="outline" data-guide="project.ceo" onClick={props.ceo.onSelect}>
-                <NamedIcon name="chart-column" />
-                {props.ceo.label}
-              </Button>
-            ) : null}
             {props.create ? (
               <Button data-guide="project.create" onClick={props.create.onSelect}>
                 <NamedIcon name="plus" />

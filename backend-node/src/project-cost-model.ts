@@ -154,8 +154,6 @@ export function laborOf(labor: LaborCost, discipline: LaborDiscipline | null): L
 }
 
 export type ProjectCostItem = {
-  /** Task doc 6.3: the project manager's note on the CEO summary; the cost overview carries it, a project's own cost does not. */
-  ceoNote?: { text: string; by: string; at: string } | null;
   id: number;
   number: string;
   name: string;
@@ -176,8 +174,6 @@ export type ProjectCostItem = {
 
 export type ProjectCostOverview = { today: string; hoursPerManDay: number; access: CostAccess; items: ProjectCostItem[] };
 
-export type CostModuleRow = { module: string; budget: number | null; requested: number | null; approved: number | null; ordered: number | null };
-export type CostRequestRow = { id: number; number: string; status: string; requiredDate: string | null; unit: string | null; amount: number | null; lines: number };
 /** A top row of the plan with the man-days under it. */
 export type CostPlanRow = {
   id: number;
@@ -189,30 +185,6 @@ export type CostPlanRow = {
   outsourcedManDays: number;
   toDateManDays: number | null;
   plannedCost: number | null;
-};
-
-export type ProjectCostDetail = {
-  today: string;
-  hoursPerManDay: number;
-  access: CostAccess;
-  project: ProjectCostItem;
-  /** Bought cost by the estimate's Module, hardware and outsource together. */
-  modules: CostModuleRow[];
-  requests: CostRequestRow[];
-  plan: CostPlanRow[];
-  /** Task doc 6.1: own-staff man-days week by week, planned and confirmed, added up (project-cost-curve.ts). An older API omits it. */
-  curve?: { week: string; plannedManDays: number; actualManDays: number }[];
-  /**
-   * Task doc 6.2, for a viewer who may see the requests: bought cost added up week by week (requested by the request's
-   * date, ordered by the order's date), the need-by window, and the split by the estimate's category ("" = typed line).
-   */
-  purchases?: {
-    curve: { week: string; requested: number; ordered: number }[];
-    window: { from: string; to: string } | null;
-    categories: { category: string; budget: number | null; requested: number; ordered: number }[];
-  };
-  /** Who confirmed hours on the project, most first, with the discipline of their department. */
-  people?: { id: number; name: string; discipline: LaborDiscipline; hours: number; days: number; lastDay: string | null }[];
 };
 
 /**

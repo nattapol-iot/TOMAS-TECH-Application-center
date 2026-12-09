@@ -63,8 +63,6 @@ test("F07 F08 F09 F10 F11 F12: words that match what the screen does", async () 
   assert.doesNotMatch(docs, /Portfolio\.noMatch/);
   const i18n = await source("app/system/i18n.ts");
   for (const key of ["Add member *", "Add to project", "Everyone who can see this project", "ProjectDocs.noMatchTitle"]) assert.ok(i18n.includes(`"${key}": {`), key);
-  const cost = await source("app/system/production/project-cost-copy.ts");
-  assert.match(cost, /"คน \(ตามแผนหรือคาดตอนจบ\) ใช้ \{percent\}% ของงบ เกิน \{days\} man-day"/);
   const core = await source("app/system/production/CoreScreens.tsx");
   assert.match(core, /const stageCounts = countBy\(\{ status: null \}, \(item\) => item\.status\);/);
   assert.match(core, /\{uiText\(value\)\}\n\s*<\/option>/, "Edit project names the stages in the reader's language");
