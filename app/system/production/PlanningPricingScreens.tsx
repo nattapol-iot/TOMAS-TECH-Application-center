@@ -3647,6 +3647,22 @@ function ScheduleDayRequestAnswerModal({
 }
 
 const planProjectStorageKey = (userId: number) => `tomas-tech-plan-project:${userId}`;
+/** Whether this person last left the plan expanded (the Expand button), per person on this browser. */
+const planExpandedStorageKey = (userId: number) => `tomas-tech-plan-expanded:${userId}`;
+function readStored(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function writeStored(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    /* storage blocked: the choice lasts for this visit only */
+  }
+}
 // The plan's link: "#/projects/plan/<project>/task/<task>?level=member&zoom=quarter" (screen-link.tsx).
 const PLAN_ZOOM_LINK = choiceLink<GanttZoomChoice>(["fit", "week", "month", "quarter", "half", "year"]);
 const LEGEND_KEY = "tomas-tech-plan-legend";
@@ -4110,6 +4126,23 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
     }
   };
   const planTeam = usePlanTeam(bootstrap, schedule?.projectId === selectedId ? schedule : null);
+  /*
+   * Expand (owner 2026-12-09, "จะได้เห็นแผนงานได้กว้างๆ"): the same overlay, from a button on the plan's top line, and
+   * remembered per person, so a planner who works expanded opens the next plan expanded. Esc or Collapse leaves it.
+   */
+  const expandedKey = planExpandedStorageKey(bootstrap.user.id);
+  const expandRestored = useRef(false);
+  // Drawn when the plan of the chosen project has loaded with something to show (the overlay needs its element).
+  const loadedPlan = schedule?.projectId === selectedId ? schedule : null;
+  const planDrawn = Boolean(allowed && loadedPlan?.summary && (loadedPlan.tasks.length || sheetView));
+  useEffect(() => {
+    if (expandRestored.current || !planDrawn) return;
+    expandRestored.current = true;
+    if (readStored(expandedKey) === "1" && !fullscreenActive) void toggleFullscreen();
+  }, [planDrawn, expandedKey, fullscreenActive, toggleFullscreen]);
+  useEffect(() => {
+    if (expandRestored.current) writeStored(expandedKey, fullscreenActive ? "1" : "0");
+  }, [fullscreenActive, expandedKey]);
   if (!allowed)
     return (
       <>
@@ -4341,18 +4374,6 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
           },
         ]
       : []),
-    ...(activeSchedule && rows.length
-      ? [
-          {
-            key: "fullscreen",
-            label: "Gantt.fullScreen",
-            icon: "maximize" as const,
-            onSelect: () => {
-              void toggleFullscreen();
-            },
-          },
-        ]
-      : []),
     {
       key: "refresh",
       label: "Refresh",
@@ -4419,10 +4440,18 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
             ) : null}
           </span>
         ) : null}
+        {/* Man-hours ride in this toolbar on a slim line of their own (CSS order), not a boxed band under it (owner 2026-12-09). */}
+        {activeSchedule?.manHours && summary ? <PlanManHours projectId={activeSchedule.projectId} data={activeSchedule.manHours} onChanged={loadSchedule} /> : null}
         {/* The view switch and Plan tools are one group: on a narrow window they move to the next line together, and the
             brief beside them takes the room that is left before either of them moves (owner 2026-12-09, 16:9 notebook). */}
         <span className="plan-top-actions">
           {activeSchedule && summary && !fullscreenActive ? levelSwitch : null}
+          {planDrawn && !fullscreenActive ? (
+            <button type="button" className="btn default" data-guide="plan.expand" title={uiText("Plan.expandHint")} onClick={() => void toggleFullscreen()}>
+              <Icon name="maximize" />
+              {uiText("Plan.expand")}
+            </button>
+          ) : null}
           <RowDisclosure
             label={uiText("Plan.tools")}
             triggerClassName="btn default"
@@ -4447,7 +4476,6 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
       ) : null}
       {activeSchedule && summary ? (
         <>
-          {activeSchedule.manHours ? <PlanManHours projectId={activeSchedule.projectId} data={activeSchedule.manHours} onChanged={loadSchedule} /> : null}
           <Panel flush>
             {rows.length || sheetView ? (
               <div ref={fullscreenRef} className={`plan-gantt${fullscreenActive ? " is-fullscreen" : ""}`} data-guide="plan.gantt">
@@ -4499,13 +4527,13 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
                         <button
                           type="button"
                           className="btn ghost sm"
-                          title={uiText("Gantt.exitFullScreen")}
+                          title={uiText("Plan.expandExit")}
                           onClick={() => {
                             void toggleFullscreen();
                           }}
                         >
                           <Icon name="minimize" />
-                          {uiText("Gantt.exitFullScreen")}
+                          {uiText("Plan.expandExit")}
                         </button>
                       ) : null}
                     </div>

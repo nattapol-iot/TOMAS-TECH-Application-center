@@ -24,15 +24,25 @@ test("the Plan opens on one row: a project box that searches, the plan in brief 
   assert.match(plan, /<RowDisclosure\s+label=\{uiText\("Plan\.tools"\)\}\s+triggerClassName="btn default"\s+guide="plan\.more"/);
 });
 
-test("More holds what is used now and then: Excel, baseline, full screen and refresh", async () => {
+test("More holds what is used now and then: Excel, baseline and refresh; Expand sits on the line", async () => {
   const plan = await source("app/system/production/PlanningPricingScreens.tsx");
   const more = plan.slice(plan.indexOf("const moreActions: PortfolioAction[] = ["), plan.indexOf("const summary = activeSchedule?.summary;"));
-  for (const key of [/key: "export", label: "Schedule\.exportExcel"/, /key: "baseline"/, /key: "fullscreen",\s*label: "Gantt\.fullScreen"/, /key: "refresh",\s*label: "Refresh"/])
-    assert.match(more, key);
+  for (const key of [/key: "export", label: "Schedule\.exportExcel"/, /key: "baseline"/, /key: "refresh",\s*label: "Refresh"/]) assert.match(more, key);
+  assert.doesNotMatch(more, /key: "fullscreen"/, "Expand is a button on the line, not buried in Plan tools");
+  assert.match(plan, /planDrawn && !fullscreenActive \? \(?\s*<button[^>]*data-guide="plan\.expand"/);
+  assert.match(plan, /onClick=\{\(\) => void toggleFullscreen\(\)\}>\s*<Icon name="maximize" \/>\s*\{uiText\("Plan\.expand"\)\}/);
+  // Expanded is remembered per person: restored once the plan is drawn, saved only after that, so the first render's
+  // "not expanded" never overwrites what the person left.
+  assert.match(plan, /const planExpandedStorageKey = \(userId: number\) => `tomas-tech-plan-expanded:\$\{userId\}`;/);
+  assert.match(
+    plan,
+    /if \(expandRestored\.current \|\| !planDrawn\) return;\s*expandRestored\.current = true;\s*if \(readStored\(expandedKey\) === "1" && !fullscreenActive\) void toggleFullscreen\(\);/,
+  );
+  assert.match(plan, /if \(expandRestored\.current\) writeStored\(expandedKey, fullscreenActive \? "1" : "0"\);/);
   assert.match(more, /activeSchedule\?\.canBaseline && rows\.length/, "a baseline is offered only to those who may take one");
   assert.match(plan, /const exportPlan = \(\) => \{\n\s*if \(!activeSchedule\) return;/);
   // The Gantt covers the page in full screen, More included, so the way back stays on the Gantt.
-  assert.match(plan, /\{fullscreenActive \? \(?\s*<button\s+type="button"\s+className="btn ghost sm"\s+title=\{uiText\("Gantt\.exitFullScreen"\)\}/);
+  assert.match(plan, /\{fullscreenActive \? \(?\s*<button\s+type="button"\s+className="btn ghost sm"\s+title=\{uiText\("Plan\.expandExit"\)\}/);
   const core = await source("app/system/production/CoreScreens.tsx");
   assert.match(core, /export function RowDisclosure\(/);
 });
@@ -59,7 +69,12 @@ test("the new words are in three languages and the guide says where things went"
   assert.match(i18n, /"Plan\.tools": \{ en: "Plan tools", th: "เครื่องมือแผนงาน", jp: "計画ツール" \}/);
   const guide = await source("app/system/production/guide-catalog.ts");
   const step = guide.slice(guide.indexOf('target: "plan.view"'), guide.indexOf('target: "plan.view"') + 2200);
-  assert.match(step, /Export Excel, Create baseline, เต็มจอ และ Refresh อยู่ในปุ่ม 'เครื่องมือแผนงาน'/);
-  assert.match(step, /Full screen and Refresh are under Plan tools\./);
+  assert.match(step, /Export Excel, Create baseline และ Refresh อยู่ในปุ่ม 'เครื่องมือแผนงาน'/);
+  assert.match(step, /Create baseline and Refresh are under Plan tools\./);
   assert.match(step, /「計画ツール」にあります/);
+  // Expand left Plan tools for a button of its own, and has a step of its own in three languages.
+  const expand = guide.slice(guide.indexOf('target: "plan.expand"'), guide.indexOf('target: "plan.expand"') + 1400);
+  assert.match(expand, /กด 'ขยาย'[\s\S]*ย่อกลับ \(Esc\)/);
+  assert.match(expand, /Press Expand[\s\S]*Collapse \(Esc\)/);
+  assert.match(expand, /「拡大」[\s\S]*元に戻す \(Esc\)/);
 });
