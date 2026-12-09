@@ -17,7 +17,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest, type BootstrapData } from "../api-client";
 import { approvesPurchases } from "../approvers";
 import { useEndpoint } from "./material-endpoint";
-import { Badge, EmptyState, Field, Icon, type IconName, KpiCard, Modal, PageHeader, Pagination, Panel, SearchInput, Select, Tabs, Toolbar, LoadingBlock } from "../ui";
+import { Badge, EmptyState, Field, Icon, type IconName, KpiCard, Modal, PageHeader, Pagination, Panel, SearchInput, Select, Tabs, Toolbar, LoadingBlock, useRowExit, useSavedHold } from "../ui";
 import { DateInput } from "../DateInput";
 import "./pegasus-skin.css";
 
@@ -600,6 +600,7 @@ function CommentPrompt({
   confirmLabel,
   requireComment,
   busy,
+  saved,
   error,
   onClose,
   onConfirm,
@@ -609,6 +610,8 @@ function CommentPrompt({
   confirmLabel: string;
   requireComment?: boolean;
   busy: boolean;
+  /** The decision went through: the button shows a tick before the dialog closes (useSavedHold). */
+  saved?: boolean;
   // Shown inside the dialog: the server asks for a comment only on a flagged or over-BOM approval, and the page behind is hidden.
   error?: string;
   onClose: () => void;
@@ -627,9 +630,15 @@ function CommentPrompt({
           <button className="btn ghost" type="button" onClick={onClose} disabled={busy}>
             <LocalizedText text={"Cancel"} />
           </button>
-          <button aria-busy={busy} className="btn primary" type="button" onClick={() => onConfirm(comment.trim())} disabled={busy || (requireComment && !comment.trim())}>
+          <button
+            aria-busy={busy && !saved}
+            className={saved ? "btn primary is-saved" : "btn primary"}
+            type="button"
+            onClick={() => onConfirm(comment.trim())}
+            disabled={busy || saved || (requireComment && !comment.trim())}
+          >
             <Icon name="check" />
-            {busy ? <LocalizedText text={"Saving…"} /> : confirmLabel}
+            {saved ? <LocalizedText text={"Saved"} /> : busy ? <LocalizedText text={"Saving…"} /> : confirmLabel}
           </button>
         </>
       }
@@ -3899,11 +3908,14 @@ export function ProductionApprovals({ bootstrap, notify }: MaterialScreenProps) 
   const [detailId, setDetailId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [saved, holdSaved] = useSavedHold();
+  const [leaving, leave] = useRowExit();
   const reload = () => {
     prs.reload();
     mirs.reload();
     adjustments.reload();
   };
+  const rowClass = (source: ApprovalAction["source"], id: number) => (leaving.has(`${source}-${id}`) ? "row-leaving" : undefined);
   // Material issues and stock adjustments are done in the ERP now (owner 2026-10-08); their panels show only while one still waits.
   const waitingMirs = mirs.data.filter((item) => item.requestedById !== bootstrap.user.id),
     waitingAdjustments = adjustments.data.filter((item) => item.requestedById !== bootstrap.user.id);
@@ -3916,9 +3928,13 @@ export function ProductionApprovals({ bootstrap, notify }: MaterialScreenProps) 
       if (action.source === "PR") await apiRequest(`/api/v1/purchase-requisitions/${action.id}/decide`, body({ decision: action.decision, comment }));
       else if (action.source === "MIR") await apiRequest(`/api/v1/material-issues/${action.id}/decide`, body({ decision: action.decision, comment }));
       else await apiRequest(`/api/v1/stock-adjustments/${action.id}/decide`, body({ decision: action.decision, comment }));
-      notify(`${action.number}: ${action.decision}`);
-      setAction(null);
-      reload();
+      const decided = action;
+      // The button ticks, the dialog closes, then the decided row flashes and fades before the reload drops it.
+      holdSaved(() => {
+        notify(`${decided.number}: ${decided.decision}`);
+        setAction(null);
+        leave(`${decided.source}-${decided.id}`, reload);
+      });
     } catch (requestError) {
       setError(toError(requestError));
     } finally {
@@ -3976,7 +3992,7 @@ export function ProductionApprovals({ bootstrap, notify }: MaterialScreenProps) 
               </thead>
               <tbody>
                 {prs.data.map((item) => (
-                  <tr key={item.id}>
+                  <tr key={item.id} className={rowClass("PR", item.id)}>
                     <td className="pg-acts">
                       <div className="table-actions">
                         <RowAction icon="check" label="Approve" guide="appr.approve" onClick={() => setAction({ source: "PR", id: item.id, number: item.number, decision: "Approve" })} />
@@ -4044,7 +4060,7 @@ export function ProductionApprovals({ bootstrap, notify }: MaterialScreenProps) 
                   {mirs.data
                     .filter((item) => item.requestedById !== bootstrap.user.id)
                     .map((item) => (
-                      <tr key={item.id}>
+                      <tr key={item.id} className={rowClass("MIR", item.id)}>
                         <td className="pg-acts">
                           <div className="table-actions">
                             <RowAction icon="check" label="Approve" onClick={() => setAction({ source: "MIR", id: item.id, number: item.number, decision: "Approve" })} />
@@ -4107,7 +4123,7 @@ export function ProductionApprovals({ bootstrap, notify }: MaterialScreenProps) 
                   {adjustments.data
                     .filter((item) => item.requestedById !== bootstrap.user.id)
                     .map((item) => (
-                      <tr key={item.id}>
+                      <tr key={item.id} className={rowClass("ADJUSTMENT", item.id)}>
                         <td className="pg-acts">
                           <div className="table-actions">
                             <RowAction icon="check" label="Approve" onClick={() => setAction({ source: "ADJUSTMENT", id: item.id, number: item.number, decision: "Approve" })} />
@@ -4149,6 +4165,7 @@ export function ProductionApprovals({ bootstrap, notify }: MaterialScreenProps) 
           confirmLabel={action.decision}
           requireComment={action.decision === "Reject"}
           busy={busy}
+          saved={saved}
           error={error}
           onClose={() => {
             setAction(null);

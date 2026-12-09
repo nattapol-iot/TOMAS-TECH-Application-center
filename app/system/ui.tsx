@@ -1188,6 +1188,52 @@ export function BarChart({ data, unit = "", height = 168 }: { data: { label: str
    Toast
    -------------------------------------------------------------------------- */
 
+/** How long a saved button shows its tick before the dialog closes (useSavedHold). */
+const SAVED_HOLD_MS = 600;
+/** How long a decided row shows its green flash and fades before the list reloads (useRowExit). */
+const ROW_EXIT_MS = 700;
+
+/**
+ * After a save succeeds, the button shows a tick and "Saved" for a moment, then `then` runs (usually
+ * closing the dialog). Call it only on success, so a failed save never shows a tick. With reduced
+ * motion, `then` runs at once.
+ */
+export function useSavedHold() {
+  const [saved, setSaved] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const hold = useCallback((then: () => void) => {
+    if (prefersLessMotion()) {
+      then();
+      return;
+    }
+    setSaved(true);
+    timer.current = window.setTimeout(() => {
+      setSaved(false);
+      then();
+    }, SAVED_HOLD_MS);
+  }, []);
+  return [saved, hold] as const;
+}
+
+/**
+ * A row someone just decided flashes green and fades (globals.css .row-leaving), then `then` runs
+ * (usually the reload that drops it). The key stays marked, so the row stays hidden until the
+ * reload has removed it. With reduced motion, `then` runs at once.
+ */
+export function useRowExit() {
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(() => new Set());
+  const leave = useCallback((key: string, then: () => void) => {
+    if (prefersLessMotion()) {
+      then();
+      return;
+    }
+    setLeaving((current) => new Set(current).add(key));
+    window.setTimeout(then, ROW_EXIT_MS);
+  }, []);
+  return [leaving, leave] as const;
+}
+
 /** How long a toast stays; its timer bar (globals.css .toast::after) runs for the same time. */
 const TOAST_MS = 3200;
 const TOAST_EXIT_MS = 200;
