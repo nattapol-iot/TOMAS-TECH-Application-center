@@ -767,7 +767,9 @@ test("non-admin estimators see libraries and help without rate or account access
     harness.runMountEffects();
     await new Promise((resolve) => setImmediate(resolve));
     const tree = harness.render();
-    for (const label of ["Module Templates", "Labor Packages"]) assert.ok(navLeaf(tree, label), label);
+    // Module templates and labour packages are tabs of one entry since 2026-12-09; the labour tab is not drawn on its own.
+    assert.ok(navLeaf(tree, "Templates & labor"), "Templates & labor");
+    assert.equal(navLeaf(tree, "Labor Packages"), undefined, "Labor Packages is a tab, not a menu entry");
     // The manual and the issue list left the sidebar for the "?" menu in the top bar (lean menu phase 1).
     for (const label of ["Employee Manual", "Report & Track Issues"]) assert.equal(navLeaf(tree, label), undefined, label);
     const topbar = findNode(tree, (n) => n.type === "TopbarIsland");

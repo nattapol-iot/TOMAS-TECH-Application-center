@@ -943,14 +943,25 @@ const SUPPLIER_QUOTATION: Guide = {
   invite: "quotations",
   steps: [
     menu(
-      "quotations",
-      { th: "เปิดเมนูใบเสนอราคาผู้ขาย", en: "Open Supplier Quotation", jp: "「仕入先見積」を開く" },
+      "price",
+      { th: "เปิดเมนูคลังราคา", en: "Open Price Library", jp: "「価格ライブラリ」を開く" },
       {
-        th: "ใบเสนอราคาจากผู้ขายทุกใบเก็บที่นี่ คลิกที่เมนูที่ไฮไลต์อยู่",
-        en: "Every supplier quotation is kept here. Click the highlighted menu entry.",
-        jp: "仕入先の見積書はすべてここに保管されます。強調表示のメニューをクリックします。",
+        th: "ราคา ใบเสนอราคาผู้ขาย และรายการที่รอราคา อยู่ในหน้าเดียวกัน คลิกที่เมนูที่ไฮไลต์อยู่",
+        en: "Prices, supplier quotations and the lines waiting for a price share one screen. Click the highlighted menu entry.",
+        jp: "価格・仕入先見積・価格待ちの明細は同じ画面にあります。強調表示のメニューをクリックします。",
       },
     ),
+    {
+      target: '[data-tab="quotations"]',
+      action: "click",
+      view: "price",
+      title: { th: "เปิดแท็บใบเสนอราคาผู้ขาย", en: "Open the Supplier Quotation tab", jp: "「仕入先見積」タブを開く" },
+      body: {
+        th: "ใบเสนอราคาจากผู้ขายทุกใบเก็บในแท็บนี้",
+        en: "Every supplier quotation is kept on this tab.",
+        jp: "仕入先の見積書はすべてこのタブに保管されます。",
+      },
+    },
     {
       target: "quote.waiting",
       action: "next",
@@ -1052,14 +1063,25 @@ const SUPPLIER_PRICE_FOLLOWUP: Guide = {
   },
   steps: [
     menu(
-      "missing",
-      { th: "เปิดเมนูรอราคาผู้ขาย", en: "Open Waiting Supplier Price", jp: "「仕入先価格待ち」を開く" },
+      "price",
+      { th: "เปิดเมนูคลังราคา", en: "Open Price Library", jp: "「価格ライブラリ」を開く" },
       {
-        th: "รายการที่ต้องขอราคาจากผู้ขายรวมอยู่ที่นี่ คลิกที่เมนูที่ไฮไลต์อยู่",
-        en: "Lines that need a price from their supplier are gathered here. Click the highlighted menu entry.",
-        jp: "仕入先に価格を依頼すべき明細がここに集まります。強調表示のメニューをクリックします。",
+        th: "รายการที่รอราคาจากผู้ขายเป็นแท็บหนึ่งของคลังราคา คลิกที่เมนูที่ไฮไลต์อยู่",
+        en: "The lines waiting for a supplier price are a tab of the Price Library. Click the highlighted menu entry.",
+        jp: "仕入先価格待ちの明細は価格ライブラリのタブの一つです。強調表示のメニューをクリックします。",
       },
     ),
+    {
+      target: '[data-tab="missing"]',
+      action: "click",
+      view: "price",
+      title: { th: "เปิดแท็บรอราคาจากผู้ขาย", en: "Open the Waiting Supplier Price tab", jp: "「仕入先価格待ち」タブを開く" },
+      body: {
+        th: "รายการที่ต้องขอราคาจากผู้ขายรวมอยู่ในแท็บนี้",
+        en: "Lines that need a price from their supplier are gathered on this tab.",
+        jp: "仕入先に価格を依頼すべき明細がこのタブに集まります。",
+      },
+    },
     {
       target: "missing.reasons",
       action: "next",
@@ -1102,11 +1124,11 @@ const MODULE_TEMPLATE_CREATE: Guide = {
   steps: [
     menu(
       "module-templates",
-      { th: "เปิดเมนู Template โมดูล", en: "Open Module Templates", jp: "「モジュールテンプレート」を開く" },
+      { th: "เปิดเมนูแม่แบบและค่าแรง", en: "Open Templates & labor", jp: "「テンプレートと工数」を開く" },
       {
-        th: "Template ของทีมอยู่ที่นี่ คลิกที่เมนูที่ไฮไลต์อยู่",
-        en: "The team's templates are kept here. Click the highlighted menu entry.",
-        jp: "チームのテンプレートはここにあります。強調表示のメニューをクリックします。",
+        th: "Template โมดูลของทีมอยู่ในแท็บแรกของหน้านี้ คลิกที่เมนูที่ไฮไลต์อยู่",
+        en: "The team's module templates are on the first tab of this screen. Click the highlighted menu entry.",
+        jp: "チームのモジュールテンプレートはこの画面の最初のタブにあります。強調表示のメニューをクリックします。",
       },
     ),
     {
@@ -1159,6 +1181,73 @@ const MODULE_TEMPLATE_CREATE: Guide = {
         th: "กดบันทึก ถ้ามีช่องที่ยังขาด ระบบบอกใต้ช่องนั้น ถ้าแค่ฝึก กด 'ยกเลิก' แล้ว 'จบบทสอน'",
         en: "Press Save; anything missing is named under its field. Only practising? Press Cancel, then Finish.",
         jp: "保存を押します。不足があれば欄の下に表示されます。練習だけなら「キャンセル」→「完了」。",
+      },
+    },
+  ],
+};
+
+/* Labour packages as a tab of Templates & labor, in the module template look (owner 2026-12-09). Nothing is saved here. */
+const LABOR_PACKAGE_FIND: Guide = {
+  id: "labor-package-find",
+  area: "estimate",
+  minutes: 2,
+  permissions: ["estimate.read"],
+  views: ["labor-packages"],
+  browse: true,
+  title: { th: "หาและเปิดชุดค่าแรง", en: "Find and open a labor package", jp: "工数パッケージを探して開く" },
+  summary: {
+    th: "ชุดค่าแรงอยู่ในเมนูเดียวกับแม่แบบโมดูลและอัตราค่าวิศวกรรม ค้นหา กรองตามสถานะ แล้วเปิดดูกิจกรรมของชุด",
+    en: "Labor packages share a menu entry with module templates and engineering rates: search, filter by status, then open a package to see its activities.",
+    jp: "工数パッケージはモジュールテンプレート・技術単価と同じメニューにあります。検索し、状態で絞り込み、パッケージを開いて作業を確認します。",
+  },
+  steps: [
+    menu(
+      "module-templates",
+      { th: "เปิดเมนูแม่แบบและค่าแรง", en: "Open Templates & labor", jp: "「テンプレートと工数」を開く" },
+      {
+        th: "แม่แบบโมดูล ชุดค่าแรง และอัตราค่าวิศวกรรม อยู่ในหน้าเดียวกัน คลิกที่เมนูที่ไฮไลต์อยู่",
+        en: "Module templates, labor packages and engineering rates share one screen. Click the highlighted menu entry.",
+        jp: "モジュールテンプレート・工数パッケージ・技術単価は同じ画面にあります。強調表示のメニューをクリックします。",
+      },
+    ),
+    {
+      target: '[data-tab="labor-packages"]',
+      action: "click",
+      view: "module-templates",
+      title: { th: "เปิดแท็บชุดค่าแรง", en: "Open the Labor Packages tab", jp: "「工数パッケージ」タブを開く" },
+      body: {
+        th: "แท็บอัตราค่าวิศวกรรมขึ้นเฉพาะผู้บริหารที่ดูอัตราได้",
+        en: "The Engineering rates tab shows only for managers who may see the rates.",
+        jp: "技術単価タブは単価を閲覧できる管理者にのみ表示されます。",
+      },
+    },
+    {
+      target: "labor.search",
+      action: "next",
+      view: "labor-packages",
+      title: { th: "ค้นหา", en: "Search", jp: "検索" },
+      body: { th: "พิมพ์ชื่อ รหัส หรือกิจกรรมในชุด", en: "Type a name, a code or an activity of the package.", jp: "名称・コード・パッケージ内の作業を入力します。" },
+    },
+    {
+      target: "labor.status",
+      action: "next",
+      view: "labor-packages",
+      title: { th: "สถานะ", en: "Status", jp: "状態" },
+      body: {
+        th: "พร้อมใช้งานคือชุดที่เลือกใน Estimate ได้ ฉบับร่างต้องมีคนเผยแพร่ก่อน",
+        en: "Ready to use is what an estimate can pick; a draft has to be published first.",
+        jp: "「使用可」は見積で選べるパッケージです。下書きは先に公開が必要です。",
+      },
+    },
+    {
+      target: "labor.list",
+      action: "next",
+      view: "labor-packages",
+      title: { th: "เปิดชุดค่าแรง", en: "Open a package", jp: "パッケージを開く" },
+      body: {
+        th: "กดชื่อชุดเพื่อดูกิจกรรม จำนวนคน และคน-วัน แก้ฉบับร่างหรือคัดลอกเป็นชุดใหม่ได้ในหน้าต่างนั้น กด 'จบบทสอน' เมื่อดูเสร็จ",
+        en: "Press a package's name to see its activities, people and person-days; a draft is edited, or a package copied, in that window. Press Finish when done.",
+        jp: "パッケージ名を押すと作業・人数・人日が表示され、その画面で下書きの編集や複製ができます。終わったら「完了」を押します。",
       },
     },
   ],
@@ -4377,7 +4466,6 @@ export const NO_GUIDE: Readonly<Record<string, string>> = {
   "summary-reports": "Read-only report analytics.",
   customers: "Master data kept by admins; staff with CRM use the CRM customer screens.",
   "schedule-templates": "Master schedules kept by planners; used from project-create.",
-  "labor-packages": "Labour packages are saved and applied from the estimate's labour tab (estimate-create).",
   rates: "Labour rate master kept by estimating leads.",
   audit: "Admin-only audit log.",
   settings: "Admin-only settings.",
@@ -5819,6 +5907,7 @@ export const GUIDES: readonly Guide[] = [
   PRICE_LIBRARY,
   SUPPLIER_PRICE_FOLLOWUP,
   MODULE_TEMPLATE_CREATE,
+  LABOR_PACKAGE_FIND,
   PROJECT_CREATE,
   PROJECT_DELETE,
   PROJECT_COST,
