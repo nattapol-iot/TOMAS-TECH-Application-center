@@ -1485,6 +1485,8 @@ export const DICTIONARY: Record<string, Entry> = {
   "All statuses": { th: "ทุกสถานะ", jp: "すべての状態" },
   "Knowledge Hub": { th: "ศูนย์ความรู้", jp: "ナレッジハブ" },
   "Module Templates": { th: "แม่แบบโมดูล", jp: "モジュールテンプレート" },
+  // The menu entry of module templates, labour packages and engineering rates as one tabbed screen (2026-12-09).
+  "Templates & labor": { th: "แม่แบบและค่าแรง", jp: "テンプレートと工数" },
   "Site Visits": { th: "งานเข้าหน้างาน", jp: "現場訪問" },
   "Document locale": { th: "ภาษาเอกสาร", jp: "文書の言語" },
   "DOCUMENTS & SIGNING": { th: "เอกสารและการลงนาม", jp: "文書・署名" },

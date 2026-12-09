@@ -49,6 +49,8 @@ const textOf = (n) => (Array.isArray(n) ? n.map(textOf).join(" ") : typeof n ===
    show by the rules below (pinned against the kit file in the last test), so the page's state and permissions are read
    from the props it hands the part. */
 const detail = (tree) => find(tree, (n) => n.type === "KitLaborPackageDetail");
+/* The menu screen's list is the Module Templates table on @tomas-tc/ui since 2026-12-09 (EstimatingLibraryPages LaborPackageListView). */
+const list = (tree) => find(tree, (n) => n.type === "KitLaborPackageList");
 const kitButton = (tree, label) => {
   const d = detail(tree);
   if (!d) return undefined;
@@ -64,7 +66,7 @@ const kitButton = (tree, label) => {
 };
 const button = (tree, label) => find(tree, (n) => n.type === "button" && textOf(n).trim() === label) ?? kitButton(tree, label);
 
-function harness({ status = "Active", permissions = ["estimate.write", "master.write"], lang = "EN", empty = false } = {}) {
+function harness({ status = "Active", permissions = ["estimate.write", "master.write"], lang = "EN", empty = false, embedded = false } = {}) {
   const state = [],
     effects = [],
     timers = new Map(),
@@ -79,7 +81,7 @@ function harness({ status = "Active", permissions = ["estimate.write", "master.w
     return state[i].value;
   };
   const react = {
-    lazy: () => "KitLaborPackageDetail",
+    lazy: (load) => (String(load).includes("LaborPackageListView") ? "KitLaborPackageList" : "KitLaborPackageDetail"),
     Suspense: "Suspense",
     useState(initial) {
       const i = cursor++;
@@ -154,13 +156,19 @@ function harness({ status = "Active", permissions = ["estimate.write", "master.w
   };
   const render = () => {
     cursor = 0;
-    tree = exports.LaborPackageMaster({ bootstrap: { permissions } });
+    tree = exports.LaborPackageMaster(embedded ? { bootstrap: { permissions }, onClose: () => {} } : { bootstrap: { permissions } });
     return tree;
   };
-  return {
+  const harnessApi = {
     calls,
     render,
     tree: () => tree,
+    /** The menu screen opens a package from its table, into a dialog. */
+    async open() {
+      await harnessApi.flush();
+      list(tree).props.onOpen(7);
+      return harnessApi.flush();
+    },
     async flush() {
       for (let i = 0; i < 6; i++) {
         render();
@@ -177,10 +185,11 @@ function harness({ status = "Active", permissions = ["estimate.write", "master.w
       globalThis.window = previous;
     },
   };
+  return harnessApi;
 }
 
-test("first package opens automatically with name-first cards and a read-only published view", async () => {
-  const h = harness();
+test("inside an estimate the first package opens beside the list with a read-only published view", async () => {
+  const h = harness({ embedded: true });
   try {
     const tree = await h.flush();
     assert.equal(detail(tree)?.props.title, "Software development");
@@ -195,10 +204,26 @@ test("first package opens automatically with name-first cards and a read-only pu
     h.cleanup();
   }
 });
+test("the menu screen lists packages in a table and opens one in a dialog", async () => {
+  const h = harness();
+  try {
+    let tree = await h.flush();
+    assert.equal(detail(tree), undefined, "nothing opens before a click");
+    assert.equal(list(tree).props.items.length, 1);
+    assert.equal(list(tree).props.canInstall, true);
+    tree = await h.open();
+    const dialog = find(tree, (n) => n.type === "Modal");
+    assert.equal(dialog?.props.title, "Software development");
+    assert.equal(detail(dialog)?.props.title, "Software development");
+    assert.ok(button(tree, "Create draft copy"));
+  } finally {
+    h.cleanup();
+  }
+});
 test("draft saves preserve concurrency token, rate defaults and publish authorization", async () => {
   const h = harness({ status: "Draft", permissions: ["estimate.write"] });
   try {
-    let tree = await h.flush();
+    let tree = await h.open();
     assert.equal(button(tree, "Publish for team"), undefined);
     button(tree, "Save draft").props.onClick();
     await h.flush();
@@ -214,7 +239,7 @@ test("draft saves preserve concurrency token, rate defaults and publish authoriz
 test("copy creates a new draft and does not update the published original", async () => {
   const h = harness();
   try {
-    button(await h.flush(), "Create draft copy").props.onClick();
+    button(await h.open(), "Create draft copy").props.onClick();
     const tree = await h.flush();
     assert.equal(button(tree, "Publish for team"), undefined);
     button(tree, "Save draft").props.onClick();
@@ -232,9 +257,10 @@ test("copy creates a new draft and does not update the published original", asyn
 test("view-only users cannot copy, save or publish and status filters reach the list API", async () => {
   const h = harness({ permissions: [] });
   try {
-    let tree = await h.flush();
+    let tree = await h.open();
     for (const name of ["Create draft copy", "Save draft", "Publish for team"]) assert.equal(button(tree, name), undefined);
-    button(tree, "Draft").props.onClick();
+    assert.equal(list(tree).props.canInstall, false);
+    list(tree).props.onStatus("Draft");
     await h.flush();
     assert.equal(h.calls.filter((c) => c[0] === "list").at(-1)[1].status, "Draft");
   } finally {
@@ -245,7 +271,10 @@ test("empty library gives creation guidance and localized copy is complete", asy
   const h = harness({ empty: true, lang: "TH" });
   try {
     const tree = await h.flush();
-    assert.ok(find(tree, (n) => n.type === "EmptyState" && n.props.title === "ยังไม่มีชุดค่าแรง"));
+    assert.equal(list(tree).props.total, 0);
+    assert.deepEqual(list(tree).props.items, []);
+    const kit = readFileSync(new URL("../app/system/tomas-ui/EstimatingLibraryPages.tsx", import.meta.url), "utf8");
+    assert.match(kit, /"ยังไม่มีชุดค่าแรง", "No labor packages yet", "工数パッケージはまだありません"/);
     for (const row of Object.values(LABOR_PACKAGE_COPY)) {
       assert.ok(row.th);
       assert.ok(row.jp);
@@ -258,7 +287,7 @@ test("empty library gives creation guidance and localized copy is complete", asy
 test("publish is available only to authorized draft editors and saves Active with rowVersion", async () => {
   const h = harness({ status: "Draft" });
   try {
-    button(await h.flush(), "Publish for team").props.onClick();
+    button(await h.open(), "Publish for team").props.onClick();
     await h.flush();
     const call = h.calls.find((c) => c[0] === "update");
     assert.equal(call[2].status, "Active");
@@ -272,8 +301,7 @@ test("authorized master editor can install the idempotent standard library", asy
   const h = harness();
   try {
     let tree = await h.flush();
-    const page = find(tree, (n) => n.type === "PageHeader");
-    button(page.props.actions, "Install standard library").props.onClick();
+    list(tree).props.onInstall();
     tree = await h.flush();
     assert.equal(h.calls.filter((c) => c[0] === "install").length, 0);
     button(tree, "Install 19 masters").props.onClick();
@@ -288,7 +316,7 @@ test("authorized master editor can install the idempotent standard library", asy
 test("declining copy cancellation preserves unsaved copy", async () => {
   const h = harness();
   try {
-    button(await h.flush(), "Create draft copy").props.onClick();
+    button(await h.open(), "Create draft copy").props.onClick();
     const tree = await h.flush();
     globalThis.window.confirm = () => false;
     button(tree, "Cancel copy").props.onClick();

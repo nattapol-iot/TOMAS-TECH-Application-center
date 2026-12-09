@@ -108,7 +108,8 @@ test("production workspace exposes API-backed menus with Inquiry as the intake e
     "Employees",
     "Site Visit Reference Data",
     "Master Schedule",
-    "Module Templates",
+    // Module templates, labour packages and rates are one tabbed screen (2026-12-09); the tabs keep their own labels.
+    "Templates & labor",
     "Labor Packages",
     "Engineering rates",
     "User Accounts & Permissions",
