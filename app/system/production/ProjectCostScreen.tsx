@@ -1,39 +1,27 @@
 "use client";
-/* Projects > Cost (owner request 2026-11-21, for Leaders and above): one row per project with what its Estimate cost
-   gave and what the work has taken - Hardware and Outsource against the purchase requests (THB), People against the
-   plan in hours of work (owner 2026-11-23: no money for people), in all and by labor discipline (Electrical,
-   Mechanical, Software, Installation). Read-only.
-   The project number opens the breakdown in a dialog, so the list stays in place.
+/* A project's Cost tab (owner request 2026-11-21, for Leaders and above): what its Estimate cost gave and what the
+   work has taken - Hardware and Outsource against the purchase requests (THB), People against the plan in hours of
+   work (owner 2026-11-23: no money for people), in all and by labor discipline (Electrical, Mechanical, Software,
+   Installation). Read-only. The all-projects list was removed (owner 2026-12-09): the project list marks the projects
+   over or near budget instead (CoreScreens.tsx budgetFlags).
    Pegasus look (pegasus-design DESIGN.md 0.2 dialogs over navigation, 0.3 lists, C.2 summary bar, C.4 meter,
    D.5 badge, D.7 data table) through the app's own components under .pg-skin. The API side is
    backend-node/src/project-cost.ts; the shapes and the sums are in project-cost-model.ts. */
 
-import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { CostCell, CostView } from "../tomas-ui/ProjectCostView";
-import { apiRequest, type BootstrapData } from "../api-client";
+import { apiRequest } from "../api-client";
 import { useT } from "../i18n";
-import { Badge, EmptyState, FilterChips, Icon, Modal, Pagination, Panel, SearchInput, TablePageSize, toneOf, type FilterItem, type Tone, LoadingBlock } from "../ui";
-import { flagLink, numberLink, optionalChoiceLink, placeId, textLink, useLinkedState, useScreenPlace } from "../screen-link";
+import { Badge, Icon, toneOf, LoadingBlock } from "../ui";
 import {
-  BUDGET_STATES,
-  DEFAULT_COST_SORT,
-  LABOR_DISCIPLINES,
   budgetLeft,
   budgetShare,
   budgetState,
   costTotals,
   budgeted,
-  laborOf,
   laborState,
-  matchesCostSearch,
-  nextCostSort,
-  projectBudgetStates,
   shortAmount,
-  sortCostItems,
-  stateCounts,
   type BudgetState,
-  type CostSort,
-  type CostSortKey,
   type LaborDiscipline,
   type LaborFigures,
   type Unbudgeted,
@@ -45,11 +33,6 @@ import {
 import "./pegasus-skin.css";
 import "./project-cost.css";
 
-type Props = { bootstrap: BootstrapData; openProjectSchedule?: (id: number) => void };
-
-const STATE_TONE: Record<BudgetState, Tone> = { over: "red", near: "amber", within: "green", none: "slate" };
-const STATE_LINK = optionalChoiceLink(BUDGET_STATES);
-const DISCIPLINE_LINK = optionalChoiceLink(LABOR_DISCIPLINES);
 /* Numbers read the same in every language: right-aligned, tabular, en-US grouping (DESIGN.md E.1). */
 const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const exact = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -89,90 +72,6 @@ function Meter({
   );
 }
 
-/** "used / budget" over its bar, with what is left (or how far over) underneath: one group of a project in one cell. */
-function UseCell({
-  budget,
-  used,
-  marker,
-  label,
-  format,
-  unit,
-  notes = [],
-}: {
-  budget: number | null;
-  used: number | null;
-  marker?: number | null | undefined;
-  label: string;
-  format: (value: number | null) => string;
-  unit?: string;
-  notes?: ReactNode[];
-}) {
-  const t = useT();
-  const left = budgetLeft(budget, used),
-    state = budgetState(budget, used),
-    share = budget !== null && used !== null && budget > 0 ? Math.round((used / budget) * 100) : null;
-  if (budget === null && used === null) return <span className="pc-none">{DASH}</span>;
-  const parts: ReactNode[] = [
-    share !== null ? `${share}% ${t("Cost.ofBudget")}` : null,
-    left !== null && budget !== null && budget > 0 ? (
-      <span className={left < 0 ? "pc-over" : undefined}>
-        {t(left < 0 ? "Cost.over" : "Cost.left")} {format(Math.abs(left))}
-      </span>
-    ) : null,
-    ...notes,
-  ].filter((part) => part !== null && part !== false && part !== undefined);
-  return (
-    <div className={`pc-use ${state}`}>
-      <div className="pc-use-figures">
-        <strong>{format(used)}</strong>
-        <span>
-          / {budget === null ? t("Cost.noBudget") : format(budget)}
-          {unit ? ` ${unit}` : ""}
-        </span>
-      </div>
-      <Meter budget={budget} used={used} marker={marker} label={label} />
-      {parts.length ? (
-        <small>
-          {parts.map((part, index) => (
-            <Fragment key={index}>
-              {index ? " · " : null}
-              {part}
-            </Fragment>
-          ))}
-        </small>
-      ) : null}
-    </div>
-  );
-}
-
-function SortHeader({
-  column,
-  label,
-  sort,
-  onSort,
-  className,
-  suffix,
-}: {
-  column: CostSortKey;
-  label: string;
-  sort: CostSort;
-  onSort: (key: CostSortKey) => void;
-  className?: string;
-  suffix?: string | undefined;
-}) {
-  const t = useT();
-  const active = sort.key === column;
-  return (
-    <th className={className} aria-sort={active ? (sort.descending ? "descending" : "ascending") : "none"}>
-      <button type="button" className={`th-sort${active ? " active" : ""}`} title={t("Cost.sortBy")} onClick={() => onSort(column)}>
-        {t(label)}
-        {suffix ? ` · ${suffix}` : null}
-        <Icon name="chevronDown" className={active ? (sort.descending ? "desc" : "asc") : "idle"} />
-      </button>
-    </th>
-  );
-}
-
 /** One cell of the totals bar (C.2): label with a hint on the right, the headline figure short with the exact value on hover. */
 function TotalCell({
   label,
@@ -204,7 +103,13 @@ function TotalCell({
 }
 
 const shortMoney = (value: number | null) => (value === null ? DASH : shortAmount(value));
-const sharePercent = (budget: number | null, used: number | null) => (budget !== null && used !== null && budget > 0 ? `${Math.round((used / budget) * 100)}%` : undefined);
+/* Past ten times its budget a percentage says nothing more (an Estimate with 8 hours against a 13,552-hour plan read
+   169400%): the figures beside it carry the size. */
+const sharePercent = (budget: number | null, used: number | null) => {
+  if (budget === null || used === null || budget <= 0) return undefined;
+  const percent = Math.round((used / budget) * 100);
+  return percent > 999 ? ">999%" : `${percent}%`;
+};
 
 /** Totals of the rows on show for what is bought: requested / budget, with what is ordered. People have their own bar below (LaborBar). */
 function TotalsBar({ items, guide, single }: { items: ProjectCostItem[]; guide?: string; /** One project's own bar: no count of projects. */ single?: boolean }) {
@@ -312,344 +217,6 @@ function LaborBar({
   );
 }
 
-export function ProjectCostScreen({ bootstrap, openProjectSchedule }: Props) {
-  const t = useT();
-  const [data, setData] = useState<ProjectCostOverview | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  // The filters are on the screen's link under their own names, so the Overview tab's filters are not changed by these.
-  const [search, setSearch] = useLinkedState("costq", "", textLink, { remember: false });
-  const [state, setState] = useLinkedState<BudgetState | null>("coststate", null, STATE_LINK);
-  const [includeClosed, setIncludeClosed] = useLinkedState("costclosed", false, flagLink);
-  const [pageSize, setPageSize] = useLinkedState("costrows", 25, numberLink);
-  // The labor discipline the People columns show; null is all labor.
-  const [discipline, setDiscipline] = useLinkedState<LaborDiscipline | null>("costlabor", null, DISCIPLINE_LINK);
-  const [sort, setSort] = useState<CostSort>(DEFAULT_COST_SORT);
-  const [page, setPage] = useState(1);
-  const [opened, place] = useScreenPlace();
-  const [detailId, setDetailId] = useState<number | null>(() => (opened[0] === "cost" ? placeId(opened, 1) : null));
-  // Only the newest request may land: toggling "Show closed" twice must not show the older answer.
-  const latest = useRef(0);
-  const load = useCallback(async () => {
-    const request = ++latest.current;
-    setLoading(true);
-    setError("");
-    try {
-      const answer = await apiRequest<ProjectCostOverview>(`/api/v1/projects/cost-overview${includeClosed ? "?includeClosed=1" : ""}`);
-      if (request === latest.current) setData(answer);
-    } catch (failure) {
-      if (request === latest.current) setError(toError(failure));
-    } finally {
-      if (request === latest.current) setLoading(false);
-    }
-  }, [includeClosed]);
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void load();
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [load]);
-
-  const items = useMemo(() => data?.items ?? [], [data]);
-  const searched = useMemo(() => items.filter((item) => matchesCostSearch(item, search)), [items, search]);
-  const counts = useMemo(() => stateCounts(searched, discipline), [searched, discipline]);
-  const shown = useMemo(
-    () => sortCostItems(state === null ? searched : searched.filter((item) => projectBudgetStates(item, discipline).worst === state), sort, discipline),
-    [searched, state, sort, discipline],
-  );
-  const pageCount = Math.max(1, Math.ceil(shown.length / pageSize)),
-    currentPage = Math.min(page, pageCount);
-  const paged = shown.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const chips: FilterItem[] = BUDGET_STATES.map((key) => ({ key, label: `Cost.state.${key}`, value: counts[key], tone: STATE_TONE[key] }));
-  const filtered = search.trim() !== "" || state !== null;
-  const open = (id: number | null) => {
-    setDetailId(id);
-    place(id === null ? ["cost"] : ["cost", id]);
-  };
-  const access = data?.access ?? { budget: false, purchases: false, laborMoney: false };
-  const changeSort = (key: CostSortKey) => {
-    setSort(nextCostSort(sort, key));
-    setPage(1);
-  };
-
-  return (
-    <div className="pg-skin pc">
-      <header className="page-header">
-        <div>
-          <h1>{t("Cost.title")}</h1>
-          <p className="page-sub">{t("Cost.subtitle")}</p>
-        </div>
-        <div className="page-actions">
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={includeClosed}
-              onChange={(event) => {
-                setIncludeClosed(event.target.checked);
-                setPage(1);
-              }}
-            />
-            <span>{t("Cost.showClosed")}</span>
-          </label>
-          <button
-            className="btn default"
-            type="button"
-            disabled={loading}
-            onClick={() => {
-              void load();
-            }}
-          >
-            <Icon name="refresh" />
-            {t("Refresh")}
-          </button>
-        </div>
-      </header>
-      {error ? (
-        <div className="callout danger" role="alert">
-          <Icon name="alertTriangle" />
-          <span>
-            <strong>{t("Could not load")}</strong> {error}
-          </span>
-          <button
-            className="btn ghost sm"
-            type="button"
-            onClick={() => {
-              void load();
-            }}
-          >
-            <Icon name="refresh" />
-            {t("Try again")}
-          </button>
-        </div>
-      ) : null}
-      {data ? (
-        <>
-          <TotalsBar items={shown} guide="cost.totals" />
-          <LaborBar
-            items={shown}
-            access={access}
-            active={discipline}
-            onPick={(key) => {
-              setDiscipline(key);
-              setPage(1);
-            }}
-            guide="cost.labor"
-          />
-        </>
-      ) : loading ? (
-        <div className="pc-skeleton pc-skeleton-bar" aria-hidden="true" />
-      ) : null}
-      <div className="toolbar pc-toolbar">
-        <div data-guide="cost.filter">
-          <FilterChips
-            items={chips}
-            active={state}
-            onPick={(key) => {
-              setState(key as BudgetState | null);
-              setPage(1);
-            }}
-            label="Cost.stateFilter"
-          />
-        </div>
-        <span className="pc-spacer" />
-        <SearchInput
-          value={search}
-          onChange={(value) => {
-            setSearch(value);
-            setPage(1);
-          }}
-          placeholder="Cost.search"
-          guide="cost.search"
-        />
-      </div>
-      <Panel flush guide="cost.table">
-        {!data ? (
-          loading ? (
-            <div className="pc-skeleton pc-skeleton-table" role="status" aria-label={t("Cost.loading")} />
-          ) : null
-        ) : !items.length ? (
-          <EmptyState icon="folder" title="Cost.empty" message="Cost.emptyHint" />
-        ) : (
-          <>
-            <div className="table-wrap">
-              <table className="pc-table">
-                <thead>
-                  <tr>
-                    <SortHeader column="number" label="Cost.colProject" sort={sort} onSort={changeSort} />
-                    <SortHeader column="state" label="Cost.colStatus" sort={sort} onSort={changeSort} />
-                    <th>{t("Cost.colManager")}</th>
-                    <SortHeader column="hardware" label="Cost.colHardware" sort={sort} onSort={changeSort} className="pc-col-use" />
-                    <SortHeader column="outsource" label="Cost.colOutsource" sort={sort} onSort={changeSort} className="pc-col-use" />
-                    <SortHeader column="labor" label="Cost.colPeople" sort={sort} onSort={changeSort} className="pc-col-use" suffix={discipline ? t(`Cost.discipline.${discipline}`) : undefined} />
-                    {access.laborMoney ? (
-                      <th className="num">
-                        {t("Cost.colPeopleCost")}
-                        {discipline ? ` · ${t(`Cost.discipline.${discipline}`)}` : null}
-                      </th>
-                    ) : null}
-                  </tr>
-                </thead>
-                <tbody>
-                  {paged.map((item) => {
-                    const states = projectBudgetStates(item, discipline),
-                      people = laborOf(item.labor, discipline);
-                    return (
-                      <tr key={item.id}>
-                        <td className="pc-project">
-                          <button type="button" className="pg-doclink" data-guide="cost.open" onClick={() => open(item.id)}>
-                            {item.number}
-                          </button>
-                          <small title={item.name}>{item.name}</small>
-                          <small>{item.customerName}</small>
-                        </td>
-                        <td>
-                          <Badge tone={toneOf(item.status)}>{item.status}</Badge>
-                          {states.worst === "over" || states.worst === "near" ? (
-                            <span className="pc-state">
-                              <Badge tone={STATE_TONE[states.worst]}>{`Cost.state.${states.worst}`}</Badge>
-                            </span>
-                          ) : null}
-                        </td>
-                        <td>{item.managerName}</td>
-                        <td className="pc-col-use">
-                          <UseCell
-                            budget={item.hardware.budget}
-                            used={item.hardware.requested}
-                            label={t("Cost.hardware")}
-                            format={money}
-                            notes={[
-                              item.hardware.ordered ? (
-                                <>
-                                  {t("Cost.ordered")} {money(item.hardware.ordered)}
-                                </>
-                              ) : null,
-                            ]}
-                          />
-                        </td>
-                        <td className="pc-col-use">
-                          <UseCell
-                            budget={item.outsource.budget}
-                            used={item.outsource.requested}
-                            label={t("Cost.outsource")}
-                            format={money}
-                            notes={[
-                              item.outsource.ordered ? (
-                                <>
-                                  {t("Cost.ordered")} {money(item.outsource.ordered)}
-                                </>
-                              ) : null,
-                            ]}
-                          />
-                        </td>
-                        <td className="pc-col-use">
-                          <UseCell
-                            budget={people.budgetManDays}
-                            used={people.plannedManDays}
-                            marker={people.toDateManDays}
-                            label={t("Cost.people")}
-                            format={hours}
-                            notes={[
-                              people.toDateManDays !== null ? (
-                                <span title={t("Cost.toDateHint")}>
-                                  {t("Cost.toDate")} {hours(people.toDateManDays)}
-                                </span>
-                              ) : null,
-                              <span key="actual" className="pc-actual" title={`${t("Cost.actualHint")} ${t("Cost.forecastHint")}`}>
-                                {t("Cost.actual")} {hours(people.actualManDays)} · {t("Cost.forecast")} {hours(people.forecastManDays)}
-                              </span>,
-                              discipline === null && item.labor.unplannedRows ? (
-                                <span className="pc-warn" title={t("Cost.unplanned")}>
-                                  <Icon name="alertTriangle" />
-                                  {whole.format(item.labor.unplannedRows)}
-                                </span>
-                              ) : null,
-                            ]}
-                          />
-                        </td>
-                        {access.laborMoney ? (
-                          <td className="num">
-                            {money(people.plannedCost)}
-                            {people.budgetCost !== null ? <small>/ {money(people.budgetCost)}</small> : null}
-                            {people.toDateCost !== null ? (
-                              <small title={t("Cost.toDateHint")}>
-                                {t("Cost.toDate")} {money(people.toDateCost)}
-                              </small>
-                            ) : null}
-                            {people.actualCost !== null ? (
-                              <small className="pc-actual" title={t("Cost.actualHint")}>
-                                {t("Cost.actual")} {money(people.actualCost)}
-                              </small>
-                            ) : null}
-                            {people.forecastCost !== null ? (
-                              <small className="pc-actual" title={t("Cost.forecastHint")}>
-                                {t("Cost.forecast")} {money(people.forecastCost)}
-                              </small>
-                            ) : null}
-                          </td>
-                        ) : null}
-                      </tr>
-                    );
-                  })}
-                  {!paged.length ? (
-                    <tr>
-                      <td colSpan={access.laborMoney ? 7 : 6} className="pc-nomatch">
-                        {t("Cost.noMatch")}
-                        {filtered ? (
-                          <>
-                            {" "}
-                            <button
-                              type="button"
-                              className="pg-doclink"
-                              onClick={() => {
-                                setSearch("");
-                                setState(null);
-                                setPage(1);
-                              }}
-                            >
-                              {t("Cost.clearFilters")}
-                            </button>
-                          </>
-                        ) : null}
-                      </td>
-                    </tr>
-                  ) : null}
-                </tbody>
-              </table>
-            </div>
-            <div className="pc-foot">
-              <TablePageSize
-                value={pageSize}
-                onChange={(value) => {
-                  setPageSize(value);
-                  setPage(1);
-                }}
-              />
-              {shown.length > pageSize ? (
-                <Pagination
-                  page={currentPage}
-                  pageCount={pageCount}
-                  from={(currentPage - 1) * pageSize + 1}
-                  to={Math.min(currentPage * pageSize, shown.length)}
-                  total={shown.length}
-                  onPage={setPage}
-                />
-              ) : null}
-            </div>
-          </>
-        )}
-      </Panel>
-      {detailId !== null ? (
-        <ProjectCostDialog
-          projectId={detailId}
-          canOpenPlan={Boolean(openProjectSchedule) && bootstrap.permissions.includes("schedule.read")}
-          onOpenPlan={() => openProjectSchedule?.(detailId)}
-          onClose={() => open(null)}
-        />
-      ) : null}
-    </div>
-  );
-}
-
 /** One project's cost detail: fetched once per project, and fetched again on Retry. */
 function useProjectCostDetail(projectId: number) {
   const [detail, setDetail] = useState<ProjectCostDetail | null>(null);
@@ -672,36 +239,6 @@ function useProjectCostDetail(projectId: number) {
     };
   }, [projectId, attempt]);
   return { detail, error, setError, retry: () => setAttempt((value) => value + 1) };
-}
-
-/** One project's breakdown: bought cost by Module with its purchase requests, labor by discipline (budget against plan) and by the plan's top rows. */
-function ProjectCostDialog({ projectId, canOpenPlan, onOpenPlan, onClose }: { projectId: number; canOpenPlan: boolean; onOpenPlan: () => void; onClose: () => void }) {
-  const t = useT();
-  const cost = useProjectCostDetail(projectId);
-  const project = cost.detail?.project;
-  return (
-    <Modal
-      title={project ? `${project.number} · ${project.name}` : "Cost.title"}
-      subtitle={project ? project.customerName : "Cost.loading"}
-      size="lg"
-      onClose={onClose}
-      footer={
-        <>
-          <button className="btn ghost" type="button" onClick={onClose}>
-            {t("Close")}
-          </button>
-          {canOpenPlan ? (
-            <button className="btn primary" type="button" data-guide="cost.openPlan" onClick={onOpenPlan}>
-              <Icon name="calendar" />
-              {t("Cost.openPlan")}
-            </button>
-          ) : null}
-        </>
-      }
-    >
-      <ProjectCostBody {...cost} />
-    </Modal>
-  );
 }
 
 /** Task doc 5.2: the same breakdown on the project page's Cost tab. */
@@ -737,6 +274,8 @@ function ProjectCostPage(cost: ReturnType<typeof useProjectCostDetail>) {
   const days = (value: number | null) => (value === null ? DASH : `${Math.round(value * 10) / 10}`);
   const bought = (item: PurchaseCost) => (item.requested === null ? DASH : `${shortAmount(item.requested)}${item.budget ? ` / ${shortAmount(item.budget)}` : ""}`);
   const over = (used: number | null, budget: number | null) => used !== null && budget !== null && budget > 0 && used > budget;
+  // An Estimate with no labor hours has nothing to set the people against: say so, not "0 / -" (owner 2026-12-09).
+  const noHoursBudget = !labor.budgetManDays;
   const cells: CostCell[] = [
     {
       key: "hardware",
@@ -757,17 +296,20 @@ function ProjectCostPage(cost: ReturnType<typeof useProjectCostDetail>) {
     {
       key: "actual",
       label: t("Cost.cellActual"),
-      value: `${days(labor.actualManDays)} / ${days(labor.budgetManDays)}`,
-      note: t("Cost.cellManDays"),
+      value: noHoursBudget ? days(labor.actualManDays) : `${days(labor.actualManDays)} / ${days(labor.budgetManDays)}`,
+      note: t(noHoursBudget ? "Cost.noHoursBudget" : "Cost.cellManDays"),
       view: "people",
       ...(over(labor.actualManDays, labor.budgetManDays) ? { tone: "red" as const } : {}),
     },
     {
       key: "forecast",
       label: t("Cost.cellForecast"),
-      value: `${days(labor.forecastManDays)} / ${days(labor.budgetManDays)}`,
+      value: noHoursBudget ? days(labor.forecastManDays) : `${days(labor.forecastManDays)} / ${days(labor.budgetManDays)}`,
       // Hours planned to date that nobody has confirmed: the forecast cannot see them, so the cell says so.
-      note: unconfirmedToDate(labor) >= 1 / HOURS_PER_MAN_DAY ? t("Cost.forecastUnconfirmed").replace("{hours}", hours(unconfirmedToDate(labor))) : t("Cost.cellManDays"),
+      note:
+        unconfirmedToDate(labor) >= 1 / HOURS_PER_MAN_DAY
+          ? t("Cost.forecastUnconfirmed").replace("{hours}", hours(unconfirmedToDate(labor)))
+          : t(noHoursBudget ? "Cost.noHoursBudget" : "Cost.cellManDays"),
       view: "overview",
       ...(over(labor.forecastManDays, labor.budgetManDays) || unconfirmedToDate(labor) >= 1 / HOURS_PER_MAN_DAY ? { tone: "amber" as const } : {}),
     },

@@ -110,6 +110,7 @@ import {
 } from "./ProjectPlanFields";
 import { ProductionCustomers, ProductionEngineeringRates } from "./AdminAnalyticsScreens";
 import { ProjectCostPanel } from "./ProjectCostScreen";
+import { budgetFlags, type ProjectCostOverview } from "../../../backend-node/src/project-cost-model";
 import { PROJECT_DOCUMENT_FOLDERS } from "../../../lib/project-documents";
 import { ErpMasterPanel } from "./ErpMasterPanel";
 import { PegasusScreen } from "./PegasusScreen";
@@ -892,6 +893,17 @@ const PORTFOLIO_SORT_LABEL: Record<PortfolioSortKey, string> = {
 const PORTFOLIO_MODE_LINK = choiceLink(["list", "timeline"] as const);
 const PORTFOLIO_HEALTH_LINK = optionalChoiceLink(PORTFOLIO_HEALTH_ORDER);
 const PORTFOLIO_CHIP_LINK = optionalChoiceLink(PORTFOLIO_CHIPS);
+/*
+ * Budget on the project list (owner 2026-12-09): the all-projects cost page is gone; a Leader and above see which
+ * projects are over or near their budget here, as a chip that filters and a badge on the row that opens the project's
+ * own Cost tab. A project counts by the worst of hardware, outsource and people (project-cost-model.ts).
+ */
+const BUDGET_FLAGS = ["over", "near"] as const;
+type BudgetFlag = (typeof BUDGET_FLAGS)[number];
+const BUDGET_FLAG_LINK = optionalChoiceLink(BUDGET_FLAGS);
+const BUDGET_FLAG_TONE: Record<BudgetFlag, Tone> = { over: "red", near: "amber" };
+const BUDGET_FLAG_GUIDE: Record<BudgetFlag, { guide: string }> = { over: { guide: "project.budget.over" }, near: { guide: "project.budget.near" } };
+const budgetChip = (flag: BudgetFlag) => `budget-${flag}`;
 const PORTFOLIO_STATUS_LINK = choiceLink(PROJECT_STAGE_FILTERS);
 
 // The list on @tomas-tc/ui (owner 2026-11-25), loaded with the screen so the kit stays out of the first load.
@@ -907,12 +919,15 @@ export function ProductionProjects({
   openProjectPage,
   openCreatePage,
   openCeoSummary,
+  seesCost = false,
   initialMode,
 }: CommonProps & {
   teamTestMode: boolean;
   openProjectSchedule?: (id: number, taskId?: number) => void;
-  /** Task doc 5.2: a project's own page; V2 opens it from the number and the name. */
-  openProjectPage?: (projectNo: string) => void;
+  /** Task doc 5.2: a project's own page; V2 opens it from the number and the name, the budget badge on its Cost tab. */
+  openProjectPage?: (projectNo: string, tab?: ProjectPageTab) => void;
+  /** Leaders and above (canViewProjectCost): the list marks and filters projects over or near their budget. */
+  seesCost?: boolean;
   /** Task doc 5.4: Create project as a page; V2 opens it instead of the dialog. */
   openCreatePage?: () => void;
   /** Task doc 6.3: the CEO cost summary, for Leaders and above. */
@@ -938,6 +953,7 @@ export function ProductionProjects({
   const [includeClosed, setIncludeClosed] = useLinkedState("closed", false, flagLink);
   const [health, setHealth] = useLinkedState<ProjectHealth | null>("health", null, PORTFOLIO_HEALTH_LINK);
   const [chip, setChip] = useLinkedState<PortfolioChip | null>("attention", null, PORTFOLIO_CHIP_LINK);
+  const [budgetFlag, setBudgetFlag] = useLinkedState<BudgetFlag | null>("budget", null, BUDGET_FLAG_LINK);
   const sortStorageKey = portfolioSortStorageKey(bootstrap.user.id);
   const [sort, setSort] = useState<PortfolioSort>(() => {
     try {
@@ -978,6 +994,22 @@ export function ProductionProjects({
     }, 0);
     return () => window.clearTimeout(timer);
   }, [load]);
+  // Each project's budget state, read with the list. A failure leaves the list as it was, without the marks.
+  const [budgetStates, setBudgetStates] = useState<Map<number, BudgetFlag> | null>(null);
+  useEffect(() => {
+    if (!seesCost || !overview?.loadedAt) return;
+    let cancelled = false;
+    void apiRequest<ProjectCostOverview>(`/api/v1/projects/cost-overview${includeClosed ? "?includeClosed=1" : ""}`)
+      .then((data) => {
+        if (!cancelled) setBudgetStates(budgetFlags(data.items));
+      })
+      .catch(() => {
+        if (!cancelled) setBudgetStates(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [seesCost, includeClosed, overview?.loadedAt]);
   // Day requests waiting for this user's answer across projects; answered from the plan, opened on the task.
   const canAnswer = bootstrap.permissions.includes("schedule.plan") && bootstrap.permissions.includes("schedule.read");
   const [pendingRequests, setPendingRequests] = useState<PendingDayRequest[]>([]);
@@ -1014,11 +1046,20 @@ export function ProductionProjects({
     [search, activeManagerId, activeTeam, mine, bootstrap.user.id, activeStatus, health, chip],
   );
   const view = useMemo(() => portfolioView(items, filters, overview?.loadedAt ?? 0), [items, filters, overview?.loadedAt]);
-  const sorted = useMemo(() => sortPortfolio(view.rows, sort), [view.rows, sort]);
+  // The budget chips count what every other filter leaves, the attention chip set aside, as those chips count theirs.
+  const budgetRows = useMemo(
+    () => (budgetStates ? (chip === null ? view.rows : portfolioView(items, { ...filters, chip: null }, overview?.loadedAt ?? 0).rows) : []),
+    [budgetStates, chip, view.rows, items, filters, overview?.loadedAt],
+  );
+  const activeBudgetFlag = budgetStates ? budgetFlag : null;
+  const sorted = useMemo(
+    () => sortPortfolio(activeBudgetFlag && budgetStates ? budgetRows.filter((row) => budgetStates.get(row.id) === activeBudgetFlag) : view.rows, sort),
+    [activeBudgetFlag, budgetStates, budgetRows, view.rows, sort],
+  );
   const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
   const currentPage = Math.max(1, Math.min(Math.floor(page), pageCount));
   const paged = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const filtered = filters.search !== "" || filters.managerId !== null || filters.team !== null || mine || filters.status !== null || health !== null || chip !== null;
+  const filtered = filters.search !== "" || filters.managerId !== null || filters.team !== null || mine || filters.status !== null || health !== null || chip !== null || activeBudgetFlag !== null;
   const clearFilters = () => {
     setSearch("");
     setManagerId(null);
@@ -1027,6 +1068,7 @@ export function ProductionProjects({
     setStatus("All status");
     setHealth(null);
     setChip(null);
+    setBudgetFlag(null);
     setPage(1);
   };
   const changeSort = (key: PortfolioSortKey) => {
@@ -1045,7 +1087,18 @@ export function ProductionProjects({
     value: view.healthCounts[value],
     tone: PROJECT_HEALTH_TONE[value],
   }));
-  const chipItems = PORTFOLIO_CHIPS.map((key) => ({ key, ...PORTFOLIO_CHIP_COPY[key], value: view.chipCounts[key] }));
+  const chipItems: { key: string; label: string; tone: Tone; value: number; guide?: string }[] = [
+    ...PORTFOLIO_CHIPS.map((key) => ({ key, ...PORTFOLIO_CHIP_COPY[key], value: view.chipCounts[key] })),
+    ...(budgetStates
+      ? BUDGET_FLAGS.map((flag) => ({
+          key: budgetChip(flag),
+          ...BUDGET_FLAG_GUIDE[flag],
+          label: `Cost.state.${flag}`,
+          tone: BUDGET_FLAG_TONE[flag],
+          value: budgetRows.filter((row) => budgetStates.get(row.id) === flag).length,
+        }))
+      : []),
+  ];
   // One step along the lifecycle, saved with the row's version so a stale row is refused, not overwritten.
   const saveStage = async (item: ProjectOverviewItem, next: string, actualDelivery?: string) => {
     setStageBusy(item.id);
@@ -1146,6 +1199,7 @@ export function ProductionProjects({
     const actual = Math.round(Number(item.progress) || 0);
     const planned = item.plannedProgress === null || item.plannedProgress === undefined ? null : Math.round(item.plannedProgress);
     const over = Boolean(item.budgetHours && (item.actualHours ?? 0) > item.budgetHours);
+    const budget = budgetStates?.get(item.id);
     return {
       id: item.id,
       number: item.number,
@@ -1169,6 +1223,14 @@ export function ProductionProjects({
         options: item.canChangeStatus && item.allowedStatuses.length ? item.allowedStatuses.map((value) => ({ value, label: uiText(value), onSelect: () => changeStage(item, value) })) : null,
       },
       health: { label: uiText(`ProjectHealth.${shown}`), tone: PROJECT_HEALTH_TONE[shown] },
+      budget: budget
+        ? {
+            label: uiText(`Cost.state.${budget}`),
+            tone: BUDGET_FLAG_TONE[budget] as KitTone,
+            title: uiText("Portfolio.budgetOpen"),
+            onOpen: openProjectPage ? () => openProjectPage(projectPageKey(item), "cost") : null,
+          }
+        : null,
       scheduleError: item.status !== "Closed" && item.scheduleError ? { label: uiText("Portfolio.scheduleError"), hint: uiText("Portfolio.scheduleErrorHint") } : null,
       pm: item.managerName,
       target: item.targetDelivery ? formatDate(item.targetDelivery) : "—",
@@ -1253,10 +1315,13 @@ export function ProductionProjects({
           }}
           chips={{
             label: uiText("Portfolio.attention"),
-            items: chipItems.map((item) => ({ key: item.key, label: uiText(item.label), value: item.value, tone: item.tone as KitTone })),
-            active: chip,
+            items: chipItems.map((item) => ({ key: item.key, label: uiText(item.label), value: item.value, tone: item.tone as KitTone, ...(item.guide ? { guide: item.guide } : {}) })),
+            active: activeBudgetFlag ? budgetChip(activeBudgetFlag) : chip,
             onPick: (key) => {
-              setChip(key as PortfolioChip | null);
+              // One chip at a time: a budget chip and an attention chip replace each other.
+              const flag = BUDGET_FLAGS.find((value) => budgetChip(value) === key) ?? null;
+              setBudgetFlag(flag);
+              setChip(flag ? null : (key as PortfolioChip | null));
               setPage(1);
             },
           }}

@@ -45,7 +45,7 @@ export type ProjectListHeadProps = {
   ceo: { label: string; onSelect: () => void } | null;
   create: { label: string; onSelect: () => void } | null;
   summary: { label: string; cells: { key: string | null; label: string; value: number; tone: KitTone; pressed: boolean }[]; onPick: (key: string | null) => void };
-  chips: { label: string; items: { key: string; label: string; value: number; tone: KitTone }[]; active: string | null; onPick: (key: string | null) => void };
+  chips: { label: string; items: { key: string; label: string; value: number; tone: KitTone; guide?: string }[]; active: string | null; onPick: (key: string | null) => void };
   /** The PM, team and stage filters, and Clear filters while any filter of the page is on. */
   filters: { label: string; pm: ColumnFilterSpec; team: ColumnFilterSpec; stage: ColumnFilterSpec; clear: { label: string; onSelect: () => void } | null };
 };
@@ -115,6 +115,7 @@ export function ProjectListHead(props: ProjectListHeadProps) {
                 <button
                   key={chip.key}
                   type="button"
+                  data-guide={chip.guide}
                   aria-pressed={on}
                   disabled={!chip.value && !on}
                   onClick={() => props.chips.onPick(on ? null : chip.key)}
@@ -201,6 +202,8 @@ export type ProjectListRow = {
   menu: { label: string; actions: ListAction[] };
   stage: { label: string; menuLabel: string; disabled: boolean; options: { value: string; label: string; onSelect: () => void }[] | null };
   health: { label: string; tone: KitTone };
+  /** Over or near budget, for Leaders and above; it opens the project's Cost tab. */
+  budget: { label: string; tone: KitTone; title: string; onOpen: (() => void) | null } | null;
   scheduleError: { label: string; hint: string } | null;
   pm: string;
   target: string;
@@ -325,6 +328,19 @@ export function ProjectListTable(props: ProjectListTableProps) {
                     <Badge variant="outline" className={TONE_BADGE[row.health.tone]}>
                       {row.health.label}
                     </Badge>
+                    {row.budget ? (
+                      row.budget.onOpen ? (
+                        <button type="button" title={row.budget.title} data-guide="project.budgetBadge" onClick={row.budget.onOpen}>
+                          <Badge variant="outline" className={`${TONE_BADGE[row.budget.tone]} cursor-pointer hover:underline`}>
+                            {row.budget.label}
+                          </Badge>
+                        </button>
+                      ) : (
+                        <Badge variant="outline" className={TONE_BADGE[row.budget.tone]}>
+                          {row.budget.label}
+                        </Badge>
+                      )
+                    ) : null}
                     {row.scheduleError ? (
                       <small className="text-xs text-destructive" title={row.scheduleError.hint}>
                         {row.scheduleError.label}

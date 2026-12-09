@@ -20,16 +20,12 @@ import {
   canViewProjectCost,
   costTotals,
   budgeted,
-  DEFAULT_COST_SORT,
+  budgetFlags,
   disciplineOfDepartment,
   laborOf,
-  matchesCostSearch,
   namesInstallation,
-  nextCostSort,
   projectBudgetStates,
   shortAmount,
-  sortCostItems,
-  stateCounts,
   type CostAccess,
   type LaborCost,
   type ProjectCostItem,
@@ -420,7 +416,7 @@ test("laborOf: the project's figures in all, one discipline's, and nothing for a
   assert.equal(laborOf(labor({ toDateManDays: null }), "Mechanical").toDateManDays, null);
 });
 
-test("projectBudgetStates and stateCounts: a project counts by its worst group, and by one discipline when it is chosen", () => {
+test("projectBudgetStates: a project counts by its worst group, and by one discipline when it is chosen", () => {
   const over = item(1, "PJ260001", { hardware: { budget: 1000, requested: 1500, approved: 0, ordered: 0 } });
   const near = item(2, "PJ260002", { labor: labor({ plannedManDays: 9.5 }) });
   const within = item(3, "PJ260003");
@@ -431,12 +427,12 @@ test("projectBudgetStates and stateCounts: a project counts by its worst group, 
   });
   assert.deepEqual(projectBudgetStates(over), { hardware: "over", outsource: "none", labor: "within", worst: "over" });
   assert.equal(projectBudgetStates(near).worst, "near");
-  assert.deepEqual(stateCounts([over, near, within, none]), { over: 1, near: 1, within: 1, none: 1 });
+  assert.equal(projectBudgetStates(within).worst, "within");
+  assert.equal(projectBudgetStates(none).worst, "none");
   // In all the project is within its man-days, but its electrical labor is over (4.5 of 4).
   assert.equal(projectBudgetStates(within).labor, "within");
   assert.equal(projectBudgetStates(within, "Electrical").labor, "over");
   assert.equal(projectBudgetStates(within, "Software").labor, "within");
-  assert.deepEqual(stateCounts([within, none], "Electrical"), { over: 1, near: 0, within: 0, none: 1 });
 });
 
 test("costTotals: adds what can be seen, keeps a hidden figure null, and adds each discipline across the rows", () => {
@@ -525,59 +521,25 @@ test("costTotals: adds what can be seen, keeps a hidden figure null, and adds ea
   assert.deepEqual(costTotals([]).disciplines, []);
 });
 
-test("sortCostItems, nextCostSort and matchesCostSearch", () => {
+test("budgetFlags: the project list marks only projects over or near budget, by their worst group (owner 2026-12-09)", () => {
   const over = item(1, "PJ260001", { hardware: { budget: 1000, requested: 1500, approved: 0, ordered: 0 } });
-  const within = item(2, "PJ260010");
-  const half = item(3, "PJ260003", { hardware: { budget: 1000, requested: 500, approved: 0, ordered: 0 } });
-  const noBudget = item(4, "PJ260004", { hardware: { budget: null, requested: 50, approved: 0, ordered: 0 } });
-  // By default the projects to look at come first, then the newest number.
-  assert.deepEqual(
-    sortCostItems([within, half, noBudget, over], DEFAULT_COST_SORT).map((entry) => entry.number),
-    ["PJ260001", "PJ260010", "PJ260004", "PJ260003"],
-  );
-  // By a share: the biggest first, and rows with nothing to measure last either way.
-  const byHardware = nextCostSort(DEFAULT_COST_SORT, "hardware");
-  assert.deepEqual(byHardware, { key: "hardware", descending: true });
-  assert.deepEqual(
-    sortCostItems([within, half, noBudget, over], byHardware).map((entry) => entry.number),
-    ["PJ260001", "PJ260003", "PJ260010", "PJ260004"],
-  );
-  assert.deepEqual(
-    sortCostItems([within, half, noBudget, over], nextCostSort(byHardware, "hardware")).map((entry) => entry.number),
-    ["PJ260010", "PJ260003", "PJ260001", "PJ260004"],
-  );
-  assert.deepEqual(
-    sortCostItems([within, over], nextCostSort(DEFAULT_COST_SORT, "number")).map((entry) => entry.number),
-    ["PJ260001", "PJ260010"],
-  );
-  // By people, for one discipline: the project with software labor planned comes before the one with none.
-  const idle = item(5, "PJ260005", {
-    labor: labor({
-      disciplines: [
-        {
-          discipline: "Software",
-          budgetManDays: 6,
-          plannedManDays: 0,
-          toDateManDays: 0,
-          budgetCost: 24000,
-          plannedCost: 0,
-          toDateCost: 0,
-          actualManDays: 0,
-          forecastManDays: null,
-          actualCost: null,
-          forecastCost: null,
-        },
-      ],
-    }),
+  const near = item(2, "PJ260002", { labor: labor({ plannedManDays: 9.5 }) });
+  const within = item(3, "PJ260003", { labor: labor({ disciplines: [] }) });
+  const none = item(4, "PJ260004", {
+    hardware: { budget: null, requested: 0, approved: 0, ordered: 0 },
+    outsource: { budget: null, requested: 0, approved: 0, ordered: 0 },
+    labor: labor({ budgetManDays: null, disciplines: [] }),
   });
+  // An Estimate with one man-day against a plan of hundreds is over, as the cost tab says, however large the share.
+  const tiny = item(5, "PJ250104", { labor: labor({ budgetManDays: 1, plannedManDays: 1694, disciplines: [] }) });
   assert.deepEqual(
-    sortCostItems([idle, within], nextCostSort(DEFAULT_COST_SORT, "labor"), "Software").map((entry) => entry.number),
-    ["PJ260010", "PJ260005"],
+    [...budgetFlags([over, near, within, none, tiny])],
+    [
+      [1, "over"],
+      [2, "near"],
+      [5, "over"],
+    ],
   );
-  assert.equal(matchesCostSearch(over, "  pj2600 "), true);
-  assert.equal(matchesCostSearch(over, "acme"), true);
-  assert.equal(matchesCostSearch(over, "est-1"), true);
-  assert.equal(matchesCostSearch(over, "nobody"), false);
 });
 
 test("shortAmount: headline figures in K, M and B", () => {
