@@ -2,7 +2,7 @@
 
 [Context index](../../AGENTS.md)
 
-Evidence: repository migrations at `9cde8349`. Highest file number is not proof of the live DB version. No credentials or connection strings are stored here.
+Evidence: repository migrations at `5e81eabf`. Highest file number is not proof of the live DB version. No credentials or connection strings are stored here.
 
 | Migration | Objects mentioned (literal CREATE TABLE / VIEW only) |
 |---|---|
@@ -149,5 +149,6 @@ Evidence: repository migrations at `9cde8349`. Highest file number is not proof 
 | [141_pr_quotation_line_links.sql](<../../database/migrations/141_pr_quotation_line_links.sql>) | Inspect migration SQL |
 | [142_pr_line_erp_group.sql](<../../database/migrations/142_pr_line_erp_group.sql>) | Inspect migration SQL |
 | [143_module_template_labor_package.sql](<../../database/migrations/143_module_template_labor_package.sql>) | Inspect migration SQL |
+| [144_pr_line_no_quotation.sql](<../../database/migrations/144_pr_line_no_quotation.sql>) | Inspect migration SQL |
 
 Read [backend-node/src/migration-validation.ts](<../../backend-node/src/migration-validation.ts>), [backend-node/src/startup-migrations.ts](<../../backend-node/src/startup-migrations.ts>) and [backend-node/src/migrate.ts](<../../backend-node/src/migrate.ts>) before planning a migration. Applied migration identities and environment flags matter; never rewrite an already applied migration.

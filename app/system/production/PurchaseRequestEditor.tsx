@@ -41,7 +41,7 @@ import {
 import { useEndpoint } from "./material-endpoint";
 import { DateInput } from "../DateInput";
 import { SearchSelect } from "./SearchSelect";
-import type { QuotationLineOption } from "../tomas-ui/PrQuotationPicker";
+import type { QuotationChoice, QuotationLineOption } from "../tomas-ui/PrQuotationPicker";
 import "./purchase-request-editor.css";
 
 const PrQuotationPicker = lazy(() => import("../tomas-ui/PrQuotationPicker"));
@@ -77,6 +77,11 @@ const KIND_LABEL: Record<PrRowKind, string> = { Planned: "ตรงแผน", S
 const LEVEL_TONE = { ok: "green", manager: "amber", management: "red" } as const;
 const FIELD_LABEL = { itemCode: "Item code", partNumber: "Part No.", description: "Description", brand: "Brand", unit: "Unit" } as const;
 const ITEM_FIELDS = Object.keys(FIELD_LABEL);
+/** How a linked QT line is named on the sheet: "QT-2024-0043 · 1.1". */
+const quotationLineName = (line: QuotationLineOption | undefined) => (line ? `${line.quotationNumber} · ${line.lineNumber}` : "QT");
+/** One hover line per linked QT line: its name, what it is, and how many. */
+const quotationLineSummary = (line: QuotationLineOption) =>
+  [quotationLineName(line), line.description, line.quantity !== null && line.quantity !== undefined ? `${quantity(line.quantity)} ${line.unit ?? ""}`.trim() : ""].filter(Boolean).join(" · ");
 
 // With the department head + final approver route an overrun adds nobody; the approver gives a reason. Without it, the share decides.
 function budgetNote(status: PrModuleStatus, routed: boolean): string {
@@ -150,10 +155,15 @@ export function PurchaseRequestEditor({
     );
   // The Unit the request is for (a drawing number and a name under one of the BOM's modules); none for a request that belongs to no Unit.
   const projectId = workspace.data?.bom.id === effectiveBomId ? workspace.data.bom.projectId : 0;
-  const quotation = useEndpoint<{ projectId: number; lines: QuotationLineOption[] } | null>(projectId ? `/api/v1/purchase-requisitions/quotation-lines?projectId=${projectId}` : null, null);
+  const quotation = useEndpoint<{ projectId: number; lines: QuotationLineOption[]; allowNone?: boolean } | null>(
+    projectId ? `/api/v1/purchase-requisitions/quotation-lines?projectId=${projectId}` : null,
+    null,
+  );
   const quotationReady = Boolean(quotation.data?.projectId === projectId && !quotation.loading && !quotation.error);
   const quotationLines = quotationReady ? (quotation.data?.lines ?? EMPTY) : EMPTY;
-  const availableQuotationIds = useMemo(() => new Set(quotationLines.map((line) => line.id)), [quotationLines]);
+  const quotationById = useMemo(() => new Map(quotationLines.map((line) => [line.id, line])), [quotationLines]);
+  // "No QT yet" is offered where such a line can be sent: to the project's Purchase list (requests sent by supplier).
+  const allowNoQuotation = quotationReady && quotation.data?.allowNone === true;
   const [quotationRow, setQuotationRow] = useState<{ bomId: number; key: string } | null>(null);
   const units = useEndpoint<PurchaseUnits | null>(projectId ? `/api/v1/projects/${projectId}/purchase-units` : null, null);
   const [unitChoice, setUnitChoice] = useState<{ bomId: number; unitId: number | null } | null>(null);
@@ -203,7 +213,9 @@ export function PurchaseRequestEditor({
   const selected = live;
   const qtRequired = quotationLines.length > 0;
   const qtRows = live.filter((row) => row.selected);
-  const missingQuotationRows = qtRequired ? qtRows.filter((row) => !row.quotationLineIds?.length || row.quotationLineIds.some((id) => !availableQuotationIds.has(id))) : EMPTY;
+  const missingQuotationRows = qtRequired
+    ? qtRows.filter((row) => !(allowNoQuotation && row.noQuotation) && (!row.quotationLineIds?.length || row.quotationLineIds.some((id) => !quotationById.has(id))))
+    : EMPTY;
   const needsQuotation = new Set(missingQuotationRows.map((row) => row.key));
   const linesToFix = new Set([...issues.keys(), ...needsQuotation]).size;
   const choosing = quotationRow?.bomId === effectiveBomId && qtRequired ? qtRows.find((row) => row.key === quotationRow.key) : undefined;
@@ -861,11 +873,13 @@ export function PurchaseRequestEditor({
                 key={choosing.key}
                 lines={quotationLines}
                 ids={choosing.quotationLineIds ?? EMPTY}
+                none={Boolean(choosing.noQuotation)}
+                allowNone={allowNoQuotation}
                 item={choosing.description || choosing.partNumber || choosing.itemCode}
                 rowNumber={qtRows.indexOf(choosing) + 1}
                 onClose={() => setQuotationRow(null)}
-                onApply={(ids) => {
-                  update(choosing.key, { quotationLineIds: ids });
+                onApply={({ ids, none }: QuotationChoice) => {
+                  update(choosing.key, none ? { quotationLineIds: [], noQuotation: true } : { quotationLineIds: ids, noQuotation: false });
                   setQuotationRow(null);
                 }}
               />
@@ -876,7 +890,7 @@ export function PurchaseRequestEditor({
               <table className={`pr-plan-table${showForm ? " with-form" : ""}${qtRequired ? " with-qt" : ""}`}>
                 {/* An ERP line grid: fixed columns, the description takes what is left, and a control fills its cell. */}
                 <colgroup>
-                  {[84, 120, 130, 0, ...(qtRequired ? [145] : []), 84, 160, 130, 92, 54, 104, 110, ...(showForm ? [110, 110, 150, 140, 150] : []), 110, 128].map((width, index) => (
+                  {[84, 120, 130, 0, ...(qtRequired ? [165] : []), 84, 160, 130, 92, 54, 104, 110, ...(showForm ? [110, 110, 150, 140, 150] : []), 110, 128].map((width, index) => (
                     <col key={index} style={width ? { width } : undefined} />
                   ))}
                 </colgroup>
@@ -1009,9 +1023,32 @@ export function PurchaseRequestEditor({
                         {qtRequired ? (
                           <td>
                             {row.selected && !isBlankPrRow(row) ? (
-                              <button type="button" data-guide="pr.quotation-pick" className={`btn ghost sm${needsQuotation.has(row.key) ? " red-text" : ""}`} onClick={() => chooseQuotation(row)}>
-                                {needsQuotation.has(row.key) ? t(row.quotationLineIds?.length ? "PRQT.fix" : "PRQT.pick") : `${t("PRQT.linked")} ${row.quotationLineIds?.length ?? 0}`}
-                              </button>
+                              needsQuotation.has(row.key) ? (
+                                <button type="button" data-guide="pr.quotation-pick" className="btn ghost sm red-text" onClick={() => chooseQuotation(row)}>
+                                  {t(row.quotationLineIds?.length ? "PRQT.fix" : "PRQT.pick")}
+                                </button>
+                              ) : row.noQuotation ? (
+                                <button type="button" data-guide="pr.quotation-pick" className="btn ghost sm pr-qt-none" title={t("PRQT.noneTitle")} onClick={() => chooseQuotation(row)}>
+                                  {t("PRQT.none")}
+                                </button>
+                              ) : (
+                                // The first QT line it is bought for by name, the others counted; every one of them with what it is on hover.
+                                <button
+                                  type="button"
+                                  data-guide="pr.quotation-pick"
+                                  className="btn ghost sm pr-qt-linked"
+                                  title={(row.quotationLineIds ?? EMPTY)
+                                    .flatMap((id) => {
+                                      const line = quotationById.get(id);
+                                      return line ? [quotationLineSummary(line)] : [];
+                                    })
+                                    .join("\n")}
+                                  onClick={() => chooseQuotation(row)}
+                                >
+                                  <span>{quotationLineName(quotationById.get(row.quotationLineIds?.[0] ?? 0))}</span>
+                                  {(row.quotationLineIds?.length ?? 0) > 1 ? <small>+{(row.quotationLineIds?.length ?? 0) - 1}</small> : null}
+                                </button>
+                              )
                             ) : null}
                           </td>
                         ) : null}

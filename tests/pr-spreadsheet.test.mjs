@@ -817,3 +817,38 @@ test("the supplier travels through the template, a pasted table, a PR-Form and a
     ["Misumi"],
   );
 });
+
+test("a line marked no QT yet keeps the mark when reopened and sends it instead of QT links (owner 2026-12-09)", () => {
+  const saved = (id, extra) => ({
+    id,
+    lineType: "Unplanned",
+    bomLineId: null,
+    module: "Panel",
+    itemCode: "",
+    partNumber: "",
+    description: `Line ${id}`,
+    brand: "",
+    unit: "pcs",
+    quantity: 1,
+    coveredQuantity: 1,
+    unitPrice: 10,
+    remark: null,
+    ...extra,
+  });
+  const rows = draftFromPr([saved(21, { quotationLineIds: [68557] }), saved(22, { quotationLineIds: [], noQuotation: true })], bom).filter((row) => row.selected);
+  assert.deepEqual(
+    rows.map((row) => [row.quotationLineIds, Boolean(row.noQuotation)]),
+    [
+      [[68557], false],
+      [[], true],
+    ],
+  );
+  // The server reads one or the other: links, or the mark.
+  assert.deepEqual(
+    payloadLines(rows).map((line) => [line.quotationLineIds, line.noQuotation]),
+    [
+      [[68557], undefined],
+      [undefined, true],
+    ],
+  );
+});

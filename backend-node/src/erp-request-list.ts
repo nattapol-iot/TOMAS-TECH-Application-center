@@ -48,18 +48,19 @@ export function requestListProblem(header: Pick<ErpHeader, "project_no">): strin
   return null;
 }
 
-export type RoutedLine = { supplierId: number | null; supplierName: string | null; erpSupplierId: number | null };
+export type RoutedLine = { supplierId: number | null; supplierName: string | null; erpSupplierId: number | null; noQuotation?: boolean };
 export type SupplierGroup<T> = { supplierId: number; supplierName: string; erpSupplierId: number; lines: Array<{ line: T; index: number }> };
 
 /**
  * Where each line goes: lines whose supplier the ERP knows, grouped by supplier in the order they first appear; every other line to the
- * Purchase list. A supplier known only to this app goes to the Purchase list too, its name as the suggested supplier.
+ * Purchase list. A supplier known only to this app goes to the Purchase list too, its name as the suggested supplier, and so does a
+ * line marked "no QT yet": the ERP makes no PR through MCP with a line that names no QT of a project that has QTs.
  */
 export function routeLines<T extends RoutedLine>(lines: T[]): { groups: SupplierGroup<T>[]; list: Array<{ line: T; index: number }> } {
   const groups = new Map<number, SupplierGroup<T>>();
   const list: Array<{ line: T; index: number }> = [];
   lines.forEach((line, index) => {
-    if (line.supplierId === null || line.erpSupplierId === null) {
+    if (line.supplierId === null || line.erpSupplierId === null || line.noQuotation) {
       list.push({ line, index });
       return;
     }

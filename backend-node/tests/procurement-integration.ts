@@ -1382,6 +1382,8 @@ try {
   }));
   quotationLines = qtOptions;
   const qt = await call("GET", `/purchase-requisitions/quotation-lines?projectId=${fresh}`, "Requester");
+  // Each QT line comes with its quantity, unit and quoted cost for the preview, never the customer's price (ext_price).
+  // A request sent as one ERP PR offers no "No QT yet": the ERP refuses such a line on a project with QTs.
   assert.deepEqual(qt, {
     projectId: fresh,
     lines: qtOptions.map((option) => ({
@@ -1390,7 +1392,11 @@ try {
       lineNumber: option.line_no,
       category: option.category,
       description: option.item_description,
+      quantity: null,
+      unit: "",
+      quotedCost: option.quoted_cost,
     })),
+    allowNone: false,
   });
   assert.equal(erpCalls.at(-1)!.args.project_no, "PC-FRESH");
   const qtForm = {
@@ -1437,6 +1443,59 @@ try {
     [[68557, 68558], [68558], [68557]],
   );
   assert.equal(Object.hasOwn((creates()[0]!.args.lines as Json[])[0]!, "quotation_line_ids"), false);
+
+  // "No QT yet" (owner 2026-12-09). A line says so instead of naming QT lines; sent as one ERP PR it is refused at submit.
+  const noQtLines = [
+    { ...formLines[0], unitPrice: 1, quotationLineIds: [68557] },
+    { ...formLines[1], unitPrice: 1, noQuotation: true, quotationLineIds: [68558] },
+  ];
+  const offDraft = await call("POST", "/purchase-requisitions", "Requester", { ...qtForm, lines: noQtLines }, 201);
+  assert.deepEqual(
+    (await call("GET", `/purchase-requisitions/${offDraft.id}`, "Requester")).lines.map((line: Json) => [line.quotationLineIds, line.noQuotation]),
+    [
+      [[68557], false],
+      [[], true],
+    ],
+  );
+  assert.match((await call("POST", `/purchase-requisitions/${offDraft.id}/submit`, "Requester", { rowVersion: offDraft.rowVersion, justification: "Fixture" }, 422)).message, /#2\./);
+  // Sent by supplier it is offered, and such a line waits in the Purchase list, even with a supplier the ERP knows.
+  target = toolApp;
+  assert.equal((await call("GET", `/purchase-requisitions/quotation-lines?projectId=${fresh}`, "Requester")).allowNone, true);
+  const noQt = await raise("No QT yet", [
+    { ...supplied("Sensor on the QT", supplier["PC-KEY"]!), quotationLineIds: [68557] },
+    { ...supplied("Spare not quoted", supplier["PC-KEY"]!), noQuotation: true },
+    { ...supplied("Tape not quoted", null), noQuotation: true },
+  ]);
+  const createsBeforeNoQt = creates().length,
+    addsBeforeNoQt = toolCalls("project_purchase_items_add").length;
+  const sentNoQt = await call("POST", `/purchase-requisitions/${noQt.id}/decide`, "Requester", { decision: "Approve", comment: "no QT yet" });
+  assert.deepEqual([sentNoQt.status, sentNoQt.erp.sent], ["Approved", true]);
+  const listNoQt = await detailOf(noQt.id);
+  const refNoQt = String(listNoQt.erp.ref),
+    keyNoQt = `${refNoQt}-S${supplier["PC-KEY"]}`;
+  assert.deepEqual(
+    creates()
+      .slice(createsBeforeNoQt)
+      .map((entry) => [entry.args.external_ref, entry.args.suggested_supplier_id, (entry.args.lines as Json[]).map((line) => [line.item_description, line.quotation_line_ids])]),
+    [[keyNoQt, 117, [["Sensor on the QT", [68557]]]]],
+  );
+  assert.equal(toolCalls("project_purchase_items_add").length, addsBeforeNoQt + 1);
+  assert.deepEqual(
+    (toolCalls("project_purchase_items_add").at(-1)!.args.items as Json[]).map((item) => [item.line_ref, item.description, item.supplier ?? null]),
+    [
+      [`${refNoQt}-2`, "Spare not quoted", "Keyence"],
+      [`${refNoQt}-3`, "Tape not quoted", null],
+    ],
+  );
+  assert.deepEqual(
+    listNoQt.lines.map((line: Json) => [line.noQuotation, line.erp.group]),
+    [
+      [false, keyNoQt],
+      [true, null],
+      [true, null],
+    ],
+  );
+  target = app;
   console.log(`PASS: procurement API on LocalDB (1,000-line PR in ${elapsed} ms).`);
 } finally {
   await app.close();

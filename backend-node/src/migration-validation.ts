@@ -129,6 +129,7 @@ export const REQUIRED_MIGRATIONS: readonly MigrationIdentity[] = [
   { version: 141, fileName: "141_pr_quotation_line_links.sql", name: "PR quotation line links" },
   { version: 142, fileName: "142_pr_line_erp_group.sql", name: "PR line ERP group" },
   { version: 143, fileName: "143_module_template_labor_package.sql", name: "Module template labor package" },
+  { version: 144, fileName: "144_pr_line_no_quotation.sql", name: "PR line without QT" },
 ] as const;
 
 export const REQUIRED_SCHEMA_VERSION = REQUIRED_MIGRATIONS.at(-1)!.version;
