@@ -33,7 +33,16 @@ export type PrDraftRow = {
   unitPrice: number;
   remark: string;
   quotationLineIds?: number[];
+  /**
+   * Who the line is bought from, when the requester knows (owner 2026-12-09): a supplier of the list (`supplierId`), or text typed or
+   * imported that is matched to one by name or code. With a supplier the ERP knows, the line goes on that supplier's ERP PR; without
+   * one it goes to the project's Purchase list, where Purchasing finds the supplier.
+   */
+  supplierId?: number | null;
+  supplierName?: string;
 } & PrRowForm;
+/** A supplier the PR sheet offers: bootstrap.suppliers. `erpCode` is the ERP's id of it; without one, Purchasing gets the name only. */
+export type PrSupplierOption = { id: number; code: string; name: string; erpCode?: string | null };
 /**
  * What the team's PR-Form says of a line besides what is bought (migration 115). `parentKey` is the row this one is a part of: a row
  * above it that is not itself a part.
@@ -68,6 +77,7 @@ export const PR_TEMPLATE_HEADERS = [
   "Detail",
   "Need by",
   "Link",
+  "Supplier",
 ];
 
 const text = (value: Cell) => (value === null || value === undefined ? "" : String(value).trim());
@@ -131,6 +141,8 @@ export type PrSavedLine = {
   attachmentUrl?: string | null;
   parentLineId?: number | null;
   quotationLineIds?: number[];
+  supplierId?: number | null;
+  supplierName?: string | null;
 };
 
 /** A draft reopened for editing: its own lines ticked as they were saved, then the BOM lines it does not request yet, unticked. */
@@ -158,6 +170,7 @@ export function draftFromPr(saved: PrSavedLine[], lines: PrBomLine[]): PrDraftRo
     quotationLineIds: line.quotationLineIds,
     attachmentUrl: line.attachmentUrl ?? "",
     parentKey: line.parentLineId ? `pr-${line.parentLineId}` : null,
+    ...(line.supplierId ? { supplierId: line.supplierId, supplierName: line.supplierName ?? "" } : {}),
   }));
   const planned = new Set(saved.filter((line) => line.lineType === "Planned").map((line) => line.bomLineId));
   return [...own, ...draftFromBom(lines.filter((line) => !planned.has(line.id))).map((row) => ({ ...row, selected: false }))];
@@ -225,12 +238,16 @@ export function draftIssues(rows: PrDraftRow[], lines: Map<number, PrBomLine>, m
     }
     covered.set(line.id, (covered.get(line.id) ?? 0) + takes);
   }
-  // A part needs the line it belongs to on the same request, above it; and a link is a web link.
+  // A part needs the line it belongs to on the same request, above it; a link is a web link; a supplier is one of the list.
   const ticked = rows.filter((row) => row.selected);
   ticked.forEach((row, index) => {
     if (issues.has(row.key)) return;
     if (row.attachmentUrl && !/^https?:\/\/\S+$/i.test(row.attachmentUrl.trim())) {
       issues.set(row.key, "A link must start with http:// or https://");
+      return;
+    }
+    if (row.supplierName?.trim() && !row.supplierId) {
+      issues.set(row.key, "Choose the supplier from the list, or leave it empty");
       return;
     }
     if (!row.parentKey) return;
@@ -279,6 +296,7 @@ export function payloadLines(rows: PrDraftRow[]) {
       needBy: row.needBy || undefined,
       attachmentUrl: row.attachmentUrl?.trim() || undefined,
       parentIndex: parent !== undefined && parent < index ? parent : undefined,
+      ...(row.supplierId ? { supplierId: row.supplierId } : {}),
     };
     return row.lineType === "Planned"
       ? { lineType: "Planned", bomLineId: row.bomLineId, quantity: row.quantity, unitPrice: row.unitPrice, priceSource: "Estimate", remark: row.remark || undefined, ...form }
@@ -298,6 +316,29 @@ export function payloadLines(rows: PrDraftRow[]) {
           remark: row.remark || undefined,
           ...form,
         };
+  });
+}
+
+/**
+ * The supplier of the list a typed or imported name means: the same name or code, letter case aside. `loose` (an import, or a cell
+ * left): also the one supplier whose name holds the text, as old PR-Forms write a short name.
+ */
+export function supplierFor<T extends PrSupplierOption>(name: string, suppliers: readonly T[], loose = true): T | undefined {
+  const wanted = name.trim();
+  if (!wanted) return undefined;
+  const exact = suppliers.find((supplier) => same(supplier.name, wanted)) ?? suppliers.find((supplier) => same(supplier.code, wanted));
+  if (exact || !loose || wanted.length < 3) return exact;
+  // "Misumi" from an old PR-Form means "MISUMI (THAILAND) CO., LTD." when no other supplier's name holds it.
+  const holding = suppliers.filter((supplier) => supplier.name.toLocaleLowerCase().includes(wanted.toLocaleLowerCase()));
+  return holding.length === 1 ? holding[0] : undefined;
+}
+
+/** Rows whose supplier came as text (an import, a paste, a saved name) tied to the supplier it names; others stay as they were. */
+export function withSupplierIds(rows: PrDraftRow[], suppliers: readonly PrSupplierOption[]): PrDraftRow[] {
+  return rows.map((row) => {
+    if (row.supplierId || !row.supplierName?.trim()) return row;
+    const found = supplierFor(row.supplierName, suppliers);
+    return found ? { ...row, supplierId: found.id, supplierName: found.name } : row;
   });
 }
 
@@ -329,7 +370,7 @@ export function templateRows(title: string, rows: PrDraftRow[], lines: Map<numbe
     [title],
     ["Buy (Y/N): N = not on this PR. Type: Planned = the estimate item · Substitute = another make/model for the same BOM line · Unplanned = not in the estimate (fill Module)."],
     ["Keep the BOM line number. To buy another item for a line, set Type to Substitute and change Item code / Description / Part No. / Brand."],
-    ["A new row without a BOM line is an unplanned item: fill Module, Description, Qty, Unit and Unit price. Purchasing chooses the supplier."],
+    ["A new row without a BOM line is an unplanned item: fill Module, Description, Qty, Unit and Unit price. Supplier: only when you know it; leave it empty and Purchasing finds one."],
     [],
   ];
   const body = rows.map((row) => {
@@ -355,6 +396,7 @@ export function templateRows(title: string, rows: PrDraftRow[], lines: Map<numbe
       row.detail ?? "",
       row.needBy ?? "",
       row.attachmentUrl ?? "",
+      row.supplierName ?? "",
     ];
   });
   return [...notes, PR_TEMPLATE_HEADERS, ...body];
@@ -391,6 +433,7 @@ const HEADER_ALIASES: Record<string, string[]> = {
   detail: ["detail", "รายละเอียดเพิ่ม"],
   needBy: ["need by", "need-by", "need date", "วันที่ต้องการ"],
   attachmentUrl: ["link", "url", "drawing link"],
+  supplier: ["supplier", "suppier", "vendor", "suggested supplier", "ผู้ขาย", "ซัพพลายเออร์"],
 };
 const KIND_ALIASES: Record<PrRowKind, string[]> = { Planned: ["planned", "ตรงแผน"], Substitute: ["substitute", "ทดแทน"], Unplanned: ["unplanned", "นอกแผน"] };
 const kindOf = (value: Cell): PrRowKind | null => (Object.keys(KIND_ALIASES) as PrRowKind[]).find((kind) => KIND_ALIASES[kind].some((alias) => same(alias, text(value)))) ?? null;
@@ -428,6 +471,7 @@ type SheetRecord = {
   unitPrice: number | null;
   remark: string;
   form?: PrRowForm;
+  supplier?: string;
 };
 
 /**
@@ -453,7 +497,16 @@ function draftFromRecords(records: SheetRecord[], lines: PrBomLine[], modules: s
     const declared = kindOf(record.type);
     const tied = byId.get(record.bomLine ?? -1) ?? (declared === "Unplanned" ? undefined : (byCode(itemCode) ?? byCode(partNumber)));
     const price = record.unitPrice;
-    const base = { key: record.key, selected: !["n", "no", "ไม่"].includes(record.buy.toLocaleLowerCase()), remark: record.remark, quantity, brand: record.brand, unit: record.unit, ...record.form };
+    const base = {
+      key: record.key,
+      selected: !["n", "no", "ไม่"].includes(record.buy.toLocaleLowerCase()),
+      remark: record.remark,
+      quantity,
+      brand: record.brand,
+      unit: record.unit,
+      ...record.form,
+      ...(record.supplier ? { supplierName: record.supplier } : {}),
+    };
     if (!tied) {
       result.push({ ...base, lineType: "Unplanned", bomLineId: null, module: moduleName(record.module), itemCode, partNumber, description, unitPrice: price ?? 0, coveredQuantity: null });
       continue;
@@ -526,6 +579,7 @@ export function draftFromSheet(rows: Cell[][], lines: PrBomLine[], modules: stri
       needBy: dateText(row[columns.needBy ?? -1]),
       attachmentUrl: value(row, "attachmentUrl"),
     },
+    supplier: value(row, "supplier"),
   }));
   return draftFromRecords(records, lines, modules, columns.bomLine !== undefined ? "template" : "table");
 }
@@ -561,6 +615,7 @@ export function draftFromPrForm(form: Pick<PrFormData, "lines">, lines: PrBomLin
         unitPrice: line.unitPrice,
         remark: line.remark,
         form: { material: line.material, treatment: line.treatment, detail: line.detail, quantityPerSet: line.quantityPerSet, parentKey: kept ? `pf-${parent.row}` : null },
+        supplier: line.supplier,
       },
     ];
   });
@@ -579,7 +634,8 @@ export const isBlankPrRow = (row: PrDraftRow) =>
   !row.material &&
   !row.treatment &&
   !row.detail &&
-  !row.attachmentUrl;
+  !row.attachmentUrl &&
+  !row.supplierName;
 
 /** Cells copied from Excel or Google Sheets: rows on line breaks, cells on tabs; the empty line a copy ends with is dropped. */
 export function clipboardRows(pasted: string): Cell[][] {
@@ -653,7 +709,15 @@ export function addPastedRows(rows: PrDraftRow[], pasted: PrDraftRow[], stamp: s
   const next = rows.filter((row) => !isBlankPrRow(row));
   pasted.forEach((row, index) => {
     const held = row.lineType === "Planned" ? next.findIndex((item) => item.lineType === "Planned" && item.bomLineId === row.bomLineId) : -1;
-    if (held >= 0) next[held] = { ...next[held]!, selected: true, quantity: row.quantity, unitPrice: row.unitPrice, remark: row.remark || next[held]!.remark };
+    if (held >= 0)
+      next[held] = {
+        ...next[held]!,
+        selected: true,
+        quantity: row.quantity,
+        unitPrice: row.unitPrice,
+        remark: row.remark || next[held]!.remark,
+        ...(row.supplierName ? { supplierId: row.supplierId ?? null, supplierName: row.supplierName } : {}),
+      };
     else next.push({ ...row, key: `paste-${stamp}-${index}`, selected: true });
   });
   return next;

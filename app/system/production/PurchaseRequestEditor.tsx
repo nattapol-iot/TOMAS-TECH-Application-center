@@ -26,9 +26,11 @@ import {
   rowFromBomLine,
   sheetRows,
   startingPrRows,
+  supplierFor,
   templateRows,
   togglePart,
   withoutRows,
+  withSupplierIds,
   type PrBomLine,
   type PrDraftRow,
   type PrModuleBudget,
@@ -88,7 +90,8 @@ function budgetNote(status: PrModuleStatus, routed: boolean): string {
  * so a new PR starts as empty rows: the engineer types or pastes what is really bought and names the module that pays. The estimate's lines sit in
  * a reference panel; one brought into the sheet stays tied to its line until it is typed over, when it buys something in the line's place. Prices
  * are approximate, for checking each module's budget; Purchasing finds the real ones in the ERP.
- * No supplier here: once approved, the PR goes to the ERP, where Purchasing chooses it and raises the PO.
+ * A line names its supplier only when the requester knows it (owner 2026-12-09): once approved, each supplier's lines go on one ERP PR to
+ * that supplier, and the lines with none go to the project's Purchase list in the ERP, where Purchasing finds the supplier.
  * With `editing`, the same sheet reopens a draft (one taken back from the ERP, say) on its own BOM and saves over it.
  * Many items at once (owner 2026-11-19): rows copied from Excel are pasted straight in, blank rows are added ten at a time and left out of
  * the save when unused, Enter moves down a column, and one button saves the PR and sends it for approval.
@@ -97,6 +100,7 @@ function budgetNote(status: PrModuleStatus, routed: boolean): string {
 export type PrStart = { bomId: number; lineIds: number[]; unitId?: number | null };
 export type PrSaved = { number: string; submitted: boolean; submitError?: string };
 export function PurchaseRequestEditor({
+  bootstrap,
   released,
   editing,
   start,
@@ -111,6 +115,9 @@ export function PurchaseRequestEditor({
   onCreated: (saved: PrSaved) => void;
 }) {
   const t = useT();
+  const suppliers = bootstrap.suppliers;
+  // Suppliers the ERP knows get their own ERP PR; one only this app knows is passed on as a name with the Purchase list line.
+  const erpSuppliers = useMemo(() => new Set(suppliers.filter((supplier) => supplier.erpCode).map((supplier) => supplier.id)), [suppliers]);
   const [bomId, setBomId] = useState(start?.bomId ?? 0);
   const effectiveBomId = editing?.bomId ?? (bomId || released[0]?.id || 0);
   // An edited draft's own lines are left out of what the BOM has requested, so they show as still open to it.
@@ -272,7 +279,7 @@ export function PurchaseRequestEditor({
       setError(t("ไม่พบรายการในข้อมูลที่วาง ต้องมีคอลัมน์รายละเอียดหรือ Part No. และคอลัมน์จำนวน"));
       return;
     }
-    setRows(addPastedRows(rows, read.rows, String(Date.now())));
+    setRows(addPastedRows(rows, withSupplierIds(read.rows, suppliers), String(Date.now())));
     setModule(null);
     setSearch("");
     setPasting(false);
@@ -327,7 +334,12 @@ export function PurchaseRequestEditor({
         setError(t("ไม่พบตารางรายการในไฟล์ (ต้องมีหัวคอลัมน์ Description หรือ Part No. และ Qty หรือเป็นฟอร์ม TOMAS PR)"));
         return;
       }
-      setRows(read.rows.filter((row) => row.selected));
+      setRows(
+        withSupplierIds(
+          read.rows.filter((row) => row.selected),
+          suppliers,
+        ),
+      );
       setModule(null);
       setSearch("");
       setPage(1);
@@ -864,7 +876,7 @@ export function PurchaseRequestEditor({
               <table className={`pr-plan-table${showForm ? " with-form" : ""}${qtRequired ? " with-qt" : ""}`}>
                 {/* An ERP line grid: fixed columns, the description takes what is left, and a control fills its cell. */}
                 <colgroup>
-                  {[84, 120, 130, 0, ...(qtRequired ? [145] : []), 84, 130, 92, 54, 104, 110, ...(showForm ? [110, 110, 150, 140, 150] : []), 110, 128].map((width, index) => (
+                  {[84, 120, 130, 0, ...(qtRequired ? [145] : []), 84, 160, 130, 92, 54, 104, 110, ...(showForm ? [110, 110, 150, 140, 150] : []), 110, 128].map((width, index) => (
                     <col key={index} style={width ? { width } : undefined} />
                   ))}
                 </colgroup>
@@ -885,6 +897,9 @@ export function PurchaseRequestEditor({
                     {qtRequired ? <th scope="col">{t("PRQT.column")}</th> : null}
                     <th>
                       <LocalizedText text={"Brand"} />
+                    </th>
+                    <th data-guide="pr.supplier" title={t("ใส่เมื่อรู้ว่าซื้อกับเจ้าไหน · เว้นว่างให้จัดซื้อหา")}>
+                      <LocalizedText text={"ซัพพลายเออร์"} />
                     </th>
                     <th>
                       <LocalizedText text={"Module"} />
@@ -1001,6 +1016,34 @@ export function PurchaseRequestEditor({
                           </td>
                         ) : null}
                         {cell("brand", 200)}
+                        {/* Who it is bought from, when known: picked from the supplier list, or left empty for Purchasing to find. */}
+                        <td className="pg-in">
+                          <input
+                            {...grid}
+                            list="pr-supplier-options"
+                            maxLength={300}
+                            value={row.supplierName ?? ""}
+                            placeholder={t("ไม่ทราบ")}
+                            title={row.supplierName || undefined}
+                            aria-label={t("ซัพพลายเออร์")}
+                            aria-invalid={Boolean(row.supplierName?.trim() && !row.supplierId)}
+                            className={row.supplierName?.trim() && !row.supplierId ? "red-text" : undefined}
+                            onChange={(event) => {
+                              const picked = supplierFor(event.target.value, suppliers, false);
+                              update(row.key, { supplierName: picked?.name ?? event.target.value, supplierId: picked?.id ?? null });
+                            }}
+                            onBlur={() => {
+                              const found = row.supplierId ? undefined : supplierFor(row.supplierName ?? "", suppliers);
+                              if (found) update(row.key, { supplierName: found.name, supplierId: found.id });
+                            }}
+                          />
+                          {row.supplierId && !erpSuppliers.has(row.supplierId) ? (
+                            // One short line, so the row keeps its height; the whole note is on hover.
+                            <small className="muted pr-supplier-note" title={t("ไม่มีใน ERP · ไปรายการที่ต้องซื้อ")}>
+                              <LocalizedText text={"ไม่มีใน ERP"} />
+                            </small>
+                          ) : null}
+                        </td>
                         {row.lineType === "Unplanned" ? (
                           <td className="pg-in">
                             <select value={row.module} aria-label={t("Module")} onChange={(event) => update(row.key, { module: event.target.value })}>
@@ -1086,7 +1129,7 @@ export function PurchaseRequestEditor({
                 {modules.length && currentPage === pageCount ? (
                   <tfoot>
                     <tr>
-                      <td colSpan={(showForm ? 17 : 12) + Number(qtRequired)}>
+                      <td colSpan={(showForm ? 18 : 13) + Number(qtRequired)}>
                         <button className="pr-add-line" type="button" onClick={() => addUnplanned(1)}>
                           <Icon name="plus" />
                           <LocalizedText text={"เพิ่มแถว"} />
@@ -1096,6 +1139,13 @@ export function PurchaseRequestEditor({
                   </tfoot>
                 ) : null}
               </table>
+              <datalist id="pr-supplier-options">
+                {suppliers.map((supplier) => (
+                  <option key={supplier.id} value={supplier.name}>
+                    {supplier.erpCode ? supplier.code : `${supplier.code} · ${t("ไม่มีใน ERP")}`}
+                  </option>
+                ))}
+              </datalist>
             </div>
           ) : (
             <EmptyState icon="layers" title="ยังไม่มีรายการในใบนี้" message="กด 'เพิ่มแถว' 'วางจาก Excel' หรือดึงจากรายการใน Estimate" />

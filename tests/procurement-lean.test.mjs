@@ -12,10 +12,13 @@ const requisitions = read("backend-node/src/routes/purchase-requisitions.ts");
 const editor = read("app/system/production/PurchaseRequestEditor.tsx");
 const sheet = read("lib/pr-spreadsheet.ts");
 
-test("the PR sheet reserves no stock here, asks no supplier of the engineer and labels the estimate price honestly", () => {
+test("the PR sheet reserves no stock here, never requires a supplier of the engineer and labels the estimate price honestly", () => {
   // Stock is kept in the company ERP; reserving here was a separate request per line made before the PR, and a failed PR left them behind.
   assert.doesNotMatch(editor, /\/reservations/);
-  assert.doesNotMatch(editor, /suppliers/);
+  // Since 2026-12-09 a row may name its supplier when the requester knows it (ERP team: one ERP PR per supplier), but an empty cell is
+  // never an issue: Purchasing finds one. The list comes with the app's bootstrap, not a call of its own.
+  assert.doesNotMatch(editor, /\/suppliers/);
+  assert.match(sheet, /if \(row\.supplierName\?\.trim\(\) && !row\.supplierId\) \{/);
   assert.match(sheet, /lineType: "Planned", bomLineId: row\.bomLineId, quantity: row\.quantity, unitPrice: row\.unitPrice, priceSource: "Estimate"/);
   assert.match(requisitions, /const priceSources = \["Estimate", /);
   assert.match(material, /setCreating\(true\)/);
@@ -118,11 +121,11 @@ test("the Approvals badge counts procurement approvals, not estimates in review"
 test("the PR sheet takes many items and sends the PR in one press (owner 2026-11-19)", () => {
   // Rows copied from Excel land in the sheet from the paste box or from any cell; one value pasted into a cell stays a value.
   assert.match(editor, /const read = draftFromPaste\(pasted, \[\.\.\.lines\.values\(\)\], modules, newRowModule\);/);
-  assert.match(editor, /setRows\(addPastedRows\(rows, read\.rows, String\(Date\.now\(\)\)\)\);/);
+  assert.match(editor, /setRows\(addPastedRows\(rows, withSupplierIds\(read\.rows, suppliers\), String\(Date\.now\(\)\)\)\);/);
   assert.ok(editor.includes(String.raw`if (!/[\t\n]/.test(pasted.trim())) return;`));
   assert.match(editor, /const grid = \{ onKeyDown: moveDown, onPaste: pasteCells \};/);
-  // Text fields, quantity, price and remark, plus the PR-Form's text fields and need-by date (migration 115).
-  assert.equal((editor.match(/<input\s+\{\.\.\.grid\}/g) ?? []).length, 6);
+  // Text fields, quantity, price and remark, plus the PR-Form's text fields and need-by date (migration 115), and the supplier (2026-12-09).
+  assert.equal((editor.match(/<input\s+\{\.\.\.grid\}/g) ?? []).length, 7);
   // Blank rows are added in bulk and are not part of the PR: checks, budget, totals and the request body leave them out.
   assert.match(editor, /onClick=\{\(\) => addUnplanned\(10\)\}/);
   assert.match(editor, /const live = useMemo\(\(\) => rows\.filter\(\(row\) => !isBlankPrRow\(row\)\), \[rows\]\);/);
@@ -144,9 +147,11 @@ test("the PR sheet's lines are an ERP grid: fixed columns, controls filling thei
   // Twelve columns; only the description (0) takes what is left, so the table never grows past its frame on its own.
   assert.match(
     editor,
-    /<colgroup>\s*\{\[84, 120, 130, 0, \.\.\.\(qtRequired \? \[145\] : \[\]\), 84, 130, 92, 54, 104, 110, \.\.\.\(showForm \? \[110, 110, 150, 140, 150\] : \[\]\), 110, 128\]\.map/,
+    /<colgroup>\s*\{\[84, 120, 130, 0, \.\.\.\(qtRequired \? \[145\] : \[\]\), 84, 160, 130, 92, 54, 104, 110, \.\.\.\(showForm \? \[110, 110, 150, 140, 150\] : \[\]\), 110, 128\]\.map/,
   );
   assert.ok(skin.includes(".pg-skin .pr-plan-table { table-layout: fixed; min-width: 1326px; border-collapse: collapse; }"));
+  // The Supplier column (2026-12-09) adds 160px in the sheet's own file, outranking the shared skin.
+  assert.ok(flat(read("app/system/production/purchase-request-editor.css")).includes(".pg-skin table.pr-plan-table { min-width: 1486px; }"));
   assert.match(skin, /\.pg-skin \.pr-plan-table td\.pg-in :is\(input, select\) \{ display: block; width: 100%;/);
   // No inline widths on the controls any more: the column decides.
   assert.doesNotMatch(editor, /<input\s+\{\.\.\.grid\}\s+style=/);
@@ -202,10 +207,10 @@ test("a row is added from inside the PR sheet's table: + on a row, and an add-ro
   assert.ok(editor.indexOf("onClick={() => insertBelow(row)}") < editor.indexOf('rowAction("trash"') && editor.indexOf('rowAction("trash"') < editor.indexOf('rowAction("refresh"'));
   assert.ok(skin.includes(".pg-skin .pr-plan-table td.pg-acts { width: auto; padding: 4px 0 0 3px; text-align: left; white-space: nowrap; }"));
   // The add-row line is the table's foot, so Enter on the last row still finds no row under it and opens one.
-  assert.match(editor, /<tfoot>\s*<tr>\s*<td colSpan=\{\(showForm \? 17 : 12\) \+ Number\(qtRequired\)\}>\s*<button className="pr-add-line" type="button" onClick=\{\(\) => addUnplanned\(1\)\}>/);
+  assert.match(editor, /<tfoot>\s*<tr>\s*<td colSpan=\{\(showForm \? 18 : 13\) \+ Number\(qtRequired\)\}>\s*<button className="pr-add-line" type="button" onClick=\{\(\) => addUnplanned\(1\)\}>/);
   assert.ok(skin.includes(".pg-skin .pr-add-line {"));
   const copy = read("app/system/production/historical-pr-copy.ts");
-  assert.ok(copy.includes('"en": "Add a row below"') && copy.includes('"jp": "下に行を追加"'));
+  assert.match(copy, /"?en"?: "Add a row below",\s*"?jp"?: "下に行を追加"/);
 });
 
 test("a BOM has one budget figure: the list and the BOM itself both add up its lines (owner 2026-11-20)", () => {
@@ -288,8 +293,9 @@ test("a BOM at or over the review threshold is released by a second person (migr
 
 test("the ERP Request List: its tool names live in one file, and migration 111 keeps each line's answer (owner 2026-11-20)", () => {
   const adapter = read("backend-node/src/erp-request-list.ts");
-  // A rename by the ERP team is a change in one file: no other source spells the tool names.
-  for (const tool of ["project_request_list_add", "project_request_list_get", "project_request_list_cancel"]) {
+  // A rename by the ERP team is a change in one file: no other source spells the tool names. The Purchase list tools are the ERP
+  // team's own (PEGASUS_ERP_BUY_LIST_OR_PR_TH.md, 2026-12-09).
+  for (const tool of ["project_purchase_items_add", "project_purchase_items_list", "project_purchase_items_delete"]) {
     assert.ok(adapter.includes(`"${tool}"`), tool);
     for (const other of ["backend-node/src/routes/purchase-requisitions.ts", "backend-node/src/erp-purchasing.ts", "backend-node/src/app.ts", "app/system/production/MaterialScreens.tsx"])
       assert.ok(!read(other).includes(tool), `${tool} in ${other}`);
@@ -310,28 +316,32 @@ test("the ERP Request List: its tool names live in one file, and migration 111 k
   assert.ok(read("database/scripts/020_deploy_fresh_database.sql").includes(":r database/migrations/111_erp_request_list.sql"));
 });
 
-test("an approved request goes to the ERP as the server is told: one PR, a sheet, or Request List lines (owner 2026-11-20)", () => {
-  // The default is unchanged: with the switch off, the send is purchase_request_create as before.
+test("an approved request goes to the ERP as the server is told: by supplier, one PR, or a sheet (owner 2026-11-20, ERP team 2026-12-09)", () => {
+  // The server sends by supplier unless told otherwise; a route built without the setting (tests) sends one PR as before.
+  assert.ok(read("backend-node/src/config.ts").includes('const requestListRaw = optional(env, "PEGASUS_REQUEST_LIST") ?? "tool";'));
   assert.ok(requisitions.includes('const requestList: RequestListMode = config.pegasusRequestList ?? "off";'));
   assert.ok(requisitions.includes('if (requestList === "excel") return prepareForUpload(prId);'));
-  assert.ok(requisitions.includes('if (requestList === "tool") {'));
-  // The Request List belongs to a project: a placeholder number is stopped before the ERP is asked.
+  assert.ok(requisitions.includes('const routed = requestList === "tool" ? routeLines(lines) : null;'));
+  assert.ok(requisitions.includes("if (routed) return sendRouted(erp, "));
+  // Both ways belong to a project: a placeholder number is stopped before the ERP is asked.
   assert.match(
     requisitions,
-    /const blocked = requestListProblem\(erpHeader\);\s+if \(blocked\) \{\s*await recordError\(prId, blocked\);\s*return \{ sent: false, kind: "validation", message: blocked \};\s*\}/,
+    /const blocked = requestListProblem\(\{ project_no: projectNo \}\);\s+if \(blocked\) \{\s*await recordError\(prId, blocked\);\s*return \{ sent: false, kind: "validation", message: blocked \};\s*\}/,
   );
-  // The line keys are kept before the call, and the tool is named only through the adapter.
-  assert.ok(
-    requisitions.indexOf("await assignLineRefs(prId, prepared.ref);") > 0 &&
-      requisitions.indexOf("await assignLineRefs(prId, prepared.ref);") < requisitions.search(/const added = await erp\.gateway\.call<unknown>\(\s*subject,\s*REQUEST_LIST_TOOLS\.add,/),
-  );
-  assert.match(requisitions, /erp\.gateway\.call<unknown>\(\s*subject,\s*REQUEST_LIST_TOOLS\.add,/);
+  // Every key is kept before the first call, so a send stopped half way finishes with nothing made twice; the tool is named only
+  // through the adapter.
+  const routedSend = requisitions.slice(requisitions.indexOf("const sendRouted = async"));
+  const at = (pattern) => routedSend.search(pattern);
+  const firstCall = at(/"purchase_request_create"/);
+  for (const kept of [/await assignLineRefs\(\s*prId,\s*ref\s*\);/, /await assignGroupRefs\(\s*prId,/]) assert.ok(at(kept) > 0 && at(kept) < firstCall, String(kept));
+  assert.ok(firstCall > 0 && firstCall < at(/link\.gateway\.call<unknown>\(\s*subject,\s*PURCHASE_LIST_TOOLS\.add,\s*args\s*\)/));
   // One read per request per 15 minutes, whoever asks; inside that the last answer is shown.
   assert.ok(requisitions.includes("Date.now() - new Date(header.erp_synced_at).getTime() < ERP_LIST_SYNC_MINUTES * 60_000) return { synced: true, cached: true, erp: erpView(header) };"));
   // A recall after sending marks the request; it is never taken back while the ERP's list holds it.
-  assert.match(requisitions, /UPDATE dbo\.mat_prs SET erp_cancel_pending=1 WHERE id=@id AND erp_target=N'REQUEST_LIST' AND deleted_at IS NULL;[^]*throw new ApiError\(409, "erp_cancel_pending"/);
+  assert.match(requisitions, /UPDATE dbo\.mat_prs SET erp_cancel_pending=1 WHERE id=@id AND erp_target=N'REQUEST_LIST' AND deleted_at IS NULL;[^]*throw new ApiError\(\s*409,\s*"erp_cancel_pending"/);
   // The screen: where the request is, each line's answer, a refresh, and the sheet.
-  assert.ok(flat(material).includes('if (erp.target === "REQUEST_LIST") return ( <> <span className="mono">Request List</span>'));
+  assert.ok(flat(material).includes('if (erp.target === "REQUEST_LIST") return ( <> <span className="mono">ERP</span>'));
+  assert.ok(flat(material).includes('<small className="muted"> <RoutedSummary label={erp.statusLabel} /> </small>'));
   assert.ok(flat(material).includes('{hasLineAnswers ? ( <td className="pg-line-erp"> <LineErp erp={line.erp} /> </td> ) : null}'));
   // A line the ERP has not answered for shows no status: a sheet waiting to be uploaded is not "waiting for Purchasing".
   assert.ok(material.includes('if (!erp?.status) return <span className="muted">—</span>;'));
@@ -347,4 +357,28 @@ test("an approved request goes to the ERP as the server is told: one PR, a sheet
     /GRANT UPDATE \(erp_line_ref, erp_item_id, erp_line_status, erp_line_status_label, erp_cancelled_reason, erp_line_url\) ON OBJECT::dbo\.mat_pr_lines TO \[iot_team_app_role\];/,
   );
   assert.ok(read("backend-node/src/migration-validation.ts").includes('{ version: 112, fileName: "112_request_list_line_grants.sql", name: "Request list line grants" }'));
+});
+
+test("a line with a known supplier goes on that supplier's ERP PR, the rest to the project's Purchase list (ERP team 2026-12-09)", () => {
+  // The PR sheet: a Supplier cell per row, picked from the supplier list, marked when the ERP does not know the supplier.
+  const editor = read("app/system/production/PurchaseRequestEditor.tsx");
+  assert.ok(editor.includes('data-guide="pr.supplier"'));
+  assert.ok(editor.includes('list="pr-supplier-options"') && editor.includes('<datalist id="pr-supplier-options">'));
+  assert.ok(editor.includes('"ไม่มีใน ERP · ไปรายการที่ต้องซื้อ"'));
+  // The request page says which way each line went, and the request's count of PRs, Purchase list lines and ordered lines.
+  assert.ok(material.includes('<LocalizedText text={erp.group ? "PR ถึงซัพ" : "รายการที่ต้องซื้อ"} />'));
+  assert.ok(material.includes("function RoutedSummary({ label }: { label: string | null | undefined })"));
+  assert.ok(material.includes("ordered = /(\\d+)\\/(\\d+) ordered/.exec(text);"));
+  // One ERP PR per supplier, its own external_ref; migration 142 keeps which one a line went on.
+  const adapter = read("backend-node/src/erp-request-list.ts");
+  assert.ok(adapter.includes("export const supplierGroupRef = (externalRef: string, supplierId: number): string => `${externalRef}-S${supplierId}`;"));
+  assert.ok(read("backend-node/src/erp-purchasing.ts").includes("...(supplierId ? { suggested_supplier_id: supplierId } : {})"));
+  const migration = read("database/migrations/142_pr_line_erp_group.sql");
+  assert.match(migration, /ALTER TABLE dbo\.mat_pr_lines ADD erp_group_ref nvarchar\(100\) NULL;/);
+  assert.match(migration, /GRANT UPDATE \(erp_group_ref\) ON OBJECT::dbo\.mat_pr_lines TO \[iot_team_app_role\]/);
+  assert.match(read("database/rollback/142_pr_line_erp_group.rollback.sql"), /DELETE FROM dbo\.schema_versions WHERE version = 142;/);
+  assert.ok(read("backend-node/src/migration-validation.ts").includes('{ version: 142, fileName: "142_pr_line_erp_group.sql", name: "PR line ERP group" }'));
+  assert.ok(read("database/scripts/020_deploy_fresh_database.sql").includes(":r database/migrations/142_pr_line_erp_group.sql"));
+  // The How-to guide teaches the Supplier cell.
+  assert.ok(read("app/system/production/guide-catalog.ts").includes('target: "pr.supplier",'));
 });

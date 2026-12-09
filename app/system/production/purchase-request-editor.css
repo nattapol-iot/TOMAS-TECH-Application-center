@@ -24,10 +24,40 @@
   }
 }
 
+/*
+ * The Supplier column (2026-12-09) widens the sheet by 160px. The table's own widths live in pegasus-skin.css, a file shared with other
+ * screens; `table.` outranks them here without touching it.
+ */
+.pg-skin table.pr-plan-table {
+  min-width: 1486px;
+}
+
+.pg-skin table.pr-plan-table.with-form {
+  min-width: 2146px;
+}
+
 .pg-skin .pr-plan-table.with-qt {
-  min-width: 1471px;
+  min-width: 1631px;
 }
 
 .pg-skin .pr-plan-table.with-form.with-qt {
-  min-width: 2131px;
+  min-width: 2291px;
+}
+
+/* A supplier the ERP does not know: one short line under its cell, so the row keeps its height (the whole note is on hover). */
+.pg-skin .pr-plan-table td.pg-in .pr-supplier-note {
+  display: block;
+  margin-top: -6px;
+  padding: 0 10px 4px;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A supplier name the list does not have: the cell shows it, as the row's message does. */
+.pg-skin .pr-plan-table td.pg-in input[aria-invalid="true"] {
+  color: var(--pg-red-fg);
+  background: var(--pg-danger-bg);
 }

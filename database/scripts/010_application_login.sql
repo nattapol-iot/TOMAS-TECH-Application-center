@@ -919,4 +919,8 @@ GO
 -- database/migrations/140_menu_access_rules.sql
 GRANT SELECT, INSERT, UPDATE ON OBJECT::dbo.menu_access_rules TO [iot_team_app_role];
 GO
+
+-- database/migrations/142_pr_line_erp_group.sql
+GRANT UPDATE (erp_group_ref) ON OBJECT::dbo.mat_pr_lines TO [iot_team_app_role];
+GO
 -- END GENERATED MIGRATION GRANTS
