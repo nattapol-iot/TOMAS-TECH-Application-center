@@ -36,7 +36,7 @@ import {
   type InquiryAttachment,
   type InquiryDetail,
 } from "../api-client";
-import { Badge, Drawer, EmptyState, Field, Icon, PageHeader, Panel, Person, Pill, ProgressCell, Tabs, toneOf } from "../ui";
+import { Badge, Drawer, EmptyState, Field, Icon, PageHeader, Panel, Person, Pill, ProgressCell, Tabs, toneOf, LoadingBlock } from "../ui";
 import { DateInput } from "../DateInput";
 import "./inquiry-create.css";
 import { ESTIMATE_OWNER_ROLES, hasRole, rolesOf } from "../../../backend-node/src/user-roles";
@@ -161,10 +161,9 @@ function InquiryList({ bootstrap, notify, refreshBootstrap, onCreate, onOpen, op
     <>
       <Suspense
         fallback={
-          <div className="empty">
-            <span className="spinner" />
+          <LoadingBlock>
             <LocalizedText text={"Loading from SQL Server…"} />
-          </div>
+          </LoadingBlock>
         }
       >
         <InquiryListPage
@@ -468,10 +467,9 @@ function InquiryDetailScreen({ id, bootstrap, notify, refreshBootstrap, openEsti
   );
   if (loading && !detail)
     return (
-      <div className="empty">
-        <span className="spinner" />
+      <LoadingBlock>
         <LocalizedText text={"Loading inquiry from SQL Server…"} />
-      </div>
+      </LoadingBlock>
     );
   if (!detail)
     return (

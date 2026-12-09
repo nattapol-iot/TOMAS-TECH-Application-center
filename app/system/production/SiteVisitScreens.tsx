@@ -95,6 +95,7 @@ import {
   Toolbar,
   toneOf,
   type Tone,
+  LoadingBlock,
 } from "../ui";
 import { useT } from "../i18n";
 import { seedVisitRequest, visitNextAction } from "../../../lib/inquiry-visit-flow";
@@ -184,12 +185,7 @@ function LoadError({ message, retry }: { message: string; retry: () => void }) {
 
 function Loading() {
   const t = useT();
-  return (
-    <div className="empty">
-      <span className="spinner" />
-      {t("Loading from SQL Server…")}
-    </div>
-  );
+  return <LoadingBlock>{t("Loading from SQL Server…")}</LoadingBlock>;
 }
 
 function NoPermission({ what }: { what: string }) {

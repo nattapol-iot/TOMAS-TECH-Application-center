@@ -12,7 +12,7 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useS
 import type { CostCell, CostView } from "../tomas-ui/ProjectCostView";
 import { apiRequest, type BootstrapData } from "../api-client";
 import { useT } from "../i18n";
-import { Badge, EmptyState, FilterChips, Icon, Modal, Pagination, Panel, SearchInput, TablePageSize, toneOf, type FilterItem, type Tone } from "../ui";
+import { Badge, EmptyState, FilterChips, Icon, Modal, Pagination, Panel, SearchInput, TablePageSize, toneOf, type FilterItem, type Tone, LoadingBlock } from "../ui";
 import { flagLink, numberLink, optionalChoiceLink, placeId, textLink, useLinkedState, useScreenPlace } from "../screen-link";
 import {
   BUDGET_STATES,
@@ -778,13 +778,7 @@ function ProjectCostPage(cost: ReturnType<typeof useProjectCostDetail>) {
   const splitTotal = purchases ? purchases.categories.reduce((sum, item) => sum + (item.budget ?? 0), 0) : 0;
   return (
     <>
-      <Suspense
-        fallback={
-          <div className="empty">
-            <span className="spinner" />
-          </div>
-        }
-      >
+      <Suspense fallback={<LoadingBlock />}>
         <ProjectCostView
           views={{ label: t("Cost.views"), options: COST_VIEWS.map((value) => ({ value, label: t(`Cost.view.${value}`) })), value: view, onChange: setView }}
           cells={cells}

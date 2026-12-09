@@ -131,7 +131,7 @@ import "./master-data.css";
 // eager screen module loads their styles on the first page.
 import "../segment-filters.css";
 import "./project-portfolio.css";
-import { Badge, EmptyState, Field, Icon, KpiCard, Modal, PageHeader, Pagination, Panel, SearchInput, TablePageSize, Tabs, Toolbar, type IconName, type Tone } from "../ui";
+import { Badge, EmptyState, Field, Icon, KpiCard, Modal, PageHeader, Pagination, Panel, SearchInput, TablePageSize, Tabs, Toolbar, type IconName, type Tone, LoadingBlock } from "../ui";
 import { DateInput } from "../DateInput";
 
 type CommonProps = {
@@ -547,12 +547,7 @@ export function ProductionDashboard({
             ]}
           />
           <div className="dashboard-task-list" role="tabpanel">
-            {loading && !workItems.length ? (
-              <div className="dashboard-loading">
-                <span className="spinner" />
-                {t("กำลังโหลดงานของคุณ…")}
-              </div>
-            ) : null}
+            {loading && !workItems.length ? <LoadingBlock compact>{t("กำลังโหลดงานของคุณ…")}</LoadingBlock> : null}
             {!loading && !canReadSchedule ? <EmptyState icon="lock" title="ไม่มีสิทธิ์ดู Project Schedule" message="ทางลัดโมดูลอื่นที่คุณใช้งานได้ยังแสดงอยู่ด้านล่าง" /> : null}
             {!loading && canReadSchedule && !displayedWork.length ? (
               <EmptyState icon="checkCircle" title={taskTab === "done" ? "ยังไม่มีงานที่ปิดแล้ว" : "ไม่มีงานในช่วงนี้"} message={taskTab === "done" ? "งานที่ทำเสร็จจะกลับมาแสดงที่นี่" : "คุณไม่มีงานที่ต้องทำในช่วงเวลานี้"} />
@@ -675,12 +670,7 @@ export function ProductionDashboard({
                 </span>
               </div>
             ) : null}
-            {loading ? (
-              <div className="dashboard-loading">
-                <span className="spinner" />
-                {t("กำลังตรวจรายการ…")}
-              </div>
-            ) : null}
+            {loading ? <LoadingBlock compact>{t("กำลังตรวจรายการ…")}</LoadingBlock> : null}
           </div>
         </Panel>
       </section>
@@ -1326,13 +1316,7 @@ export function ProductionProjects({
         </details>
       ) : null}
       {sorted.length && mode === "list" ? (
-        <Suspense
-          fallback={
-            <div className="empty">
-              <span className="spinner" />
-            </div>
-          }
-        >
+        <Suspense fallback={<LoadingBlock />}>
           <ProjectListTable
             labels={{
               actions: uiText("Actions"),
@@ -1406,10 +1390,9 @@ export function ProductionProjects({
               />
             </>
           ) : loading ? (
-            <div className="empty">
-              <span className="spinner" />
+            <LoadingBlock>
               <LocalizedText text={"Portfolio.loading"} />
-            </div>
+            </LoadingBlock>
           ) : items.length && filtered ? (
             <EmptyState
               icon="filter"
@@ -1618,10 +1601,9 @@ export function ProjectPage({
       <div className="project-page">
         {back}
         {state === "loading" ? (
-          <div className="empty">
-            <span className="spinner" />
+          <LoadingBlock>
             <LocalizedText text={"Portfolio.loading"} />
-          </div>
+          </LoadingBlock>
         ) : state === "missing" ? (
           <EmptyState icon="folder" title="ProjectPage.missing" message={uiText("ProjectPage.missingHint").replace("{no}", projectNo)} />
         ) : (
@@ -1693,15 +1675,7 @@ export function ProjectPage({
             <ProjectCostPanel projectId={item.id} />
           </>
         ) : null}
-        <Suspense
-          fallback={
-            <div className="empty">
-              <span className="spinner" />
-            </div>
-          }
-        >
-          {shownTab === "documents" ? <ProjectDocumentsTab project={item} canWrite={canWrite} notify={notify} /> : null}
-        </Suspense>
+        <Suspense fallback={<LoadingBlock />}>{shownTab === "documents" ? <ProjectDocumentsTab project={item} canWrite={canWrite} notify={notify} /> : null}</Suspense>
       </div>
       {editing ? (
         <EditProjectModal
@@ -2027,13 +2001,7 @@ function ProjectOverviewTab({
     },
   ];
   return (
-    <Suspense
-      fallback={
-        <div className="empty">
-          <span className="spinner" />
-        </div>
-      }
-    >
+    <Suspense fallback={<LoadingBlock />}>
       <ProjectOverviewBoxes cells={cells} error={error ? { message: error, retryLabel: uiText("Try again"), onRetry: () => setAttempt((value) => value + 1) } : null} boxes={boxes} />
     </Suspense>
   );
@@ -2355,10 +2323,9 @@ function ProjectMembersModal({
             </table>
           </div>
         ) : loading ? (
-          <div className="empty">
-            <span className="spinner" />
+          <LoadingBlock>
             <LocalizedText text={"Loading…"} />
-          </div>
+          </LoadingBlock>
         ) : !loadError ? (
           <EmptyState icon="users" title="No team members yet" message="เพิ่มคนแรกที่ด้านบนเพื่อให้พวกเขามองเห็นโปรเจกต์นี้" />
         ) : null}
@@ -3160,10 +3127,9 @@ function ProjectDocumentsModal({
             </table>
           </div>
         ) : loading ? (
-          <div className="empty">
-            <span className="spinner" />
+          <LoadingBlock>
             <LocalizedText text={"Loading…"} />
-          </div>
+          </LoadingBlock>
         ) : !loadError ? (
           <EmptyState
             icon="file"
@@ -3977,10 +3943,9 @@ export function ProductionInventory({ bootstrap }: Pick<CommonProps, "bootstrap"
             </table>
           </div>
         ) : loading ? (
-          <div className="empty">
-            <span className="spinner" />
+          <LoadingBlock>
             <LocalizedText text={"Loading…"} />
-          </div>
+          </LoadingBlock>
         ) : (
           <EmptyState icon="database" title="No inventory item found" message="เพิ่ม Material master และรับสินค้าเข้าระบบก่อน" />
         )}
@@ -4314,10 +4279,9 @@ function SupplierMasterTab({ bootstrap, canWrite, canCreate, notify, refreshBoot
             <Pagination page={Math.min(page, pageCount)} pageCount={pageCount} from={from} to={to} total={total} onPage={setPage} />
           </div>
         ) : loading ? (
-          <div className="empty">
-            <span className="spinner" />
+          <LoadingBlock>
             <LocalizedText text={"Loading…"} />
-          </div>
+          </LoadingBlock>
         ) : !error ? (
           <EmptyState icon="truck" title="No supplier found" message="ลองเปลี่ยนคำค้นหา หรือกด Add supplier เพื่อเพิ่มผู้ขาย" />
         ) : null}
@@ -4761,10 +4725,9 @@ function InventoryMasterList() {
       ) : null}
       <Panel title={`${filtered.length} inventory items`} subtitle="ข้อมูลสินค้าอ้างอิง · ดูยอดคงเหลือและการเคลื่อนไหวที่เมนู Inventory" flush>
         {loading ? (
-          <div className="empty">
-            <span className="spinner" />
+          <LoadingBlock>
             <LocalizedText text={"Loading…"} />
-          </div>
+          </LoadingBlock>
         ) : filtered.length ? (
           <div className="table-wrap">
             <TablePageSize
@@ -5390,10 +5353,7 @@ function EmployeeMasterTab({ canWrite, notify }: { canWrite: boolean; notify: (m
             <Pagination page={resolvedPage} pageCount={pageCount} from={from} to={to} total={total} onPage={setPage} />
           </div>
         ) : loading ? (
-          <div className="empty">
-            <span className="spinner" />
-            {t("Loading…")}
-          </div>
+          <LoadingBlock>{t("Loading…")}</LoadingBlock>
         ) : !error ? (
           <EmptyState icon="users" title={t("No employee found")} message={t("Add an employee or change the search filters")} />
         ) : null}

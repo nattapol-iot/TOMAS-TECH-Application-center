@@ -611,7 +611,9 @@ export function KpiCard({ label, value, note, tone = "slate", icon, onClick }: {
       </span>
       <span className="kpi-body">
         <span className="kpi-label">{t(label)}</span>
-        <strong className="kpi-value">{value}</strong>
+        <strong className="kpi-value">
+          <CountUp value={value} />
+        </strong>
         {note ? <span className="kpi-note">{t(note)}</span> : null}
       </span>
     </Tag>
@@ -623,8 +625,84 @@ export function SummaryTile({ label, value, note, strong, tone }: { label: strin
   return (
     <div className={`summary-tile${strong ? " strong" : ""}${tone ? ` ${tone}` : ""}`}>
       <span>{t(label)}</span>
-      <strong>{value}</strong>
+      <strong>
+        <CountUp value={value} />
+      </strong>
       {note ? <em>{t(note)}</em> : null}
+    </div>
+  );
+}
+
+/**
+ * A figure that counts up to its value when it first shows, and from the old value when it changes
+ * (motion phase 2). Only a plain figure counts, with its prefix and suffix kept ("฿48,600", "72%",
+ * "7.5 ชม."); text with a second number in it ("12/40", a date) is shown as it is.
+ * It writes into React's own text node and ends on the exact text, so React's next update still lands.
+ */
+export function CountUp({ value }: { value: string | number }) {
+  const text = String(value);
+  const ref = useRef<HTMLSpanElement>(null);
+  const shown = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const figure = splitFigure(text);
+    const node = ref.current?.firstChild;
+    const from = shown.current ?? 0;
+    shown.current = figure?.value ?? null;
+    if (!figure || !(node instanceof Text) || from === figure.value || prefersLessMotion() || typeof requestAnimationFrame !== "function") return;
+    // Layout effects run before paint: show the starting figure now, so the final one never flashes first.
+    node.nodeValue = formatFigure(figure, from);
+    const start = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - start) / COUNT_UP_MS);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      node.nodeValue = progress < 1 ? formatFigure(figure, from + (figure.value - from) * eased) : text;
+      if (progress < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    // Only stop: by the time this runs React has already written the next value into the node.
+    return () => cancelAnimationFrame(frame);
+  }, [text]);
+  return <span ref={ref}>{text}</span>;
+}
+
+const COUNT_UP_MS = 600;
+
+type Figure = { prefix: string; value: number; decimals: number; grouped: boolean; suffix: string };
+
+function splitFigure(text: string): Figure | null {
+  const match = /^([^\d]*?)(-?\d[\d,]*(?:\.\d+)?)([^\d]*)$/.exec(text.trim());
+  if (!match) return null;
+  const digits = match[2];
+  const value = Number(digits.replace(/,/g, ""));
+  if (!Number.isFinite(value)) return null;
+  return { prefix: match[1], value, decimals: digits.includes(".") ? digits.split(".")[1].length : 0, grouped: digits.includes(","), suffix: match[3] };
+}
+
+function formatFigure(figure: Figure, value: number) {
+  const fixed = value.toFixed(figure.decimals);
+  if (!figure.grouped) return figure.prefix + fixed + figure.suffix;
+  const [whole, fraction] = fixed.split(".");
+  return figure.prefix + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (fraction ? `.${fraction}` : "") + figure.suffix;
+}
+
+/**
+ * The shared "loading" state (motion phase 2): shimmering placeholder rows shaped like the list that
+ * is coming, with the screen's own words under them for screen readers and anyone who reads them.
+ */
+export function LoadingBlock({ children, rows = 3, compact }: { children?: React.ReactNode; rows?: number; compact?: boolean }) {
+  return (
+    <div className={compact ? "loading-block compact" : "loading-block"} role="status" aria-live="polite">
+      <span className="loading-skeleton" aria-hidden="true">
+        {Array.from({ length: rows }, (_, index) => (
+          <span className="loading-skeleton-row" key={index}>
+            <i />
+            <i />
+            <i />
+          </span>
+        ))}
+      </span>
+      {children ? <span className="loading-label">{children}</span> : null}
     </div>
   );
 }

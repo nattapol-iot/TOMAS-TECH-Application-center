@@ -31,7 +31,7 @@ import { BusinessCardScanner } from "./BusinessCardScanner";
 import { ErpMasterPanel } from "./ErpMasterPanel";
 import { listAllProjectsByNumber } from "../project-overview-client";
 import { canonicalLocalizedName, contactNameLines, localizedNameLines, localizedNamesFromCard, type ContactTitles, type LocalizedNames } from "./customer-localized-names";
-import { Badge, EmptyState, Field, Icon, KpiCard, Modal, PageHeader, Pagination, Panel, SearchInput, Select, TablePageSize, Tabs, Toolbar } from "../ui";
+import { Badge, EmptyState, Field, Icon, KpiCard, Modal, PageHeader, Pagination, Panel, SearchInput, Select, TablePageSize, Tabs, Toolbar, LoadingBlock } from "../ui";
 import { DateInput } from "../DateInput";
 import { PegasusScreen } from "./PegasusScreen";
 import { IS_TMT_ID_MODE } from "../tmt-id.constants";
@@ -1219,10 +1219,9 @@ function InventoryReportView({ report, loading }: { report: InventoryValueReport
     return (
       <Panel>
         {loading ? (
-          <div className="empty">
-            <span className="spinner" />
+          <LoadingBlock>
             <LocalizedText text={"Loading live report…"} />
-          </div>
+          </LoadingBlock>
         ) : (
           <EmptyState icon="chart" title={uiText("No report loaded")} message="เลือกวันที่แล้วกด Refresh" />
         )}
@@ -1322,10 +1321,9 @@ function SupplierReportView({ report, loading }: { report: SupplierPerformanceRe
     return (
       <Panel>
         {loading ? (
-          <div className="empty">
-            <span className="spinner" />
+          <LoadingBlock>
             <LocalizedText text={"Loading live report…"} />
-          </div>
+          </LoadingBlock>
         ) : (
           <EmptyState icon="truck" title={uiText("No report loaded")} message="เลือกช่วงเวลาแล้วกด Refresh" />
         )}
@@ -1404,10 +1402,9 @@ function PrCycleReportView({ report, loading }: { report: PrCycleTimeReport | nu
     return (
       <Panel>
         {loading ? (
-          <div className="empty">
-            <span className="spinner" />
+          <LoadingBlock>
             <LocalizedText text={"Loading live report…"} />
-          </div>
+          </LoadingBlock>
         ) : (
           <EmptyState icon="clock" title={uiText("No report loaded")} message="เลือกช่วงเวลาแล้วกด Refresh" />
         )}
@@ -1508,10 +1505,9 @@ function ProjectCostReportView({ report, loading, projectSelected }: { report: P
     return (
       <Panel>
         {loading ? (
-          <div className="empty">
-            <span className="spinner" />
+          <LoadingBlock>
             <LocalizedText text={"Loading live report…"} />
-          </div>
+          </LoadingBlock>
         ) : (
           <EmptyState icon="chart" title={uiText("No report loaded")} message="กด Refresh เพื่อลองอีกครั้ง" />
         )}
@@ -1958,10 +1954,9 @@ export function ProductionAuditLog({ bootstrap }: AdminAnalyticsProps) {
             />
           </div>
         ) : loading ? (
-          <div className="empty">
-            <span className="spinner" />
+          <LoadingBlock>
             <LocalizedText text={"Loading…"} />
-          </div>
+          </LoadingBlock>
         ) : (
           <EmptyState icon="shield" title="No audit events" message="ไม่พบเหตุการณ์ตามตัวกรองนี้" />
         )}

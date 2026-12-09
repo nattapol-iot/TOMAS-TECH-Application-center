@@ -3607,7 +3607,7 @@ td strong {
   display: block;
   height: 100%;
   border-radius: var(--r-pill);
-  transition: width 200ms ease;
+  transition: width var(--motion-slow) var(--ease-out);
 }
 .progress b.green {
   background: var(--green);
@@ -4899,6 +4899,120 @@ body.fullscreen-overlay-open {
   transition:
     transform var(--motion-base) var(--ease-out),
     width var(--motion-base) var(--ease-out);
+}
+
+/* Motion phase 2 (2026-12-09) — while data loads, and when it lands.
+   LoadingBlock (ui.tsx) draws placeholder rows shaped like the list that is
+   coming; the screen's own words stay under them. */
+.loading-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  grid-column: 1 / -1;
+  width: 100%;
+  padding: 18px 20px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.loading-block.compact {
+  gap: 8px;
+  padding: 12px 14px;
+}
+.loading-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.loading-block.compact .loading-skeleton {
+  gap: 8px;
+}
+.loading-skeleton-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 2.6fr) minmax(0, 0.8fr);
+  gap: 16px;
+  align-items: center;
+}
+.loading-skeleton-row i {
+  display: block;
+  height: 10px;
+  border-radius: var(--r-pill);
+  background: var(--n-100);
+}
+.loading-skeleton-row:nth-child(2) i:nth-child(2) {
+  width: 78%;
+}
+.loading-skeleton-row:nth-child(3) i:nth-child(2) {
+  width: 62%;
+}
+.loading-skeleton-row:nth-child(even) i:first-child {
+  width: 84%;
+}
+.loading-label {
+  font-size: var(--fs-xs);
+}
+@keyframes skeleton-shimmer {
+  to {
+    background-position: -150% 0;
+  }
+}
+@keyframes row-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes bar-grow {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loading-skeleton-row i {
+    background: linear-gradient(90deg, var(--n-100) 30%, var(--n-50) 50%, var(--n-100) 70%) 0 0 / 300% 100%;
+    animation: skeleton-shimmer 1.4s linear infinite;
+  }
+
+  /* Rows of a read-only list fade in top to bottom, 30ms apart, capped at the
+     eighth row so nothing waits more than 240ms. Rows holding an input (an
+     editable sheet) never move. Opacity only: a transform would unpin sticky
+     cells. */
+  .table-wrap > table > tbody > tr:not(:has(input, select, textarea)) {
+    animation: row-in var(--motion-base) var(--ease-out) both;
+  }
+  .table-wrap > table > tbody > tr:nth-child(2) {
+    animation-delay: 30ms;
+  }
+  .table-wrap > table > tbody > tr:nth-child(3) {
+    animation-delay: 60ms;
+  }
+  .table-wrap > table > tbody > tr:nth-child(4) {
+    animation-delay: 90ms;
+  }
+  .table-wrap > table > tbody > tr:nth-child(5) {
+    animation-delay: 120ms;
+  }
+  .table-wrap > table > tbody > tr:nth-child(6) {
+    animation-delay: 150ms;
+  }
+  .table-wrap > table > tbody > tr:nth-child(7) {
+    animation-delay: 180ms;
+  }
+  .table-wrap > table > tbody > tr:nth-child(8) {
+    animation-delay: 210ms;
+  }
+  .table-wrap > table > tbody > tr:nth-child(n + 9) {
+    animation-delay: 240ms;
+  }
+
+  /* An empty state settles in rather than flashing up. */
+  .empty {
+    animation: row-in var(--motion-base) var(--ease-out);
+  }
+
+  /* Progress bars and filter bars fill from the left when they first show. */
+  .progress b,
+  .segment-bar-track {
+    animation: bar-grow 600ms var(--ease-out) both;
+  }
 }
 
 /* One rule for people who ask the system for less motion: transitions finish
