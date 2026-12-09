@@ -5,6 +5,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 
 /* The package details and draft form are on @tomas-tc/ui (owner follow-up 2026-11-28); they load with the page. */
 const KitLaborPackageDetail = lazy(() => import("../tomas-ui/LaborPackageDetail").then((module) => ({ default: module.LaborPackageDetail })));
+/* As its own menu screen the list is the Module Templates table (owner 2026-12-09); a package opens in a dialog. */
+const KitLaborPackageList = lazy(() => import("../tomas-ui/EstimatingLibraryPages").then((module) => ({ default: module.LaborPackageListView })));
 import {
   ApiClientError,
   createLaborPackage,
@@ -17,7 +19,7 @@ import {
   type LaborPackageInput,
   type LaborPackageSummary,
 } from "../api-client";
-import { Badge, EmptyState, Icon, PageHeader, Pagination, Panel, SearchInput, LoadingBlock } from "../ui";
+import { Badge, EmptyState, Icon, Modal, Pagination, Panel, SearchInput, LoadingBlock } from "../ui";
 import { laborPackageInput, laborPackagePermissions, suggestedCopyCode } from "../../../lib/labor-package-master";
 
 import { useLanguage } from "../i18n";
@@ -48,6 +50,10 @@ export function LaborPackageMaster({
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE);
+  /* The menu screen shows a package in a dialog; inside an estimate's dialog the list and the details sit side by side. */
+  const standalone = !onClose;
+  const [detailOpen, setDetailOpen] = useState(false);
   const [items, setItems] = useState<LaborPackageSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [selected, setSelected] = useState<LaborPackageDetail | null>(null);
@@ -96,7 +102,7 @@ export function LaborPackageMaster({
     const sequence = ++listSequence.current;
     const timer = window.setTimeout(() => {
       setLoadingList(true);
-      void listLaborPackages({ search: search || undefined, status: status || undefined, page, pageSize: PAGE_SIZE })
+      void listLaborPackages({ search: search || undefined, status: status || undefined, page, pageSize })
         .then((result) => {
           if (sequence !== listSequence.current) return;
           setItems(result.items);
@@ -117,18 +123,19 @@ export function LaborPackageMaster({
         });
     }, 180);
     return () => window.clearTimeout(timer);
-  }, [page, refreshKey, search, status]);
+  }, [page, pageSize, refreshKey, search, status]);
 
   const initialLoaded = useRef<number | undefined>(undefined);
   const firstSelection = useRef(false);
   useEffect(() => {
-    if (initialPackageId || firstSelection.current || selected || !items.length) return;
+    // The side-by-side layout opens the first package so the details pane is never empty; the menu screen waits for a click.
+    if (standalone || initialPackageId || firstSelection.current || selected || !items.length) return;
     const timer = window.setTimeout(() => {
       firstSelection.current = true;
       void loadDetail(items[0].id);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [initialPackageId, items, loadDetail, selected]);
+  }, [initialPackageId, items, loadDetail, selected, standalone]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -256,29 +263,52 @@ export function LaborPackageMaster({
     </details>
   );
 
-  return (
-    <div className="labor-master">
-      {!onClose ? (
-        <PageHeader
-          eyebrow={t("Labor Packages")}
-          title={t("Labor Packages")}
-          subtitle={t("Save time with reusable activities, staffing and durations.")}
-          actions={
-            <>
-              <button className="btn ghost" type="button" disabled={saving || installing || loadingDetail} onClick={refresh}>
-                <Icon name="refresh" />
-                {t("Refresh")}
-              </button>
-              {permission.canPublish ? (
-                <button className="btn default" type="button" disabled={saving || installing} onClick={() => setShowInstallConfirm(true)}>
-                  <Icon name="layers" />
-                  {t("Install standard library")}
-                </button>
-              ) : null}
-            </>
-          }
+  const closeDetail = async () => {
+    if (saving || (dirty && !(await confirmDialog(t("Discard unsaved changes?"), { danger: true })))) return;
+    setDetailOpen(false);
+    setCopying(false);
+    setDirty(false);
+    if (selected) setDraft(laborPackageInput(selected));
+  };
+  const detailForm =
+    draft && !loadingDetail ? (
+      <Suspense fallback={null}>
+        <KitLaborPackageDetail
+          t={t}
+          draft={draft}
+          status={copying ? "Draft" : (selected?.status ?? "Draft")}
+          revision={selected?.revision}
+          title={copying ? t("New draft copy") : (selected?.name ?? t("Package details"))}
+          copying={copying}
+          dirty={dirty}
+          saving={saving}
+          editable={editable}
+          canEditDraft={permission.canEditDraft}
+          canPublish={permission.canPublish}
+          onPatchHeader={patchHeader}
+          onPatchLine={patchLine}
+          onSave={(publish) => void save(publish)}
+          onStartCopy={startCopy}
+          onDiscard={async () => {
+            if (selected && (await confirmDialog(t("Discard unsaved changes?"), { danger: true }))) {
+              setDraft(laborPackageInput(selected));
+              setDirty(false);
+            }
+          }}
+          onCancelCopy={async () => {
+            if (selected && (await confirmDialog(t("Discard unsaved changes?"), { danger: true }))) {
+              setDraft(laborPackageInput(selected));
+              setCopying(false);
+              setDirty(false);
+            }
+          }}
+          onClose={onClose && !onBack ? () => void close() : undefined}
         />
-      ) : null}
+      </Suspense>
+    ) : null;
+
+  const notices = (
+    <>
       {onBack ? (
         <div className="labor-back">
           <button className="btn ghost sm" type="button" disabled={saving} onClick={back}>
@@ -336,6 +366,63 @@ export function LaborPackageMaster({
           <span>{t("View only — you can review packages but cannot edit them.")}</span>
         </div>
       ) : null}
+    </>
+  );
+
+  if (standalone)
+    return (
+      <div className="labor-master">
+        {notices}
+        {unavailable ? (
+          <EmptyState icon="alertCircle" title={t("Labor packages are unavailable")} message={unavailable} />
+        ) : (
+          <Suspense fallback={<LoadingBlock>{t("Loading packages…")}</LoadingBlock>}>
+            <KitLaborPackageList
+              items={items}
+              total={total}
+              paging={{
+                page,
+                perPage: pageSize,
+                total,
+                onPage: setPage,
+                onPerPage: (value) => {
+                  setPageSize(value);
+                  setPage(1);
+                },
+              }}
+              search={search}
+              onSearch={(value) => {
+                setSearch(value);
+                setPage(1);
+              }}
+              status={status}
+              onStatus={(value) => {
+                setStatus(value);
+                setPage(1);
+              }}
+              loading={loadingList}
+              failed={Boolean(listError)}
+              onReload={refresh}
+              canInstall={permission.canPublish && !installing}
+              onInstall={() => setShowInstallConfirm(true)}
+              onOpen={(id) => {
+                setDetailOpen(true);
+                void loadDetail(id, true);
+              }}
+            />
+          </Suspense>
+        )}
+        {detailOpen ? (
+          <Modal title={copying ? t("New draft copy") : (selected?.name ?? t("Package details"))} size="wide" onClose={() => void closeDetail()}>
+            {detailForm ?? <LoadingBlock>{t("Loading details…")}</LoadingBlock>}
+          </Modal>
+        ) : null}
+      </div>
+    );
+
+  return (
+    <div className="labor-master">
+      {notices}
       <p className="labor-note muted">{t("Labor packages use person-days. Travel, accommodation, tools and safety are installed as companion templates in Module Templates.")}</p>
       {help}
       {unavailable ? (
@@ -453,41 +540,7 @@ export function LaborPackageMaster({
                 {t("Back to the package list")}
               </button>
             ) : null}
-            {draft && !loadingDetail ? (
-              <Suspense fallback={null}>
-                <KitLaborPackageDetail
-                  t={t}
-                  draft={draft}
-                  status={copying ? "Draft" : (selected?.status ?? "Draft")}
-                  revision={selected?.revision}
-                  title={copying ? t("New draft copy") : (selected?.name ?? t("Package details"))}
-                  copying={copying}
-                  dirty={dirty}
-                  saving={saving}
-                  editable={editable}
-                  canEditDraft={permission.canEditDraft}
-                  canPublish={permission.canPublish}
-                  onPatchHeader={patchHeader}
-                  onPatchLine={patchLine}
-                  onSave={(publish) => void save(publish)}
-                  onStartCopy={startCopy}
-                  onDiscard={async () => {
-                    if (selected && (await confirmDialog(t("Discard unsaved changes?"), { danger: true }))) {
-                      setDraft(laborPackageInput(selected));
-                      setDirty(false);
-                    }
-                  }}
-                  onCancelCopy={async () => {
-                    if (selected && (await confirmDialog(t("Discard unsaved changes?"), { danger: true }))) {
-                      setDraft(laborPackageInput(selected));
-                      setCopying(false);
-                      setDirty(false);
-                    }
-                  }}
-                  onClose={onClose && !onBack ? () => void close() : undefined}
-                />
-              </Suspense>
-            ) : (
+            {detailForm ?? (
               <Panel title={t("Package details")}>
                 {loadingDetail ? (
                   <LoadingBlock>{t("Loading details…")}</LoadingBlock>
