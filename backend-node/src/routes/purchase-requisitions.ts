@@ -34,11 +34,13 @@ import {
   type ErpDepartment,
   type ErpFailure,
   type ErpGateway,
+  type ErpHeader,
   type ErpLine,
   erpLineProblem,
   ERP_MAX_QUANTITY,
   type ErpRequest,
   erpRequestArguments,
+  type ErpResult,
   isFinalErpStatus,
   isPlaceholder,
   localStatusFor,
@@ -46,14 +48,25 @@ import {
   suggestDepartment,
 } from "../erp-purchasing.js";
 import {
-  parseRequestListItems,
-  REQUEST_LIST_TOOLS,
-  requestListAddArguments,
+  erpSupplierNumber,
+  inPieces,
+  lineOnErpPr,
+  PURCHASE_LIST_TOOLS,
+  purchaseListAddCalls,
+  purchaseListOutcome,
+  readPurchaseList,
+  readPurchaseListAdded,
+  readPurchaseListRemoval,
+  requestListLabel,
   requestListLineRef,
   requestListProblem,
   requestStatusFor,
+  type PurchaseList,
   type RequestListItem,
   type RequestListMode,
+  type RoutedLine,
+  routeLines,
+  supplierGroupRef,
 } from "../erp-request-list.js";
 import { demandProjectScope, isProjectElevated } from "../project-scope.js";
 import { listProjectQuotationLines, quotationLinkProblem, readStoredQuotationLineIds, validQuotationLineId } from "../erp-pr-quotations.js";
@@ -62,7 +75,10 @@ import type { CurrentUser } from "../types.js";
 import type { CurrentUserService } from "../users.js";
 
 export type ErpLink = { gateway: ErpGateway; appBaseUrl: string };
-/** `requestList`: the lines went to the project's Request List, so there is no ERP PR number. `kind: "excel"`: nothing is sent; the requester uploads a sheet. */
+/**
+ * `requestList`: the lines went to the ERP by supplier (tool mode): `prNo` then lists the suppliers' ERP PRs, if any; the other lines
+ * are in the project's Purchase list. `kind: "excel"`: nothing is sent; the requester uploads a sheet.
+ */
 export type ErpOutcome = { sent: boolean; prNo?: string; requestList?: boolean; message?: string; pending?: boolean; kind?: ErpFailure["kind"] | "department_required" | "not_configured" | "excel" };
 
 // "Estimate" is the estimate's own unit cost: the planner's default, and honest about where the price came from.
@@ -564,11 +580,13 @@ export function registerPurchaseRequisitionRoutes(
       r.input("error", sql.NVarChar(500), message.slice(0, 500));
       r.input("id", sql.BigInt, prId);
     });
-  // What an approved request becomes in the ERP: one PR (off, as since 2026-10-28), a sheet its requester uploads to the
-  // project's Request List (excel), or Request List lines sent by tool. A request already sent as a PR stays a PR.
+  // What an approved request becomes in the ERP: lines with a supplier on one ERP PR per supplier and the rest in the project's
+  // Purchase list (tool, the server default since 2026-12-09), one PR (off, as since 2026-10-28), or a sheet its requester uploads
+  // (excel). A request already sent as a PR stays a PR. loadConfig always sets the mode; "off" here is for routes built without it.
   const requestList: RequestListMode = config.pegasusRequestList ?? "off";
+  // The project's ERP quotation lines each line is linked to. They go on the ERP PRs (purchase_request_create takes them).
   const loadQuotationLines = (subject: string, projectNo: string) =>
-    erp && requestList === "off" && projectNo && !isPlaceholder(projectNo) ? listProjectQuotationLines(erp.gateway, subject, projectNo) : Promise.resolve({ ok: true as const, data: [] });
+    erp && requestList !== "excel" && projectNo && !isPlaceholder(projectNo) ? listProjectQuotationLines(erp.gateway, subject, projectNo) : Promise.resolve({ ok: true as const, data: [] });
   const quotationLookupError = (failure: ErpFailure) => new ApiError(failure.kind === "validation" ? 422 : 503, "erp_quotation_lookup_failed", describeErpFailure(failure));
   /** Gives each line its key in the ERP (<external_ref>-<n>, in line order). The sheet for the Request List and the add call both carry it. */
   const assignLineRefs = (prId: number, ref: string) =>
@@ -581,14 +599,24 @@ export function registerPurchaseRequisitionRoutes(
         r.input("ref", sql.NVarChar(100), ref);
       },
     );
+  /** The ERP PR each line goes on (its supplier's external_ref), or none for the Purchase list. Kept before the calls, like the line keys. */
+  const assignGroupRefs = (prId: number, lines: Array<{ id: number; grp: string | null }>) =>
+    database.query(
+      `UPDATE l SET l.erp_group_ref=j.grp FROM dbo.mat_pr_lines l INNER JOIN OPENJSON(@lines) WITH (id bigint,grp nvarchar(100)) j ON j.id=l.id
+      WHERE l.pr_id=@id AND (l.erp_group_ref IS NULL AND j.grp IS NOT NULL OR l.erp_group_ref IS NOT NULL AND (j.grp IS NULL OR l.erp_group_ref<>j.grp));`,
+      (r) => {
+        r.input("id", sql.BigInt, prId);
+        r.input("lines", sql.NVarChar(sql.MAX), JSON.stringify(lines));
+      },
+    );
   /**
-   * Writes what the ERP said about each line of a request in its project's Request List: status, reason, link, and the ERP PRs
+   * Writes what the ERP said about each line of a request sent by supplier: status, reason, link, and the ERP PRs
    * and POs it was ordered on (a line can be split over several). Our status moves when every line is ordered or cancelled.
    * Only while the request still carries the reference the ERP was asked about.
    */
   const recordRequestList = async (prId: number, current: string, ref: string, items: RequestListItem[], actorId: number): Promise<string> => {
     const status = requestStatusFor(items, current);
-    const label = items.length ? `Request List · ${items.filter((item) => item.status === "ORDERED").length}/${items.length} ordered` : "Request List";
+    const label = requestListLabel(items);
     const orders = items.flatMap((item) => item.orders.map((order) => ({ lineRef: item.lineRef, ...order })));
     await database.transaction(async (transaction) => {
       const write = new sql.Request(transaction);
@@ -644,6 +672,191 @@ export function registerPurchaseRequisitionRoutes(
   // PRs this process is sending now. Taking one back meanwhile would leave the ERP holding a PR that this app no longer has.
   const sending = new Set<number>();
 
+  type ErpSendLine = ErpLine & RoutedLine & { id: number; attachment_url: string | null };
+  /** An approved request's project and Unit, and its lines as the ERP is sent them, each with its supplier and that supplier's ERP id. */
+  const linesForErp = async (prId: number): Promise<{ project: Record<string, unknown>; lines: ErpSendLine[] }> => {
+    const detail = await database.query<Record<string, unknown>>(
+      `SELECT p.project_no,p.name project_name,b.bom_no,u.drawing_no,u.unit_name FROM dbo.mat_prs pr INNER JOIN dbo.projects p ON p.id=pr.project_id
+        INNER JOIN dbo.boms b ON b.id=pr.bom_id LEFT JOIN dbo.project_purchase_units u ON u.id=pr.unit_id WHERE pr.id=@id;
+      SELECT l.id,l.line_type,l.item_code,l.part_no,l.description,l.brand,l.qty,l.unit,l.unit_price,l.remark,l.budget_module,COALESCE(bi.item_code,ci.item_code,bl.description) original_code,
+        CASE WHEN bl.section_code=N'${OUTSOURCE_SECTION}' THEN 1 ELSE 0 END outsource,l.material,l.treatment,l.detail,CONVERT(char(10),l.need_by,23) need_by,l.attachment_url,l.quotation_line_ids_json,
+        COALESCE(NULLIF(pl.part_no,N''),pl.item_code,pl.description) part_of,l.supplier_id,s.name supplier_name,s.erp_supplier_id
+      FROM dbo.mat_pr_lines l LEFT JOIN dbo.bom_lines bl ON bl.id=l.bom_line_id LEFT JOIN dbo.mat_items bi ON bi.id=bl.item_id LEFT JOIN dbo.cost_items ci ON ci.id=bl.estimate_line_id
+        LEFT JOIN dbo.mat_pr_lines pl ON pl.id=l.parent_line_id LEFT JOIN dbo.suppliers s ON s.id=l.supplier_id
+      WHERE l.pr_id=@id ORDER BY l.id;`,
+      (r) => r.input("id", sql.BigInt, prId),
+    );
+    const project = (detail.recordsets[0]?.[0] ?? {}) as Record<string, unknown>;
+    const lines = (detail.recordsets[1] ?? []).map((row) => {
+      const line = row as Record<string, unknown>;
+      return {
+        id: Number(line.id),
+        line_type: String(line.line_type),
+        item_code: String(line.item_code ?? ""),
+        part_no: String(line.part_no ?? ""),
+        description: String(line.description ?? ""),
+        brand: String(line.brand ?? ""),
+        qty: Number(line.qty),
+        unit: String(line.unit ?? ""),
+        unit_price: Number(line.unit_price),
+        remark: line.remark === null ? null : String(line.remark),
+        budget_module: String(line.budget_module ?? ""),
+        original_code: line.original_code === null ? null : String(line.original_code),
+        outsource: Boolean(line.outsource),
+        material: textOrNull(line.material),
+        treatment: textOrNull(line.treatment),
+        detail: textOrNull(line.detail),
+        need_by: textOrNull(line.need_by),
+        part_of: textOrNull(line.part_of),
+        attachment_url: textOrNull(line.attachment_url),
+        quotationLineIds: readStoredQuotationLineIds(line.quotation_line_ids_json),
+        supplierId: line.supplier_id === null || line.supplier_id === undefined ? null : Number(line.supplier_id),
+        supplierName: textOrNull(line.supplier_name),
+        erpSupplierId: erpSupplierNumber(line.erp_supplier_id),
+      } satisfies ErpSendLine;
+    });
+    return { project, lines };
+  };
+
+  /**
+   * Tool mode, the ERP team's two ways (PEGASUS_ERP_BUY_LIST_OR_PR_TH.md): each supplier's lines on one ERP PR
+   * (purchase_request_create with suggested_supplier_id, idempotent on its own external_ref), and the lines with no supplier the ERP
+   * knows in the project's Purchase list (PURCHASE_LIST_TOOLS.add, idempotent on line_ref). Every key is kept before the calls,
+   * so a send that stopped half way is finished by the next press with nothing made twice. The request counts as sent once every
+   * line is in the ERP.
+   */
+  const sendRouted = async (
+    link: ErpLink,
+    prId: number,
+    actorId: number,
+    subject: string,
+    h: PrHeader,
+    erpHeader: ErpHeader,
+    project: Record<string, unknown>,
+    lines: ErpSendLine[],
+  ): Promise<ErpOutcome> => {
+    const ref = erpHeader.erp_ref;
+    const { groups, list } = routeLines(lines);
+    const lineRef = (index: number) => requestListLineRef(ref, index);
+    const groupOf = new Map(groups.flatMap((group) => group.lines.map(({ index }) => [index, supplierGroupRef(ref, group.supplierId)] as const)));
+    await assignLineRefs(prId, ref);
+    await assignGroupRefs(
+      prId,
+      lines.map((line, index) => ({ id: line.id, grp: groupOf.get(index) ?? null })),
+    );
+    const outcomes = new Map<number, RequestListItem>();
+    const prNos: string[] = [];
+    for (const group of groups) {
+      const groupRef = supplierGroupRef(ref, group.supplierId);
+      const created = await link.gateway.call<{ created: boolean; request: ErpRequest }>(
+        subject,
+        "purchase_request_create",
+        erpRequestArguments(
+          { ...erpHeader, erp_ref: groupRef },
+          group.lines.map(({ line }) => line),
+          link.appBaseUrl,
+          group.erpSupplierId,
+        ),
+      );
+      if (!created.ok) {
+        const message = `${group.supplierName}: ${describeErpFailure(created)}`.slice(0, 500);
+        await recordError(prId, message);
+        return { sent: false, kind: created.kind, message };
+      }
+      prNos.push(created.data.request.pr_no);
+      for (const { index } of group.lines) outcomes.set(index, lineOnErpPr(lineRef(index), groupRef, group.supplierName, created.data.request));
+    }
+    if (list.length) {
+      // The drawing and the Unit come from the request's Unit; material, treatment and the link from the line.
+      const toAdd = list.map(({ line, index }) => ({
+        ...line,
+        line_ref: lineRef(index),
+        supplier_name: line.supplierName,
+        drawing_no: textOrNull(project.drawing_no),
+        unit_name: textOrNull(project.unit_name),
+      }));
+      let answer: PurchaseList = { byRef: new Map(), projectUrl: null };
+      const itemIds = new Map<string, number | null>();
+      for (const args of purchaseListAddCalls(erpHeader.project_no, toAdd)) {
+        const added = await link.gateway.call<unknown>(subject, PURCHASE_LIST_TOOLS.add, args);
+        if (!added.ok) {
+          const message = describeErpFailure(added);
+          await recordError(prId, message);
+          return { sent: false, kind: added.kind, message };
+        }
+        const read = readPurchaseList(added.data);
+        answer = { byRef: new Map([...answer.byRef, ...read.byRef]), projectUrl: read.projectUrl ?? answer.projectUrl };
+        for (const [key, itemId] of readPurchaseListAdded(added.data)) itemIds.set(key, itemId);
+      }
+      for (const { index } of list) outcomes.set(index, purchaseListOutcome(lineRef(index), answer, false, itemIds.get(lineRef(index)) ?? null));
+    }
+    const items = lines.map((_, index) => outcomes.get(index)!);
+    await recordRequestList(prId, "Approved", ref, items, actorId);
+    await database.transaction((transaction) =>
+      insertMaterialAudit(
+        transaction,
+        { id: actorId, role: "System" } as CurrentUser,
+        "Sent to the ERP by supplier",
+        "PR",
+        prId,
+        h.pr_no,
+        null,
+        { erpPrNos: prNos, purchaseListLines: list.length, lines: lines.length },
+        { projectId: Number(h.project_id) },
+      ),
+    );
+    return { sent: true, requestList: true, ...(prNos.length ? { prNo: prNos.join(", ") } : {}) };
+  };
+
+  /** A request's lines in the ERP by line key: the ERP PR each went on (none for the Purchase list), and whether the ERP has answered for it. */
+  const routedLines = async (prId: number) => {
+    const result = await database.query<Record<string, unknown>>(
+      `SELECT l.erp_line_ref,l.erp_group_ref,l.erp_line_status,s.name supplier_name FROM dbo.mat_pr_lines l LEFT JOIN dbo.suppliers s ON s.id=l.supplier_id
+        WHERE l.pr_id=@id AND l.erp_line_ref IS NOT NULL ORDER BY l.id;
+      SELECT p.project_no FROM dbo.mat_prs pr INNER JOIN dbo.projects p ON p.id=pr.project_id WHERE pr.id=@id;`,
+      (r) => r.input("id", sql.BigInt, prId),
+    );
+    return {
+      rows: (result.recordsets[0] ?? []).map((raw) => {
+        const row = raw as Record<string, unknown>;
+        return { lineRef: String(row.erp_line_ref), group: textOrNull(row.erp_group_ref), known: textOrNull(row.erp_line_status) !== null, supplierName: textOrNull(row.supplier_name) };
+      }),
+      projectNo: String((result.recordsets[1]?.[0] as Record<string, unknown> | undefined)?.project_no ?? ""),
+    };
+  };
+  /**
+   * The ERP's word on each line of a request sent by supplier: its supplier's PR (purchase_request_get), or the project's Purchase
+   * list (PURCHASE_LIST_TOOLS.list), read once per project for all the requests of one pass (`lists`).
+   */
+  const readRouted = async (subject: string, prId: number, lists = new Map<string, Promise<ErpResult<PurchaseList>>>()): Promise<ErpResult<RequestListItem[]>> => {
+    if (!erp) return { ok: false, kind: "unavailable", message: "The ERP connection is not configured on this server." };
+    const { rows, projectNo } = await routedLines(prId);
+    let list: PurchaseList = { byRef: new Map(), projectUrl: null };
+    if (rows.some((row) => !row.group)) {
+      let read = lists.get(projectNo);
+      if (!read) {
+        read = erp.gateway
+          .call<unknown>(subject, PURCHASE_LIST_TOOLS.list, { project_no: projectNo })
+          .then((answer): ErpResult<PurchaseList> => (answer.ok ? { ok: true, data: readPurchaseList(answer.data) } : answer));
+        lists.set(projectNo, read);
+      }
+      const answer = await read;
+      if (!answer.ok) return answer;
+      list = answer.data;
+    }
+    const prs = new Map<string, ErpRequest | null>();
+    for (const group of new Set(rows.flatMap((row) => (row.group ? [row.group] : [])))) {
+      const got = await erp.gateway.call<{ request: ErpRequest }>(subject, "purchase_request_get", { external_ref: group });
+      if (got.ok) prs.set(group, got.data.request);
+      else if (got.kind === "not_found" || got.kind === "ref_deleted") prs.set(group, null);
+      else return got;
+    }
+    return {
+      ok: true,
+      data: rows.map((row) => (row.group ? lineOnErpPr(row.lineRef, row.group, row.supplierName, prs.get(row.group) ?? null) : purchaseListOutcome(row.lineRef, list, row.known))),
+    };
+  };
+
   /**
    * Sends an approved PR to the ERP as its requester. The external_ref is kept before the call, so a timeout or a second press
    * returns the same ERP PR instead of making another. The department comes from the PR, or is matched from the requester's.
@@ -674,8 +887,26 @@ export function registerPurchaseRequisitionRoutes(
     });
     if (prepared.h.erp_pr_no) return { sent: true, prNo: prepared.h.erp_pr_no };
     if (prepared.h.erp_target === "REQUEST_LIST") return { sent: true, requestList: true };
+    const { project, lines } = await linesForErp(prId);
+    const problem = erpLineProblem(lines);
+    if (problem) {
+      await recordError(prId, problem);
+      return { sent: false, kind: "validation", message: problem };
+    }
+    const projectNo = String(project.project_no ?? "");
+    // Tool mode: lines whose supplier the ERP knows go on one ERP PR per supplier, the rest to the project's Purchase list.
+    const routed = requestList === "tool" ? routeLines(lines) : null;
+    if (routed) {
+      // Both belong to a project in the ERP, so a project still on its placeholder number is stopped before the ERP is asked.
+      const blocked = requestListProblem({ project_no: projectNo });
+      if (blocked) {
+        await recordError(prId, blocked);
+        return { sent: false, kind: "validation", message: blocked };
+      }
+    }
     let erpDepartment = prepared.h.erp_department;
-    if (!erpDepartment) {
+    // Only an ERP PR needs a department: lines that all go to the Purchase list need none.
+    if (!erpDepartment && (!routed || routed.groups.length > 0)) {
       const options = await erp.gateway.call<{ departments?: ErpDepartment[] }>(subject, "purchasing_options_get", {});
       if (!options.ok) {
         await recordError(prId, describeErpFailure(options));
@@ -694,104 +925,16 @@ export function registerPurchaseRequisitionRoutes(
         r.input("id", sql.BigInt, prId);
       });
     }
-    const detail = await database.query<Record<string, unknown>>(
-      `SELECT p.project_no,p.name project_name,b.bom_no,u.drawing_no,u.unit_name FROM dbo.mat_prs pr INNER JOIN dbo.projects p ON p.id=pr.project_id
-        INNER JOIN dbo.boms b ON b.id=pr.bom_id LEFT JOIN dbo.project_purchase_units u ON u.id=pr.unit_id WHERE pr.id=@id;
-      SELECT l.line_type,l.item_code,l.part_no,l.description,l.brand,l.qty,l.unit,l.unit_price,l.remark,l.budget_module,COALESCE(bi.item_code,ci.item_code,bl.description) original_code,
-        CASE WHEN bl.section_code=N'${OUTSOURCE_SECTION}' THEN 1 ELSE 0 END outsource,l.material,l.treatment,l.detail,CONVERT(char(10),l.need_by,23) need_by,l.attachment_url,l.quotation_line_ids_json,
-        COALESCE(NULLIF(pl.part_no,N''),pl.item_code,pl.description) part_of
-      FROM dbo.mat_pr_lines l LEFT JOIN dbo.bom_lines bl ON bl.id=l.bom_line_id LEFT JOIN dbo.mat_items bi ON bi.id=bl.item_id LEFT JOIN dbo.cost_items ci ON ci.id=bl.estimate_line_id
-        LEFT JOIN dbo.mat_pr_lines pl ON pl.id=l.parent_line_id
-      WHERE l.pr_id=@id ORDER BY l.id;`,
-      (r) => r.input("id", sql.BigInt, prId),
-    );
-    const project = (detail.recordsets[0]?.[0] ?? {}) as Record<string, unknown>;
-    const lines = (detail.recordsets[1] ?? []).map((row) => {
-      const line = row as Record<string, unknown>;
-      return {
-        line_type: String(line.line_type),
-        item_code: String(line.item_code ?? ""),
-        part_no: String(line.part_no ?? ""),
-        description: String(line.description ?? ""),
-        brand: String(line.brand ?? ""),
-        qty: Number(line.qty),
-        unit: String(line.unit ?? ""),
-        unit_price: Number(line.unit_price),
-        remark: line.remark === null ? null : String(line.remark),
-        budget_module: String(line.budget_module ?? ""),
-        original_code: line.original_code === null ? null : String(line.original_code),
-        outsource: Boolean(line.outsource),
-        material: textOrNull(line.material),
-        treatment: textOrNull(line.treatment),
-        detail: textOrNull(line.detail),
-        need_by: textOrNull(line.need_by),
-        part_of: textOrNull(line.part_of),
-        attachment_url: textOrNull(line.attachment_url),
-        quotationLineIds: readStoredQuotationLineIds(line.quotation_line_ids_json),
-      } satisfies ErpLine & { attachment_url: string | null };
-    });
-    const problem = erpLineProblem(lines);
-    if (problem) {
-      await recordError(prId, problem);
-      return { sent: false, kind: "validation", message: problem };
-    }
-    const erpHeader = {
+    const erpHeader: ErpHeader = {
       pr_no: prepared.h.pr_no,
       erp_ref: prepared.ref,
-      erp_department: erpDepartment,
+      erp_department: erpDepartment ?? "",
       required_date: prepared.h.required_date,
       purpose: prepared.h.purpose,
-      project_no: String(project.project_no ?? ""),
+      project_no: projectNo,
       project_name: String(project.project_name ?? ""),
       bom_no: String(project.bom_no ?? ""),
     };
-    if (requestList === "tool") {
-      // The Request List belongs to a project in the ERP, so a project still on its placeholder number is stopped here.
-      const blocked = requestListProblem(erpHeader);
-      if (blocked) {
-        await recordError(prId, blocked);
-        return { sent: false, kind: "validation", message: blocked };
-      }
-      // The keys are kept before the call, like the reference: a timeout or a second press sends the same lines again, and the ERP answers with the ones it has.
-      await assignLineRefs(prId, prepared.ref);
-      // The Request List keeps the drawing, the Unit, material, treatment and the link as key=value pairs of each line (docs/PEGASUS_ERP_REQUEST_LIST_TH.md).
-      const extrasOf = (line: (typeof lines)[number]) => ({
-        drawingNo: textOrNull(project.drawing_no),
-        unitName: textOrNull(project.unit_name),
-        material: line.material,
-        treatment: line.treatment,
-        attachmentUrl: line.attachment_url,
-      });
-      const added = await erp.gateway.call<unknown>(
-        subject,
-        REQUEST_LIST_TOOLS.add,
-        requestListAddArguments(
-          erpHeader,
-          lines.map((line, index) => ({ ...line, line_ref: requestListLineRef(prepared.ref, index), extras: extrasOf(line) })),
-          erp.appBaseUrl,
-        ),
-      );
-      if (!added.ok) {
-        await recordError(prId, describeErpFailure(added));
-        return { sent: false, kind: added.kind, message: describeErpFailure(added) };
-      }
-      const items = parseRequestListItems(added.data);
-      await recordRequestList(prId, "Approved", prepared.ref, items, actorId);
-      await database.transaction((transaction) =>
-        insertMaterialAudit(
-          transaction,
-          { id: actorId, role: "System" } as CurrentUser,
-          "Sent to the ERP Request List",
-          "PR",
-          prId,
-          prepared.h.pr_no,
-          null,
-          { lines: lines.length, erpItems: items.length },
-          { projectId: Number(prepared.h.project_id) },
-        ),
-      );
-      return { sent: true, requestList: true };
-    }
     const quotation = await loadQuotationLines(subject, erpHeader.project_no);
     if (!quotation.ok) {
       const message = describeErpFailure(quotation);
@@ -804,6 +947,7 @@ export function registerPurchaseRequisitionRoutes(
       return { sent: false, kind: "validation", message: linksProblem.message };
     }
     const directLines = quotation.data.length ? lines : lines.map((line) => ({ ...line, quotationLineIds: [] }));
+    if (routed) return sendRouted(erp, prId, actorId, subject, prepared.h, erpHeader, project, directLines);
     const args = erpRequestArguments(erpHeader, directLines, erp.appBaseUrl);
     const created = await erp.gateway.call<{ created: boolean; request: ErpRequest }>(subject, "purchase_request_create", args);
     if (!created.ok) {
@@ -937,7 +1081,7 @@ export function registerPurchaseRequisitionRoutes(
         Record<string, unknown> & { row_version?: Buffer }
       >(`SELECT l.id,l.line_type,l.bom_line_id,l.item_id,l.item_code,l.part_no,l.description,l.brand,l.supplier_id,s.name supplier_name,l.qty,l.unit,l.unit_price,
         l.est_qty,l.est_unit_cost,l.covered_qty,l.budget_module,l.price_source,l.remark,l.line_total,l.estimate_total,l.row_version,
-        l.erp_line_ref,l.erp_line_status,l.erp_line_status_label,l.erp_cancelled_reason,l.erp_line_url,
+        l.erp_line_ref,l.erp_group_ref,l.erp_line_status,l.erp_line_status_label,l.erp_cancelled_reason,l.erp_line_url,
         l.material,l.treatment,l.detail,l.qty_per_set,CONVERT(char(10),l.need_by,23) need_by,l.attachment_url,l.parent_line_id,l.quotation_line_ids_json,
         bl.section_code,bl.estimate_line_id,COALESCE(bi.item_code,ci.item_code,N'') original_item_code,bl.description original_description,bl.unit original_unit
         FROM dbo.mat_pr_lines l LEFT JOIN dbo.suppliers s ON s.id=l.supplier_id LEFT JOIN dbo.bom_lines bl ON bl.id=l.bom_line_id
@@ -1001,6 +1145,8 @@ export function registerPurchaseRequisitionRoutes(
           parentLineId: row.parent_line_id === null || row.parent_line_id === undefined ? null : Number(row.parent_line_id),
           erp: {
             lineRef: row.erp_line_ref ?? null,
+            // The external_ref of the supplier's ERP PR the line went on; none for a line in the project's Purchase list.
+            group: row.erp_group_ref ?? null,
             status: row.erp_line_status ?? null,
             statusLabel: row.erp_line_status_label ?? null,
             cancelledReason: row.erp_cancelled_reason ?? null,
@@ -1219,7 +1365,7 @@ export function registerPurchaseRequisitionRoutes(
       return h;
     };
     // Read one draft version, then ask the ERP without holding any locks. The submit transaction checks that same version again.
-    if (erp && requestList === "off") {
+    if (erp && requestList !== "excel") {
       const draft = await database.transaction(async (transaction) => {
         const header = await readDraftForSubmit(transaction);
         const query = new sql.Request(transaction);
@@ -1465,7 +1611,7 @@ export function registerPurchaseRequisitionRoutes(
           r.input("deleted", sql.NVarChar(500), DELETED_IN_ERP);
           r.input("actor", sql.BigInt, actor.id);
           r.input("elevated", sql.Bit, isProjectElevated(actor));
-          // Request List lines can be read back only through the ERP team's tool; a sheet uploaded by hand tells this app nothing.
+          // Lines sent by supplier are read back by tool; with the tool off, a sheet uploaded by hand tells this app nothing.
           r.input("request_list", sql.Bit, requestList === "tool");
         },
       )
@@ -1474,13 +1620,15 @@ export function registerPurchaseRequisitionRoutes(
       .slice(0, ERP_LIST_SYNC_BATCH);
     let checked = 0,
       updated = 0;
+    // One read of a project's Purchase list serves every request of that project in this pass.
+    const lists = new Map<string, Promise<ErpResult<PurchaseList>>>();
     for (const row of due) {
       const prId = Number(row.id);
       listChecked.set(prId, Date.now());
       checked += 1;
       const inRequestList = row.erp_target === "REQUEST_LIST";
-      const result = inRequestList
-        ? await erp.gateway.call<unknown>(actor.entraObjectId, REQUEST_LIST_TOOLS.get, { external_ref: row.erp_ref })
+      const result: ErpResult<unknown> = inRequestList
+        ? await readRouted(actor.entraObjectId, prId, lists)
         : await erp.gateway.call<{ request: ErpRequest }>(actor.entraObjectId, "purchase_request_get", { external_ref: row.erp_ref });
       if (!result.ok) {
         // The viewer's sign-in failed, not the PR: leave it for the next viewer. An ERP that is down keeps the mark, so it is not asked again on every open.
@@ -1496,7 +1644,7 @@ export function registerPurchaseRequisitionRoutes(
         continue;
       }
       if (inRequestList) {
-        await recordRequestList(prId, row.status, row.erp_ref, parseRequestListItems(result.data), actor.id);
+        await recordRequestList(prId, row.status, row.erp_ref, result.data as RequestListItem[], actor.id);
         updated += 1;
         continue;
       }
@@ -1524,13 +1672,10 @@ export function registerPurchaseRequisitionRoutes(
       if (header.status !== "Approved") return { synced: true, erp: erpView(header) };
       // One read per request per 15 minutes, whoever asks (the ERP team's rule). Inside that, what was read last is shown.
       if (header.erp_synced_at && Date.now() - new Date(header.erp_synced_at).getTime() < ERP_LIST_SYNC_MINUTES * 60_000) return { synced: true, cached: true, erp: erpView(header) };
-      const read = await erp.gateway.call<unknown>(actor.entraObjectId, REQUEST_LIST_TOOLS.get, { external_ref: header.erp_ref });
-      if (!read.ok) {
-        if (read.kind !== "ref_deleted" && read.kind !== "not_found") return { synced: false, message: read.message, kind: read.kind, erp: erpView(header) };
-        await recordError(id, DELETED_IN_ERP);
-        return { synced: false, message: DELETED_IN_ERP, kind: read.kind, erp: erpView(await database.transaction((transaction) => readHeader(transaction, id))) };
-      }
-      const listStatus = await recordRequestList(id, header.status, header.erp_ref, parseRequestListItems(read.data), actor.id);
+      // A supplier's PR the ERP deleted closes only its own lines; the read fails as a whole only when the ERP cannot be asked.
+      const read = await readRouted(actor.entraObjectId, id);
+      if (!read.ok) return { synced: false, message: read.message, kind: read.kind, erp: erpView(header) };
+      const listStatus = await recordRequestList(id, header.status, header.erp_ref, read.data, actor.id);
       return { synced: true, status: listStatus, erp: erpView(await database.transaction((transaction) => readHeader(transaction, id))) };
     }
     if (!header.erp_ref || !header.erp_pr_no) return { synced: false, erp: erpView(header) };
@@ -1557,6 +1702,47 @@ export function registerPurchaseRequisitionRoutes(
     return { enabled: true, departments: departments.map((item) => ({ value: item.value, label: item.label })), suggestedDepartment: suggestDepartment(actor.department, departments) };
   });
 
+  const markCancelPending = (id: number) =>
+    database.query(`UPDATE dbo.mat_prs SET erp_cancel_pending=1 WHERE id=@id AND erp_target=N'REQUEST_LIST' AND deleted_at IS NULL;`, (r) => r.input("id", sql.BigInt, id));
+  const checkFailed = (message: string) => new ApiError(409, "erp_check_failed", `It could not be confirmed that the ERP does not hold this requisition: ${message}`);
+  /**
+   * Lines sent by supplier come back only while the ERP holds none of them: every supplier's PR is gone from the ERP or closed there,
+   * and no line of the Purchase list is on a PR or PO yet. The waiting lines are then deleted from the Purchase list. When the ERP
+   * holds some, the request is marked as waiting for Purchasing to cancel them there.
+   */
+  const releaseRouted = async (link: ErpLink, h: PrHeader, actor: CurrentUser): Promise<void> => {
+    const id = Number(h.id);
+    const held = async (message: string) => {
+      if (h.erp_target === "REQUEST_LIST") await markCancelPending(id);
+      return new ApiError(409, "pr_in_erp", `${message} Ask Purchasing to cancel them in the ERP${h.erp_target === "REQUEST_LIST" ? "; the request is now marked as waiting for that" : ""}.`);
+    };
+    const { rows, projectNo } = await routedLines(id);
+    for (const group of new Set(rows.flatMap((row) => (row.group ? [row.group] : [])))) {
+      const got = await link.gateway.call<{ request: ErpRequest }>(actor.entraObjectId, "purchase_request_get", { external_ref: group });
+      if (got.ok) {
+        if (got.data.request.status === "REJECTED" || got.data.request.status === "CANCELLED") continue;
+        throw await held(`The ERP holds lines of this request on ${got.data.request.pr_no}.`);
+      }
+      if (got.kind === "not_found" || got.kind === "ref_deleted") continue;
+      throw checkFailed(got.message);
+    }
+    const listRefs = rows.filter((row) => !row.group).map((row) => row.lineRef);
+    if (!listRefs.length) return;
+    const read = await link.gateway.call<unknown>(actor.entraObjectId, PURCHASE_LIST_TOOLS.list, { project_no: projectNo });
+    if (!read.ok) throw checkFailed(read.message);
+    const list = readPurchaseList(read.data);
+    const ordered = listRefs.flatMap((ref) => {
+      const item = list.byRef.get(ref);
+      return item && item.status !== "WAITING" ? item.orders.map((order) => order.poNo ?? order.prNo ?? "") : [];
+    });
+    if (ordered.length) throw await held(`Purchasing has already put lines of this request on ${[...new Set(ordered.filter(Boolean))].join(", ")}.`);
+    for (const piece of inPieces(listRefs.filter((ref) => list.byRef.has(ref)))) {
+      const removed = await link.gateway.call<unknown>(actor.entraObjectId, PURCHASE_LIST_TOOLS.remove, { line_refs: piece });
+      if (!removed.ok) throw checkFailed(removed.message);
+      const inPr = readPurchaseListRemoval(removed.data).filter((row) => row.result === "in_pr");
+      if (inPr.length) throw await held(`Purchasing has just put lines of this request on ${[...new Set(inPr.map((row) => row.prNo ?? ""))].filter(Boolean).join(", ") || "a PR"}.`);
+    }
+  };
   /**
    * An approved PR is taken back only while the ERP does not hold it: never sent, refused, or deleted there. The ERP is asked with
    * the person's own token; anything but "not found" or "deleted" leaves the PR where it is.
@@ -1564,16 +1750,24 @@ export function registerPurchaseRequisitionRoutes(
   const assertNotInErp = async (h: PrHeader, actor: CurrentUser): Promise<void> => {
     const id = Number(h.id);
     if (sending.has(id)) throw new ApiError(409, "pr_erp_sending", "This requisition is being sent to the ERP now. Wait a moment, then try again.");
-    if (h.erp_target === "REQUEST_LIST") {
-      // The ERP has no cancel tool for the Request List yet (question 5 to the ERP team; REQUEST_LIST_TOOLS.cancel is its place).
-      // Until it has, the request is marked and Purchasing cancels its lines in the ERP. Once every line reads CANCELLED it closes by itself.
-      await database.query(`UPDATE dbo.mat_prs SET erp_cancel_pending=1 WHERE id=@id AND erp_target=N'REQUEST_LIST' AND deleted_at IS NULL;`, (r) => r.input("id", sql.BigInt, id));
-      throw new ApiError(409, "erp_cancel_pending", "This request is in the ERP's Request List. Ask Purchasing to cancel its lines in the ERP; the request is now marked as waiting for that.");
+    if (h.erp_target === "REQUEST_LIST" && (requestList !== "tool" || !erp)) {
+      // A sheet uploaded by hand, or the tool switched off: this app cannot take the lines out of the ERP. The request is marked, and
+      // Purchasing cancels its lines in the ERP. Once every line reads CANCELLED it closes by itself.
+      await markCancelPending(id);
+      throw new ApiError(
+        409,
+        "erp_cancel_pending",
+        "This request is in the project's Purchase list in the ERP. Ask Purchasing to cancel its lines in the ERP; the request is now marked as waiting for that.",
+      );
     }
     if (!h.erp_ref) return;
     // Excel mode with no ERP connection: the request only carries a reference for the sheet, and nothing was sent.
     if (!erp && requestList === "excel") return;
     if (!erp) throw new ApiError(409, "erp_check_failed", "The ERP connection is off, so it cannot be confirmed that the ERP does not hold this requisition.");
+    if (requestList === "tool") {
+      await releaseRouted(erp, h, actor);
+      if (h.erp_target === "REQUEST_LIST") return;
+    }
     const result = await erp.gateway.call<{ request: ErpRequest }>(actor.entraObjectId, "purchase_request_get", { external_ref: h.erp_ref });
     if (result.ok) {
       const status = await recordErp(id, h.status, h.erp_ref, result.data.request, actor.id);
@@ -1586,7 +1780,7 @@ export function registerPurchaseRequisitionRoutes(
       );
     }
     if (result.kind === "not_found" || result.kind === "ref_deleted") return;
-    throw new ApiError(409, "erp_check_failed", `It could not be confirmed that the ERP does not hold this requisition: ${result.message}`);
+    throw checkFailed(result.message);
   };
   /** Reads a PR for its requester (or an Admin) to take back; the ERP is asked afterwards, outside the transaction. */
   const takeBackHeader = (id: number, actor: CurrentUser, action: string) =>
@@ -1625,7 +1819,9 @@ export function registerPurchaseRequisitionRoutes(
       const refs = new sql.Request(transaction);
       refs.input("id", sql.BigInt, id);
       await refs.query(
-        `UPDATE dbo.mat_pr_lines SET erp_line_ref=NULL,erp_item_id=NULL,erp_line_status=NULL,erp_line_status_label=NULL,erp_cancelled_reason=NULL,erp_line_url=NULL,erp_ordered_at=NULL WHERE pr_id=@id AND erp_line_ref IS NOT NULL;`,
+        `DELETE o FROM dbo.mat_pr_line_erp_orders o INNER JOIN dbo.mat_pr_lines l ON l.id=o.pr_line_id WHERE l.pr_id=@id;
+        UPDATE dbo.mat_pr_lines SET erp_line_ref=NULL,erp_group_ref=NULL,erp_item_id=NULL,erp_line_status=NULL,erp_line_status_label=NULL,erp_cancelled_reason=NULL,erp_line_url=NULL,erp_ordered_at=NULL
+          WHERE pr_id=@id AND (erp_line_ref IS NOT NULL OR erp_group_ref IS NOT NULL);`,
       );
       // The route is built again when it is submitted; until then a draft shows none.
       const steps = new sql.Request(transaction);

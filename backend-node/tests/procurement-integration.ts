@@ -103,8 +103,33 @@ const erpCalls: ErpCall[] = [],
   deletedRefs = new Set<string>();
 let refuseNextCreate = false;
 let quotationLines: unknown = [];
-// The project Request Lists the fake ERP holds, by external_ref: one item per line, as project_request_list_add answered.
-const requestLists = new Map<string, Array<Record<string, unknown>>>();
+// The fake ERP's project Purchase lists, by project_no: lines waiting for Purchasing (items), and the lines of the project's PRs
+// and POs raised from them (ordered_lines), each keeping the line_ref it was added with.
+type ListItem = { item_id: number; line_ref: string; description: string; supplier: string | null; status: string };
+type OrderedLine = { source: "pr" | "po"; doc_no: string; status: string; supplier: string | null; quantity: number; line_ref: string | null };
+const purchaseLists = new Map<string, { items: ListItem[]; ordered: OrderedLine[] }>();
+const listOf = (projectNo: unknown) => {
+  const held = purchaseLists.get(String(projectNo)) ?? { items: [], ordered: [] };
+  purchaseLists.set(String(projectNo), held);
+  return held;
+};
+const listAnswer = (projectNo: unknown) => ({
+  project: { project_no: projectNo, url: `https://erp.test/projects/${String(projectNo)}` },
+  items: listOf(projectNo).items.map((item) => ({ ...item })),
+  ordered_lines: listOf(projectNo).ordered.map((line) => ({ ...line })),
+});
+let nextItemId = 900,
+  refuseNextAdd = false;
+/** Purchasing takes a waiting line of the Purchase list onto a PR or a PO. */
+const orderLine = (projectNo: string, lineRef: string, source: "pr" | "po", docNo: string, supplier: string) => {
+  const held = listOf(projectNo);
+  assert.ok(
+    held.items.some((item) => item.line_ref === lineRef),
+    `${lineRef} waits in the Purchase list`,
+  );
+  held.items = held.items.filter((item) => item.line_ref !== lineRef);
+  held.ordered.push({ source, doc_no: docNo, status: source === "po" ? "ISSUED" : "PENDING_MANAGER", supplier, quantity: 1, line_ref: lineRef });
+};
 const gateway: ErpGateway = {
   async call<T>(subject: string, tool: string, args: Record<string, unknown>) {
     erpCalls.push({ subject, tool, args });
@@ -123,25 +148,37 @@ const gateway: ErpGateway = {
       const found = erpRequests.get(String(args.external_ref));
       return found ? ok({ request: found }) : { ok: false, kind: "not_found", message: "Not found." };
     }
-    if (tool === "project_request_list_add") {
-      const listRef = String(args.external_ref),
-        held = requestLists.get(listRef);
-      if (held) return ok({ created: false, items: held });
-      const items = (args.lines as Array<Record<string, unknown>>).map((line, index) => ({
-        line_ref: line.line_ref,
-        item_id: 900 + requestLists.size * 10 + index,
-        status: "WAITING",
-        status_label: "Waiting for Purchasing",
-        orders: [],
-        cancelled_reason: null,
-        url: `https://erp.test/request-list/${requestLists.size}/${index}`,
-      }));
-      requestLists.set(listRef, items);
-      return ok({ created: true, items });
+    if (tool === "project_purchase_items_add") {
+      if (refuseNextAdd) {
+        refuseNextAdd = false;
+        return { ok: false, kind: "unavailable", message: "The ERP is busy." };
+      }
+      const held = listOf(args.project_no);
+      const results = (args.items as Array<Record<string, unknown>>).map((item) => {
+        const lineRef = String(item.line_ref);
+        const known = held.items.find((entry) => entry.line_ref === lineRef);
+        if (known || held.ordered.some((entry) => entry.line_ref === lineRef)) return { item_id: known?.item_id ?? null, line_ref: lineRef, created: false };
+        const added = { item_id: nextItemId++, line_ref: lineRef, description: String(item.description), supplier: typeof item.supplier === "string" ? item.supplier : null, status: "PENDING" };
+        held.items.push(added);
+        return { item_id: added.item_id, line_ref: lineRef, created: true };
+      });
+      return ok({ results, added_item_ids: results.filter((row) => row.created).map((row) => row.item_id), ...listAnswer(args.project_no) });
     }
-    if (tool === "project_request_list_get") {
-      const items = requestLists.get(String(args.external_ref));
-      return items ? ok({ external_ref: args.external_ref, items }) : { ok: false, kind: "not_found", message: "Not found." };
+    if (tool === "project_purchase_items_list") return ok(listAnswer(args.project_no));
+    if (tool === "project_purchase_items_delete") {
+      const results = (args.line_refs as string[]).map((lineRef) => {
+        for (const held of purchaseLists.values()) {
+          const item = held.items.find((entry) => entry.line_ref === lineRef);
+          if (item) {
+            held.items = held.items.filter((entry) => entry !== item);
+            return { item_id: item.item_id, line_ref: lineRef, result: "deleted" };
+          }
+          const ordered = held.ordered.find((entry) => entry.line_ref === lineRef);
+          if (ordered) return { item_id: null, line_ref: lineRef, result: "in_pr", pr_no: ordered.doc_no };
+        }
+        return { item_id: null, line_ref: lineRef, result: "not_found" };
+      });
+      return ok({ results, deleted: results.filter((row) => row.result === "deleted").length });
     }
     if (tool !== "purchase_request_create") return { ok: false, kind: "error", message: `Unexpected tool ${tool}` };
     if (refuseNextCreate) {
@@ -683,7 +720,7 @@ try {
   await run(
     `INSERT dbo.pr_approval_settings(id,final_approver_id) VALUES(1,${emId}); INSERT dbo.pr_department_approvers(department,approver_id,final_may_decide) VALUES(N'IoT Engineer Dept.',${leadId},1)`,
   );
-  const raise = async (description: string) => {
+  const raise = async (description: string, lines: Json[] = [{ lineType: "Unplanned", module: "Panel", description, unit: "pcs", quantity: 1, unitPrice: 10 }]) => {
     const pr = await call(
       "POST",
       "/purchase-requisitions",
@@ -693,7 +730,7 @@ try {
         priority: "Normal",
         requiredDate: "2099-03-01",
         erpDepartment: "APPENG",
-        lines: [{ lineType: "Unplanned", module: "Panel", description, unit: "pcs", quantity: 1, unitPrice: 10 }],
+        lines,
       },
       201,
     );
@@ -805,80 +842,207 @@ try {
   const small = await call("POST", "/boms", "Admin", { projectId: legacyProject }, 201);
   assert.equal((await call("GET", "/boms", "Admin")).find((item: Json) => item.id === small.id).needsSecondReleaser, false);
   await call("POST", `/boms/${small.id}/release`, "Admin", { rowVersion: small.rowVersion, comment: "under the threshold" });
-  // ---- The ERP's project Request List (docs/PEGASUS_ERP_REQUEST_LIST_TH.md), behind PEGASUS_REQUEST_LIST.
-  // By tool: after the final approval the lines go to the project's Request List as the requester; no ERP PR is opened.
+  // ---- To the ERP by supplier (PEGASUS_ERP_BUY_LIST_OR_PR_TH.md, owner 2026-12-09), behind PEGASUS_REQUEST_LIST=tool.
+  // A line with no supplier goes to the project's Purchase list as the requester; no ERP PR is opened for it.
   const prsBefore = creates().length;
-  const listGets = () => erpCalls.filter((entry) => entry.tool === "project_request_list_get").length;
+  const toolCalls = (tool: string) => erpCalls.filter((entry) => entry.tool === tool);
+  const listReads = () => toolCalls("project_purchase_items_list").length;
   const detailOf = (id: unknown) => call("GET", `/purchase-requisitions/${Number(id)}`, "Requester");
   const lastSync = (id: unknown, minutes: number) => run(`UPDATE dbo.mat_prs SET erp_synced_at=DATEADD(minute,-${minutes},SYSUTCDATETIME()) WHERE id=${Number(id)}`);
   target = toolApp;
   const pr8 = await raise("Request list by tool");
-  const sent8 = await call("POST", `/purchase-requisitions/${pr8.id}/decide`, "Requester", { decision: "Approve", comment: "to the request list" });
+  const sent8 = await call("POST", `/purchase-requisitions/${pr8.id}/decide`, "Requester", { decision: "Approve", comment: "to the purchase list" });
   assert.deepEqual([sent8.status, sent8.erp.sent, sent8.erp.requestList, sent8.erp.prNo], ["Approved", true, true, undefined]);
   assert.equal(creates().length, prsBefore, "no ERP PR is opened");
-  const add8 = erpCalls.filter((entry) => entry.tool === "project_request_list_add").at(-1)!,
-    ref8 = String(add8.args.external_ref);
-  assert.match(ref8, /^ENGAPP-PR-[0-9a-f-]{36}$/);
-  assert.deepEqual(
-    [add8.subject, add8.args.project_no, add8.args.department, (add8.args.lines as Json[]).map((line) => [line.line_ref, line.item_description, line.quantity, line.remark])],
-    ["procurement-ci-Requester", "PC-FRESH", "APPENG", [[`${ref8}-1`, "Request list by tool", 1, "Not in the estimate · Module Panel"]]],
-  );
   let list8 = await detailOf(pr8.id);
-  assert.deepEqual([list8.erp.target, list8.erp.prNo, list8.erp.statusLabel, list8.erp.requestList, list8.erp.cancelPending], ["REQUEST_LIST", null, "Request List · 0/1 ordered", "tool", false]);
+  const ref8 = String(list8.erp.ref);
+  assert.match(ref8, /^ENGAPP-PR-[0-9a-f-]{36}$/);
+  const add8 = toolCalls("project_purchase_items_add").at(-1)!;
   assert.deepEqual(
-    list8.lines.map((line: Json) => [line.erp.lineRef, line.erp.status, line.erp.statusLabel, line.erp.orders]),
-    [[`${ref8}-1`, "WAITING", "Waiting for Purchasing", []]],
+    [add8.subject, add8.args.project_no, add8.args.department, (add8.args.items as Json[]).map((item) => [item.line_ref, item.description, item.quantity, item.unit_price, item.unit, item.supplier])],
+    ["procurement-ci-Requester", "PC-FRESH", undefined, [[`${ref8}-1`, "Request list by tool", 1, 10, "pcs", undefined]]],
+  );
+  assert.deepEqual([list8.erp.target, list8.erp.prNo, list8.erp.statusLabel, list8.erp.requestList, list8.erp.cancelPending], ["REQUEST_LIST", null, "1 in list · 0/1 ordered", "tool", false]);
+  assert.deepEqual(
+    list8.lines.map((line: Json) => [line.erp.lineRef, line.erp.group, line.erp.status, line.erp.statusLabel, line.erp.orders]),
+    [[`${ref8}-1`, null, "WAITING", "PENDING", []]],
   );
   assert.deepEqual([list8.steps.at(-1).name, list8.steps.at(-1).status, list8.steps.at(-1).comment], ["Sent to ERP", "Completed", "Request List"]);
   assert.equal((await call("GET", "/purchase-requisitions", "Requester")).find((item: Json) => item.id === pr8.id).erp.target, "REQUEST_LIST");
   // A second send (a double press, a retry after a timeout) adds nothing: the request is already there.
-  assert.deepEqual(
-    [(await call("POST", `/purchase-requisitions/${pr8.id}/erp-send`, "Requester", {})).requestList, erpCalls.filter((entry) => entry.tool === "project_request_list_add").length],
-    [true, 1],
-  );
+  assert.deepEqual([(await call("POST", `/purchase-requisitions/${pr8.id}/erp-send`, "Requester", {})).requestList, toolCalls("project_purchase_items_add").length], [true, 1]);
   // Purchasing orders the line. Inside 15 minutes of the last read the ERP is not asked again, whoever opens the request.
-  requestLists.get(ref8)![0] = {
-    ...requestLists.get(ref8)![0],
-    status: "ORDERED",
-    status_label: "Ordered",
-    orders: [{ pr_no: "PR2611-0001", po_no: "PO2611-0003", quantity: 1, supplier_name: "Keyence" }],
-  };
-  assert.deepEqual([(await call("POST", `/purchase-requisitions/${pr8.id}/erp-sync`, "Requester")).cached, listGets()], [true, 0]);
+  orderLine("PC-FRESH", `${ref8}-1`, "po", "PO2612-0003", "Keyence");
+  assert.deepEqual([(await call("POST", `/purchase-requisitions/${pr8.id}/erp-sync`, "Requester")).cached, listReads()], [true, 0]);
   await lastSync(pr8.id, 16);
   const read8 = await call("POST", `/purchase-requisitions/${pr8.id}/erp-sync`, "PM");
-  assert.deepEqual([read8.synced, read8.status, listGets(), erpCalls.at(-1)!.subject, erpCalls.at(-1)!.args.external_ref], [true, "Converted to PO", 1, "procurement-ci-PM", ref8]);
+  assert.deepEqual([read8.synced, read8.status, listReads(), erpCalls.at(-1)!.subject, erpCalls.at(-1)!.args.project_no], [true, "Converted to PO", 1, "procurement-ci-PM", "PC-FRESH"]);
   list8 = await detailOf(pr8.id);
   // Every line ordered or cancelled: the request is fully ordered, and it is not read again.
-  assert.deepEqual([list8.purchaseRequisition.status, list8.erp.statusLabel], ["Converted to PO", "Request List · 1/1 ordered"]);
-  assert.deepEqual(list8.lines[0].erp.orders, [{ prNo: "PR2611-0001", poNo: "PO2611-0003", quantity: 1, supplierName: "Keyence", url: null }]);
+  assert.deepEqual([list8.purchaseRequisition.status, list8.erp.statusLabel], ["Converted to PO", "1 in list · 1/1 ordered"]);
+  assert.deepEqual(list8.lines[0].erp.orders, [{ prNo: null, poNo: "PO2612-0003", quantity: 1, supplierName: "Keyence", url: null }]);
   await lastSync(pr8.id, 16);
-  assert.deepEqual([(await call("POST", `/purchase-requisitions/${pr8.id}/erp-sync`, "PM")).synced, listGets()], [true, 1]);
+  assert.deepEqual([(await call("POST", `/purchase-requisitions/${pr8.id}/erp-sync`, "PM")).synced, listReads()], [true, 1]);
 
-  // A recall after sending: the ERP has no cancel tool, so the request is marked and Purchasing cancels its line in the ERP.
-  const pr9 = await raise("Request list recall");
-  await call("POST", `/purchase-requisitions/${pr9.id}/decide`, "Requester", { decision: "Approve", comment: "to the request list" });
+  // Taken back while its line still waits in the Purchase list: the line is deleted there, and the request is a draft again.
+  const pr9 = await raise("Purchase list recall");
+  await call("POST", `/purchase-requisitions/${pr9.id}/decide`, "Requester", { decision: "Approve", comment: "to the purchase list" });
   let list9 = await detailOf(pr9.id);
-  const recall = await call("POST", `/purchase-requisitions/${pr9.id}/withdraw`, "Requester", { rowVersion: list9.purchaseRequisition.rowVersion, reason: "wrong part" }, 409);
-  assert.equal(recall.code, "erp_cancel_pending");
-  list9 = await detailOf(pr9.id);
-  assert.deepEqual([list9.purchaseRequisition.status, list9.erp.cancelPending, list9.erp.target], ["Approved", true, "REQUEST_LIST"]);
-  // The PR list's read finds the cancelled line, and the request closes by itself.
   const ref9 = String(list9.erp.ref);
-  requestLists.get(ref9)![0] = { ...requestLists.get(ref9)![0], status: "CANCELLED", status_label: "Cancelled", cancelled_reason: "Requester asked" };
-  await lastSync(pr9.id, 16);
+  assert.ok(listOf("PC-FRESH").items.some((item) => item.line_ref === `${ref9}-1`));
+  const back9 = await call("POST", `/purchase-requisitions/${pr9.id}/withdraw`, "Requester", { rowVersion: list9.purchaseRequisition.rowVersion, reason: "wrong part" });
+  assert.equal(back9.status, "Draft");
+  assert.deepEqual(toolCalls("project_purchase_items_delete").at(-1)!.args.line_refs, [`${ref9}-1`]);
+  assert.equal(
+    listOf("PC-FRESH").items.some((item) => item.line_ref === `${ref9}-1`),
+    false,
+  );
+  list9 = await detailOf(pr9.id);
+  assert.deepEqual([list9.erp.ref, list9.erp.target, list9.lines[0].erp.lineRef, list9.lines[0].erp.status], [null, null, null, null]);
+
+  // Once Purchasing has put the line on a PR, the request stays: it is marked, and closes by itself when Purchasing cancels the line.
+  const pr9b = await raise("Purchase list recall too late");
+  await call("POST", `/purchase-requisitions/${pr9b.id}/decide`, "Requester", { decision: "Approve", comment: "to the purchase list" });
+  let list9b = await detailOf(pr9b.id);
+  const ref9b = String(list9b.erp.ref);
+  orderLine("PC-FRESH", `${ref9b}-1`, "pr", "PR2612-0007", "SMC");
+  const deletesBefore = toolCalls("project_purchase_items_delete").length;
+  const late = await call("POST", `/purchase-requisitions/${pr9b.id}/withdraw`, "Requester", { rowVersion: list9b.purchaseRequisition.rowVersion, reason: "wrong part" }, 409);
+  assert.deepEqual([late.code, toolCalls("project_purchase_items_delete").length], ["pr_in_erp", deletesBefore]);
+  assert.match(late.message, /PR2612-0007.*marked as waiting/);
+  list9b = await detailOf(pr9b.id);
+  assert.deepEqual([list9b.purchaseRequisition.status, list9b.erp.cancelPending], ["Approved", true]);
+  const held9b = listOf("PC-FRESH");
+  held9b.ordered = held9b.ordered.filter((line) => line.line_ref !== `${ref9b}-1`);
+  await lastSync(pr9b.id, 16);
   const swept = await call("POST", "/purchase-requisitions/erp-sync", "Requester");
   assert.ok(swept.checked >= 1 && swept.updated >= 1, JSON.stringify(swept));
-  list9 = await detailOf(pr9.id);
-  assert.deepEqual([list9.purchaseRequisition.status, list9.erp.cancelPending, list9.lines[0].erp.status, list9.lines[0].erp.cancelledReason], ["Rejected", false, "CANCELLED", "Requester asked"]);
+  list9b = await detailOf(pr9b.id);
+  assert.deepEqual([list9b.purchaseRequisition.status, list9b.erp.cancelPending, list9b.lines[0].erp.status], ["Rejected", false, "CANCELLED"]);
+  assert.match(list9b.lines[0].erp.cancelledReason, /No longer in the project's Purchase list/);
 
-  // A project still on its placeholder number is stopped before the ERP is asked: the Request List belongs to a project.
+  // Lines with a supplier the ERP knows go on one ERP PR per supplier; the rest wait in the Purchase list. One request, both ways.
+  const supplier = Object.fromEntries(
+    (
+      await run(`INSERT INTO dbo.suppliers(code,name,erp_supplier_id,created_by,updated_by) OUTPUT inserted.code,inserted.id
+        VALUES (N'PC-KEY',N'Keyence',N'117',${requesterId},${requesterId}),(N'PC-SMC',N'SMC',N'204',${requesterId},${requesterId}),(N'PC-LOC',N'Local shop',NULL,${requesterId},${requesterId});`)
+    ).recordset.map((row) => [String(row.code), Number(row.id)]),
+  ) as Record<string, number>;
+  const supplied = (description: string, supplierId: number | null) => ({ lineType: "Unplanned", module: "Panel", description, unit: "pcs", quantity: 1, unitPrice: 10, supplierId });
+  const bySupplier = await raise("By supplier", [
+    supplied("Sensor A", supplier["PC-KEY"]!),
+    supplied("Cable tie", null),
+    supplied("Bracket", supplier["PC-LOC"]!),
+    supplied("Sensor B", supplier["PC-KEY"]!),
+    supplied("Valve", supplier["PC-SMC"]!),
+  ]);
+  const createsBeforeBySupplier = creates().length;
+  const sentBySupplier = await call("POST", `/purchase-requisitions/${bySupplier.id}/decide`, "Requester", { decision: "Approve", comment: "by supplier" });
+  let listBySupplier = await detailOf(bySupplier.id);
+  const refBySupplier = String(listBySupplier.erp.ref),
+    keyRef = `${refBySupplier}-S${supplier["PC-KEY"]}`,
+    smcRef = `${refBySupplier}-S${supplier["PC-SMC"]}`;
+  assert.deepEqual(
+    creates()
+      .slice(createsBeforeBySupplier)
+      .map((entry) => [entry.args.external_ref, entry.args.suggested_supplier_id, entry.args.department, entry.args.project_no, (entry.args.lines as Json[]).map((line) => line.item_description)]),
+    [
+      [keyRef, 117, "APPENG", "PC-FRESH", ["Sensor A", "Sensor B"]],
+      [smcRef, 204, "APPENG", "PC-FRESH", ["Valve"]],
+    ],
+  );
+  const keyPr = erpRequests.get(keyRef)!,
+    smcPr = erpRequests.get(smcRef)!;
+  assert.deepEqual([sentBySupplier.status, sentBySupplier.erp.sent, sentBySupplier.erp.requestList, sentBySupplier.erp.prNo], ["Approved", true, true, `${keyPr.pr_no}, ${smcPr.pr_no}`]);
+  // A supplier only this app knows is a suggestion: that line waits in the Purchase list under the supplier's name.
+  assert.deepEqual(
+    (toolCalls("project_purchase_items_add").at(-1)!.args.items as Json[]).map((item) => [item.line_ref, item.description, item.supplier]),
+    [
+      [`${refBySupplier}-2`, "Cable tie", undefined],
+      [`${refBySupplier}-3`, "Bracket", "Local shop"],
+    ],
+  );
+  assert.equal(listBySupplier.erp.statusLabel, "2 PR · 2 in list · 0/5 ordered");
+  assert.deepEqual(
+    listBySupplier.lines.map((line: Json) => [line.description, line.supplierName, line.erp.lineRef, line.erp.group, line.erp.status]),
+    [
+      ["Sensor A", "Keyence", `${refBySupplier}-1`, keyRef, "IN_PR"],
+      ["Cable tie", null, `${refBySupplier}-2`, null, "WAITING"],
+      ["Bracket", "Local shop", `${refBySupplier}-3`, null, "WAITING"],
+      ["Sensor B", "Keyence", `${refBySupplier}-4`, keyRef, "IN_PR"],
+      ["Valve", "SMC", `${refBySupplier}-5`, smcRef, "IN_PR"],
+    ],
+  );
+  assert.deepEqual(listBySupplier.lines[0].erp.orders, [{ prNo: keyPr.pr_no, poNo: null, quantity: null, supplierName: "Keyence", url: keyPr.url }]);
+  // The ERP moves on: Keyence's PR becomes a PO, SMC's is rejected, Purchasing orders the cable ties and deletes the bracket.
+  Object.assign(keyPr, { status: "CONVERTED", status_label: "Converted", po_no: "PO2612-0011" });
+  Object.assign(smcPr, { status: "REJECTED", status_label: "Rejected", rejection_reason: "No stock" });
+  orderLine("PC-FRESH", `${refBySupplier}-2`, "po", "PO2612-0012", "Local shop");
+  const heldBySupplier = listOf("PC-FRESH");
+  heldBySupplier.items = heldBySupplier.items.filter((item) => item.line_ref !== `${refBySupplier}-3`);
+  await lastSync(bySupplier.id, 16);
+  assert.deepEqual(
+    [
+      (await call("POST", `/purchase-requisitions/${bySupplier.id}/erp-sync`, "Requester")).status,
+      toolCalls("purchase_request_get")
+        .slice(-2)
+        .map((entry) => entry.args.external_ref),
+    ],
+    ["Converted to PO", [keyRef, smcRef]],
+  );
+  listBySupplier = await detailOf(bySupplier.id);
+  assert.equal(listBySupplier.erp.statusLabel, "2 PR · 2 in list · 3/5 ordered");
+  assert.deepEqual(
+    listBySupplier.lines.map((line: Json) => [line.erp.status, line.erp.orders.map((order: Json) => order.poNo ?? order.prNo)]),
+    [
+      ["ORDERED", ["PO2612-0011"]],
+      ["ORDERED", ["PO2612-0012"]],
+      ["CANCELLED", []],
+      ["ORDERED", ["PO2612-0011"]],
+      ["CANCELLED", [smcPr.pr_no]],
+    ],
+  );
+  assert.deepEqual([listBySupplier.lines[4].erp.cancelledReason, /No longer in the project's Purchase list/.test(listBySupplier.lines[2].erp.cancelledReason)], ["No stock", true]);
+
+  // A send that stopped half way (the Purchase list was busy) is finished by the next press, on the same ERP PR.
+  const halfWay = await raise("Half way", [supplied("Sensor C", supplier["PC-KEY"]!), supplied("Gland", null)]);
+  refuseNextAdd = true;
+  const sentHalfWay = await call("POST", `/purchase-requisitions/${halfWay.id}/decide`, "Requester", { decision: "Approve", comment: "half way" });
+  assert.deepEqual([sentHalfWay.status, sentHalfWay.erp.sent, sentHalfWay.erp.kind], ["Approved", false, "unavailable"]);
+  let listHalfWay = await detailOf(halfWay.id);
+  const refHalfWay = String(listHalfWay.erp.ref),
+    groupHalfWay = `${refHalfWay}-S${supplier["PC-KEY"]}`;
+  assert.deepEqual([listHalfWay.erp.target, listHalfWay.erp.error, listHalfWay.lines.map((line: Json) => line.erp.group)], [null, "The ERP is busy.", [groupHalfWay, null]]);
+  const resentHalfWay = await call("POST", `/purchase-requisitions/${halfWay.id}/erp-send`, "Requester", {});
+  assert.deepEqual([resentHalfWay.sent, resentHalfWay.prNo, creates().filter((entry) => entry.args.external_ref === groupHalfWay).length], [true, erpRequests.get(groupHalfWay)!.pr_no, 2]);
+  listHalfWay = await detailOf(halfWay.id);
+  assert.deepEqual([listHalfWay.erp.target, listHalfWay.erp.error, listHalfWay.erp.statusLabel], ["REQUEST_LIST", null, "1 PR · 1 in list · 0/2 ordered"]);
+  // Taking it back while the ERP holds the supplier's PR is refused, and nothing is deleted from the Purchase list.
+  const deletesHalfWay = toolCalls("project_purchase_items_delete").length;
+  const heldHalfWay = await call("POST", `/purchase-requisitions/${halfWay.id}/withdraw`, "Requester", { rowVersion: listHalfWay.purchaseRequisition.rowVersion }, 409);
+  assert.deepEqual([heldHalfWay.code, toolCalls("project_purchase_items_delete").length, heldHalfWay.message.includes(erpRequests.get(groupHalfWay)!.pr_no)], ["pr_in_erp", deletesHalfWay, true]);
+  // Purchasing cancels that PR: now the request comes back, its waiting line is deleted from the Purchase list, and its ERP keys go.
+  erpRequests.get(groupHalfWay)!.status = "CANCELLED";
+  listHalfWay = await detailOf(halfWay.id);
+  assert.equal((await call("POST", `/purchase-requisitions/${halfWay.id}/withdraw`, "Requester", { rowVersion: listHalfWay.purchaseRequisition.rowVersion })).status, "Draft");
+  assert.deepEqual(toolCalls("project_purchase_items_delete").at(-1)!.args.line_refs, [`${refHalfWay}-2`]);
+  listHalfWay = await detailOf(halfWay.id);
+  assert.deepEqual(
+    listHalfWay.lines.map((line: Json) => [line.erp.lineRef, line.erp.group, line.erp.status, line.erp.orders.length]),
+    [
+      [null, null, null, 0],
+      [null, null, null, 0],
+    ],
+  );
+
+  // A project still on its placeholder number is stopped before the ERP is asked: the Purchase list belongs to a project.
   await run(`UPDATE dbo.projects SET project_no=N'PJ000000' WHERE id=${fresh}`);
   const pr10 = await raise("Placeholder project");
-  const addsBefore = erpCalls.filter((entry) => entry.tool === "project_request_list_add").length;
-  const held10 = await call("POST", `/purchase-requisitions/${pr10.id}/decide`, "Requester", { decision: "Approve", comment: "to the request list" });
+  const addsBefore = toolCalls("project_purchase_items_add").length;
+  const held10 = await call("POST", `/purchase-requisitions/${pr10.id}/decide`, "Requester", { decision: "Approve", comment: "to the purchase list" });
   assert.deepEqual([held10.status, held10.erp.sent, held10.erp.kind], ["Approved", false, "validation"]);
   assert.match(held10.erp.message, /placeholder number PJ000000/);
-  assert.equal(erpCalls.filter((entry) => entry.tool === "project_request_list_add").length, addsBefore);
+  assert.equal(toolCalls("project_purchase_items_add").length, addsBefore);
   assert.match((await detailOf(pr10.id)).erp.error, /placeholder number PJ000000/);
   await run(`UPDATE dbo.projects SET project_no=N'PC-FRESH' WHERE id=${fresh}`);
   // With its real number, its requester sends it.

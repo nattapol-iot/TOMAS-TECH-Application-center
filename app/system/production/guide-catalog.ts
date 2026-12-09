@@ -3030,9 +3030,9 @@ const PR_FIX: Guide = {
       view: "purchase",
       title: { th: "ดูคอลัมน์ ERP", en: "Look at the ERP column", jp: "ERP列を見る" },
       body: {
-        th: "ใบที่ขึ้น 'ส่ง ERP ไม่สำเร็จ' หรือ 'ถูกลบใน ERP' คือใบที่ ERP ไม่ได้รับไว้ กดเลข PR ของใบนั้นเพื่อดูข้อความจาก ERP ใบที่ขึ้น 'Request List' คือรายการของใบนั้นอยู่ใน Request List ของโครงการใน ERP ฝ่ายจัดซื้อจะออก PR แยกตาม Supplier เอง กดเลข PR เพื่อดูสถานะของแต่ละรายการ (รอจัดซื้อ อยู่ใน PR สั่งซื้อแล้ว หรือยกเลิก) และดาวน์โหลด Excel สำหรับ Request List ได้",
-        en: "A PR marked as a failed ERP send, or as deleted in the ERP, is one the ERP does not hold. Press its PR number to read the ERP's message. A PR marked Request List has its lines in the project's Request List in the ERP, where Purchasing raises PRs per supplier. Press its PR number to see each line's status (waiting, in a PR, ordered or cancelled) and to download the Excel for the Request List.",
-        jp: "「ERP送信失敗」または「ERPで削除済み」のPRはERPに登録されていません。そのPR番号を押してERPのメッセージを確認します。「Request List」と表示されるPRは、明細がERPの案件Request Listにあり、購買部が仕入先ごとにPRを作成します。PR番号を押すと明細ごとの状態（購買待ち、PR作成済み、発注済み、キャンセル）を確認でき、Request List用のExcelもダウンロードできます。",
+        th: "ใบที่ขึ้น 'ส่ง ERP ไม่สำเร็จ' หรือ 'ถูกลบใน ERP' คือใบที่ ERP ไม่ได้รับไว้ กดเลข PR ของใบนั้นเพื่อดูข้อความจาก ERP ใบที่ส่งเข้า ERP ตามซัพแล้วจะบอกจำนวน PR ถึงซัพ จำนวนรายการที่ต้องซื้อ และจำนวนที่สั่งซื้อแล้ว รายการที่มีซัพอยู่ใน PR ของ ERP ใบละหนึ่งซัพ รายการที่ไม่มีซัพอยู่ในรายการที่ต้องซื้อของโครงการ ให้ฝ่ายจัดซื้อหาซัพเอง กดเลข PR เพื่อดูว่าแต่ละรายการไปทางไหนและสถานะ (รอจัดซื้อ อยู่ใน PR สั่งซื้อแล้ว หรือยกเลิก)",
+        en: "A PR marked as a failed ERP send, or as deleted in the ERP, is one the ERP does not hold. Press its PR number to read the ERP's message. A PR sent to the ERP by supplier shows how many PRs went to suppliers, how many lines are in the Purchase list, and how many are ordered: lines with a supplier are on that supplier's ERP PR, one PR per supplier; lines without one are in the project's Purchase list, where Purchasing finds the supplier. Press its PR number to see which way each line went and its status (waiting, in a PR, ordered or cancelled).",
+        jp: "「ERP送信失敗」または「ERPで削除済み」のPRはERPに登録されていません。そのPR番号を押してERPのメッセージを確認します。仕入先別にERPへ送ったPRには、仕入先宛てPRの数、購入リストの明細数、発注済みの数が表示されます。仕入先のある明細は仕入先ごとに1件のERPのPRに、仕入先のない明細は案件の購入リストに入り、購買部が仕入先を探します。PR番号を押すと、明細ごとの送り先と状態（購買待ち、PR作成済み、発注済み、キャンセル）を確認できます。",
       },
     },
     {
@@ -3041,9 +3041,9 @@ const PR_FIX: Guide = {
       view: "purchase",
       title: { th: "ดึงกลับไปแก้ หรือยกเลิก", en: "Take it back, or cancel it", jp: "差し戻すか取り消す" },
       body: {
-        th: "ถ้าต้องแก้ข้อมูล กด 'ดึงกลับไปแก้' PR จะกลับเป็นฉบับร่างและเปิดหน้าแก้รายการให้ ถ้าไม่ซื้อแล้ว กด 'ยกเลิก PR' ระบบถาม ERP ก่อนทุกครั้ง ถ้า ERP ยังมี PR ใบนั้นอยู่ ให้ฝ่ายจัดซื้อยกเลิกใน ERP แทน",
-        en: "To correct it, press Take back to edit: the PR returns to Draft and opens in the PR sheet. If it is no longer needed, press Cancel PR. The app always asks the ERP first; if the ERP still holds the PR, ask Purchasing to cancel it there.",
-        jp: "修正するなら「差し戻して修正」を押すと下書きに戻り編集画面が開きます。不要なら「購買申請を取消」を押します。毎回先にERPへ確認し、ERPにPRが残っている場合は購買部にERP側で取り消してもらいます。",
+        th: "ถ้าต้องแก้ข้อมูล กด 'ดึงกลับไปแก้' PR จะกลับเป็นฉบับร่างและเปิดหน้าแก้รายการให้ ถ้าไม่ซื้อแล้ว กด 'ยกเลิก PR' ระบบถาม ERP ก่อนทุกครั้ง รายการที่ยังรอในรายการที่ต้องซื้อจะถูกลบออกจาก ERP ให้ แต่ถ้า ERP ยังมี PR ถึงซัพอยู่ หรือฝ่ายจัดซื้อนำรายการไปออก PR แล้ว ให้ฝ่ายจัดซื้อยกเลิกใน ERP แทน",
+        en: "To correct it, press Take back to edit: the PR returns to Draft and opens in the PR sheet. If it is no longer needed, press Cancel PR. The app always asks the ERP first, and takes lines still waiting in the Purchase list out of the ERP for you. If the ERP still holds a PR to a supplier, or Purchasing has already put lines on a PR, ask Purchasing to cancel them there.",
+        jp: "修正するなら「差し戻して修正」を押すと下書きに戻り編集画面が開きます。不要なら「購買申請を取消」を押します。毎回先にERPへ確認し、購入リストで待っている明細はERPから自動で削除されます。ERPに仕入先宛てPRが残っている場合や、購買部が明細をPRにした後は、購買部にERP側で取り消してもらいます。",
       },
       missing: {
         th: "ปุ่มนี้ขึ้นเฉพาะใน PR ที่อนุมัติแล้วแต่ ERP ไม่ได้รับไว้ และคุณเป็นผู้ขอ",
@@ -5990,6 +5990,18 @@ export const GUIDES: readonly Guide[] = [
           jp: "PR-Formと同様に、明細を上の行の部品にできます（例：マニホールドの下のバルブ）。行末の分岐ボタンを押すと行が字下げされ、どの行の部品かが表示されます。もう一度押すと独立した行に戻ります。部品にも数量と価格があり通常どおり購入されます。部品の下に部品は付けられません。",
         },
         missing: { th: "ปุ่มนี้อยู่ท้ายแต่ละแถว เพิ่มแถวก่อน", en: "The button is at the end of every row; add a row first.", jp: "ボタンは各行の末尾にあります。先に行を追加してください。" },
+      },
+      {
+        target: "pr.supplier",
+        action: "next",
+        view: "purchase",
+        title: { th: "ใส่ซัพพลายเออร์ถ้ารู้", en: "Name the supplier, if you know it", jp: "仕入先が分かれば入力" },
+        body: {
+          th: "ถ้ารู้แล้วว่ารายการไหนซื้อกับเจ้าไหน พิมพ์หรือเลือกชื่อในช่องซัพพลายเออร์ของแถวนั้น ถ้ายังไม่รู้ ให้เว้นว่าง เมื่ออนุมัติครบ รายการที่มีซัพจะเปิดเป็น PR ใน ERP ใบละหนึ่งซัพ ส่วนรายการที่ไม่มีซัพจะเข้า 'รายการที่ต้องซื้อ' ของโครงการใน ERP ให้ฝ่ายจัดซื้อหาซัพเอง ใบเดียวไปได้ทั้งสองทาง ซัพที่ยังไม่มีใน ERP จะส่งไปเป็นชื่อพร้อมรายการที่ต้องซื้อ",
+          en: "If you know who a line is bought from, type or pick the name in that row's Supplier cell; if not, leave it empty. Once approved, the lines with a supplier become ERP PRs, one per supplier, and the lines without one go to the project's Purchase list in the ERP, where Purchasing finds the supplier. One request can go both ways. A supplier not yet in the ERP goes along as a name with its Purchase list line.",
+          jp: "購入先が分かる明細は、その行の「仕入先」欄に名前を入力または選択します。分からなければ空欄のままにします。承認後、仕入先のある明細は仕入先ごとに1件ずつERPのPRになり、仕入先のない明細はERPの案件の「購入リスト」に入り、購買部が仕入先を探します。1件の申請で両方に分かれることもあります。ERP未登録の仕入先は、名前として購入リストの明細に添えて送られます。",
+        },
+        missing: { th: "คอลัมน์นี้อยู่ในตารางรายการ เพิ่มแถวก่อน", en: "The column is in the table of lines; add a row first.", jp: "この列は明細表にあります。先に行を追加してください。" },
       },
       {
         target: "pr.quotation-lines",
