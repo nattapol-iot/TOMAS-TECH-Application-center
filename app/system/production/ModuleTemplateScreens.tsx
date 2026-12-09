@@ -278,6 +278,26 @@ export function ProductionModuleTemplates({ bootstrap, notify }: Props) {
             </div>
             <div>
               <dt>
+                <LocalizedText text="Labor package that goes with it" />
+              </dt>
+              <dd>
+                {selected.laborPackage ? (
+                  <>
+                    <span className="pill">{selected.laborPackage.code}</span> {selected.laborPackage.name}
+                    {selected.laborPackage.status !== "Active" ? (
+                      <span className="module-template-summary-suffix">
+                        {" "}
+                        <LocalizedText text="Not offered in estimates until it is published" />
+                      </span>
+                    ) : null}
+                  </>
+                ) : (
+                  <LocalizedText text="None" />
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>
                 <LocalizedText text="Used in" />
               </dt>
               <dd>

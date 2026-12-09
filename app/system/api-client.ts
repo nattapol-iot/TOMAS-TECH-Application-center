@@ -5024,8 +5024,12 @@ export type ModuleTemplateSummary = {
   referenceTotal: number;
   oldestPriceDate: string | null;
   usageCount: number;
+  /** The labor package applied with this template (migration 143), or null. */
+  laborPackage: ModuleTemplateLaborPackage | null;
   rowVersion: string;
 };
+
+export type ModuleTemplateLaborPackage = { id: number; code: string; name: string; status: string };
 
 export type ModuleTemplateLine = {
   id: number;
@@ -5075,6 +5079,8 @@ export type ModuleTemplateInput = {
   description?: string;
   status?: string;
   lines: ModuleTemplateLineInput[];
+  /** null or left out: the template brings no labour. */
+  laborPackageId?: number | null;
 };
 
 export const listModuleTemplates = (values: { page?: number; pageSize?: number; search?: string; categoryCode?: string; status?: string } = {}) =>

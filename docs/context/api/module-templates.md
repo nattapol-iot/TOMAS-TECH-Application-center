@@ -2,34 +2,35 @@
 
 [Module](../modules/templates.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `fbe2e373`; generated, do not edit. [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `6c283f8c`; generated, do not edit. [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 
 | Method | Path | Source lines |
 |---|---|---|
-| GET | `/api/v1/module-templates` | 195–237 |
-| GET | `/api/v1/module-templates/:id` | 239–276 |
-| POST | `/api/v1/module-templates` | 278–306 |
-| PUT | `/api/v1/module-templates/:id` | 308–349 |
-| POST | `/api/v1/module-templates/:id/retire` | 353–378 |
-| POST | `/api/v1/module-templates/from-estimate` | 382–443 |
+| GET | `/api/v1/module-templates` | 255–303 |
+| GET | `/api/v1/module-templates/:id` | 305–369 |
+| POST | `/api/v1/module-templates` | 371–407 |
+| PUT | `/api/v1/module-templates/:id` | 409–463 |
+| POST | `/api/v1/module-templates/:id/retire` | 467–493 |
+| POST | `/api/v1/module-templates/from-estimate` | 497–583 |
 
 ## Named functions
 
 | Symbol | Source | Lines |
 |---|---|---|
-| `validation` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 39–41 |
-| `templateCode` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 43–49 |
-| `categoryCode` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 51–55 |
-| `decimal` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 57–66 |
-| `parseLine` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 68–89 |
-| `parseTemplate` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 91–108 |
-| `assertSuppliersUsable` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 110–120 |
-| `replaceLines` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 122–149 |
-| `dateOnlyText` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 159–162 |
-| `mapTemplate` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 164–175 |
-| `registerModuleTemplateRoutes` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 194–444 |
+| `validation` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 54–56 |
+| `templateCode` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 58–64 |
+| `categoryCode` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 66–70 |
+| `decimal` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 72–81 |
+| `parseLine` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 83–102 |
+| `parseTemplate` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 104–122 |
+| `assertLaborPackageUsable` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 126–133 |
+| `assertSuppliersUsable` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 135–147 |
+| `replaceLines` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 149–176 |
+| `dateOnlyText` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 203–206 |
+| `mapTemplate` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 208–233 |
+| `registerModuleTemplateRoutes` | [backend-node/src/routes/module-templates.ts](<../../../backend-node/src/routes/module-templates.ts>) | 254–584 |
 
 ## Direct local dependencies
 
@@ -41,7 +42,7 @@ Evidence: source snapshot `fbe2e373`; generated, do not edit. [backend-node/src/
 
 ## SQL references (literal scan, not a complete schema or write-set)
 
-`dbo.cost_items`, `dbo.estimates`, `dbo.module_template_lines`, `dbo.module_templates`, `dbo.suppliers`, `dbo.users`
+`dbo.cost_items`, `dbo.estimates`, `dbo.labor_packages`, `dbo.module_template_lines`, `dbo.module_templates`, `dbo.suppliers`, `dbo.users`
 
 ## Change boundary
 

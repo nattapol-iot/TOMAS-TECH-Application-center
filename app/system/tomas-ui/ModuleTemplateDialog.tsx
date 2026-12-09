@@ -8,8 +8,8 @@
  * the API has always taken (ModuleTemplateScreens.tsx sends it).
  */
 import { Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Input, Label, NamedIcon, Notice, OptionSelect, RadioGroup, RadioGroupItem, Textarea } from "@tomas-tc/ui";
-import { useId, useState } from "react";
-import type { BootstrapData, ModuleTemplateDetail, ModuleTemplateInput, ModuleTemplateLineInput } from "../api-client";
+import { useEffect, useId, useState } from "react";
+import { listLaborPackages, type BootstrapData, type ModuleTemplateDetail, type ModuleTemplateInput, type ModuleTemplateLaborPackage, type ModuleTemplateLineInput } from "../api-client";
 import { validCostItemNumbers } from "../../../lib/cost-item-validation";
 import type { CrmFailure } from "../production/crm-records";
 import { CrmDialog } from "./CrmForms";
@@ -63,7 +63,27 @@ export function ModuleTemplateDialog({
     projectType: template?.projectType ?? "",
     description: duplicate && template ? `Source: ${template.code} R${template.revision}\n${template.description ?? ""}`.slice(0, 1000) : (template?.description ?? ""),
     status: isEdit ? template!.status : "Draft",
+    laborPackageId: template?.laborPackage?.id ?? null,
   }));
+  /* Labor packages the template may bring with it (phase 2 of the library merge, owner 2026-12-09): any that is not
+     retired, so a draft package can be prepared alongside; the estimate offers it once it is published. */
+  const [laborPackages, setLaborPackages] = useState<ModuleTemplateLaborPackage[]>(() => (template?.laborPackage ? [template.laborPackage] : []));
+  const [laborPackagesFailed, setLaborPackagesFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void Promise.all([listLaborPackages({ status: "Active", pageSize: 200 }), listLaborPackages({ status: "Draft", pageSize: 200 })])
+      .then((pages) => {
+        if (!live) return;
+        const found = pages.flatMap((page) => page.items.map(({ id, code, name, status }) => ({ id, code, name, status })));
+        setLaborPackages((current) => [...current.filter((known) => !found.some((item) => item.id === known.id)), ...found]);
+      })
+      .catch(() => {
+        if (live) setLaborPackagesFailed(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
   const [form, setForm] = useState(start);
   const [lines, setLines] = useState<Row[]>(() => (template?.lines ?? [newLine("01")]).map((line, index) => ({ key: index, value: { ...line } })));
   const [startLines] = useState(() => JSON.stringify(lines.map((row) => row.value)));
@@ -122,6 +142,7 @@ export function ModuleTemplateDialog({
         projectType: form.projectType,
         description: form.description.trim(),
         status: form.status,
+        laborPackageId: form.laborPackageId,
         lines: lines.map(({ value }) => ({ ...value, itemCode: value.itemCode.trim(), description: value.description.trim(), unit: value.unit.trim() })),
       });
     } catch (error) {
@@ -211,6 +232,35 @@ export function ModuleTemplateDialog({
               disabled={busy}
               placeholder={tri("ไม่ระบุ", "Not set", "未指定")}
               onChange={(next) => patch({ projectType: next == null ? "" : String(next) })}
+            />
+          </KitField>
+          <KitField
+            id={id("laborPackage")}
+            label={tri("ชุดค่าแรงที่ใช้คู่กัน", "Labor package that goes with it", "一緒に使う工数パッケージ")}
+            hint={
+              laborPackagesFailed
+                ? tri("โหลดรายการชุดค่าแรงไม่สำเร็จ ลองเปิดหน้าต่างนี้ใหม่", "The labor packages could not be loaded; open this window again.", "工数パッケージを読み込めませんでした。開き直してください。")
+                : tri(
+                    "เลือกไว้แล้ว ตอนใส่ Template นี้เข้า Estimate จะเพิ่มกิจกรรมค่าแรงของชุดนี้ให้ด้วยในคลิกเดียว",
+                    "When this template is added to an estimate, the package's labour activities can go in with it in the same step.",
+                    "このテンプレートを見積に追加するとき、パッケージの工数作業も同時に追加できます。",
+                  )
+            }
+            wide
+            guide="template.labor"
+          >
+            <OptionSelect
+              id={id("laborPackage")}
+              ariaLabel={tri("ชุดค่าแรงที่ใช้คู่กัน", "Labor package that goes with it", "一緒に使う工数パッケージ")}
+              value={form.laborPackageId === null ? null : String(form.laborPackageId)}
+              options={laborPackages.map((item) => ({
+                value: String(item.id),
+                label: `${item.code} · ${item.name}${item.status === "Active" ? "" : ` (${item.status === "Draft" ? tri("ฉบับร่าง", "draft", "下書き") : tri("เลิกใช้งาน", "retired", "廃止")})`}`,
+              }))}
+              clearable
+              disabled={busy}
+              placeholder={tri("ไม่มี — Template นี้ไม่มีค่าแรง", "None — this template brings no labour", "なし（工数なし）")}
+              onChange={(next) => patch({ laborPackageId: next == null ? null : Number(next) })}
             />
           </KitField>
           <KitField id={id("description")} label={tri("ใช้กับงานแบบไหน", "What it is for", "用途")} wide>
