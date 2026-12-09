@@ -59,6 +59,7 @@ import {
   type CostItemLookupRecord,
   listSupplierQuotations,
   listSupplierPriceHistory,
+  listWaitingSupplierPrices,
   loadEstimateCostWorkspace,
   saveQuotationLines,
   type BootstrapData,
@@ -5846,10 +5847,68 @@ export function ProductionSupplierQuotations({ bootstrap, notify }: ProductionPl
   );
 }
 
+/* The follow-up queue reads its lines in one request (owner 2026-12-09: the page hung while it opened every estimate's
+   workspace and the whole price history to keep a few lines). */
+function useWaitingSupplierPrices(enabled: boolean) {
+  const [records, setRecords] = useState<PriceRecord[]>([]);
+  const [estimateCount, setEstimateCount] = useState(0);
+  const [loading, setLoading] = useState(enabled);
+  const [error, setError] = useState("");
+  const load = useCallback(async () => {
+    if (!enabled) return;
+    setLoading(true);
+    setError("");
+    try {
+      const result = await listWaitingSupplierPrices();
+      setEstimateCount(result.estimateCount);
+      setRecords(
+        result.items.map((item) => ({
+          key: `${item.estimateId}:${item.id}`,
+          sourceKind: "Estimate",
+          estimateId: item.estimateId,
+          estimateNo: item.estimateNo,
+          estimateStatus: item.estimateStatus,
+          projectName: item.projectName,
+          customerName: item.customerName,
+          itemId: item.id,
+          itemCode: item.itemCode,
+          description: item.description,
+          brand: item.brand,
+          model: item.model,
+          supplierId: item.supplierId,
+          supplierName: item.supplierName,
+          quantity: item.quantity,
+          unit: item.unit,
+          unitCost: item.unitCost,
+          lineTotal: item.lineTotal,
+          priceSource: item.priceSource,
+          referenceNumber: item.referenceNumber,
+          priceDate: item.priceDate,
+          ownerName: item.ownerName,
+          lineStatus: item.lineStatus,
+          ageDays: ageInDays(item.priceDate),
+          sourceUrl: null,
+        })),
+      );
+    } catch (requestError) {
+      setError(toError(requestError));
+    } finally {
+      setLoading(false);
+    }
+  }, [enabled]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
+  return { records, estimateCount, skippedWorkspaces: 0, loading, error, load };
+}
+
 export function ProductionWaitingSupplierPrice({ bootstrap, openEstimate }: ProductionPlanningProps) {
   const uiText = useUiText();
   const allowed = bootstrap.permissions.includes("estimate.read");
-  const { records, estimateCount, skippedWorkspaces, loading, error, load } = usePrices(allowed);
+  const { records, estimateCount, skippedWorkspaces, loading, error, load } = useWaitingSupplierPrices(allowed);
   if (!allowed)
     return (
       <>

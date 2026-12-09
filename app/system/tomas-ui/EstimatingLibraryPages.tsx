@@ -197,8 +197,12 @@ export function WaitingSupplierPriceView({
   const tri = useTri();
   const money = useMoney();
   const day = useDay();
-  const [search, setSearch] = useState("");
-  const [reason, setReason] = useState("");
+  const [search, setSearchValue] = useState("");
+  const [reason, setReasonValue] = useState("");
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(50);
+  const setSearch = (value: string) => (setSearchValue(value), setPage(1));
+  const setReason = (value: string) => (setReasonValue(value), setPage(1));
   useLinkedControl("reason", reason, setReason, { remember: true, valid: (value) => ["", "missing", "undated", "stale"].includes(value) });
   const why = (record: LibraryPrice) => (record.unitCost <= 0 ? "missing" : record.ageDays === null ? "undated" : "stale");
   const waiting = records.filter((record) => record.sourceKind === "Estimate" && record.supplierId !== null && (record.unitCost <= 0 || record.ageDays === null || record.ageDays > 180));
@@ -209,6 +213,10 @@ export function WaitingSupplierPriceView({
       (!reason || why(record) === reason) &&
       `${record.supplierName ?? ""} ${record.itemCode} ${record.description} ${record.estimateNo} ${record.projectName} ${record.ownerName}`.toLowerCase().includes(typed),
   );
+  const pageCount = Math.max(1, Math.ceil(rows.length / perPage));
+  const current = Math.min(page, pageCount);
+  const pageRows = rows.slice((current - 1) * perPage, current * perPage);
+  const paging: Paging = { page: current, perPage, total: rows.length, onPage: setPage, onPerPage: (value) => (setPerPage(value), setPage(1)) };
   const reasonText = (record: LibraryPrice) =>
     why(record) === "missing"
       ? tri("ยังไม่มีราคา", "No price yet", "価格なし")
@@ -314,12 +322,13 @@ export function WaitingSupplierPriceView({
         <RecordTable
           label={tri("รายการรอราคาผู้ขาย", "Lines waiting for a supplier price", "仕入先価格待ちの明細")}
           columns={columns}
-          rows={rows}
+          rows={pageRows}
           rowKey={(record) => record.key}
           loading={loading}
           failed={Boolean(error)}
           onRetry={onReload}
           states={states(tri)}
+          paging={paging}
           empty={
             <EmptyBlock
               icon="circle-check"

@@ -1515,6 +1515,33 @@ export type CostItemLookupRecord = {
 export const lookupCostItems = (values: { q: string; field?: CostItemLookupField; limit?: number }, signal?: AbortSignal) =>
   apiRequest<{ items: CostItemLookupRecord[] }>(`/api/v1/estimates/cost-item-lookup${queryString(values)}`, signal ? { signal } : undefined);
 
+/** Estimate lines with a supplier whose price is missing, undated or about 180 days old, in one request (2026-12-09). */
+export type WaitingSupplierPriceLine = {
+  id: number;
+  estimateId: number;
+  estimateNo: string;
+  estimateStatus: string;
+  projectName: string;
+  customerName: string;
+  itemCode: string;
+  description: string;
+  brand: string;
+  model: string;
+  supplierId: number;
+  supplierName: string | null;
+  quantity: number;
+  unit: string;
+  unitCost: number;
+  lineTotal: number;
+  priceSource: string;
+  referenceNumber: string | null;
+  priceDate: string | null;
+  ownerName: string;
+  lineStatus: string;
+};
+
+export const listWaitingSupplierPrices = () => apiRequest<{ items: WaitingSupplierPriceLine[]; estimateCount: number }>("/api/v1/pricing/waiting-supplier-prices");
+
 export const listSupplierPriceHistory = (values: { page?: number; pageSize?: number; search?: string; supplierId?: number } = {}) =>
   apiRequest<PagedResult<SupplierPriceHistoryRecord>>(`/api/v1/pricing/history${queryString(values)}`);
 

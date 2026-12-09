@@ -105,3 +105,16 @@ test("a template's labor package goes in with it, only when published and the pe
   assert.match(dialog, /laborPackageId: form\.laborPackageId,/);
   assert.match(dialog, /guide="template\.labor"/);
 });
+
+test("Waiting Supplier Price reads its own list instead of every estimate's workspace (2026-12-09)", () => {
+  const screens = readFileSync(new URL("../app/system/production/PlanningPricingScreens.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const start = screens.indexOf("export function ProductionWaitingSupplierPrice(");
+  const page = screens.slice(start, screens.indexOf("\n}\n", start));
+  assert.match(page, /useWaitingSupplierPrices\(allowed\)/);
+  assert.doesNotMatch(page, /usePrices\(/);
+  assert.match(screens, /const result = await listWaitingSupplierPrices\(\);/);
+  const kit = readFileSync(new URL("../app/system/tomas-ui/EstimatingLibraryPages.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const view = kit.slice(kit.indexOf("export function WaitingSupplierPriceView("), kit.indexOf("export function PriceLibraryView("));
+  assert.match(view, /rows=\{pageRows\}/);
+  assert.match(view, /paging=\{paging\}/);
+});
