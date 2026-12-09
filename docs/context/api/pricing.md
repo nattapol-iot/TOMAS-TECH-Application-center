@@ -2,20 +2,22 @@
 
 [Module](../modules/pricing.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `9cde8349`; generated, do not edit. [backend-node/src/routes/pricing.ts](<../../../backend-node/src/routes/pricing.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `89f13457`; generated, do not edit. [backend-node/src/routes/pricing.ts](<../../../backend-node/src/routes/pricing.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 
 | Method | Path | Source lines |
 |---|---|---|
-| GET | `/api/v1/pricing/waiting-supplier-prices` | 70–114 |
-| GET | `/api/v1/pricing/history` | 116–189 |
+| GET | `/api/v1/pricing/waiting-supplier-prices` | 117–120 |
+| GET | `/api/v1/pricing/estimate-prices` | 122–125 |
+| GET | `/api/v1/pricing/history` | 127–200 |
 
 ## Named functions
 
 | Symbol | Source | Lines |
 |---|---|---|
-| `registerPricingRoutes` | [backend-node/src/routes/pricing.ts](<../../../backend-node/src/routes/pricing.ts>) | 64–190 |
+| `readEstimatePriceLines` | [backend-node/src/routes/pricing.ts](<../../../backend-node/src/routes/pricing.ts>) | 70–114 |
+| `registerPricingRoutes` | [backend-node/src/routes/pricing.ts](<../../../backend-node/src/routes/pricing.ts>) | 116–201 |
 
 ## Direct local dependencies
 
