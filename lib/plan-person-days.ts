@@ -76,6 +76,7 @@ export function personDayCards(tasks: readonly PersonDaysTask[], today: string):
     for (const pic of people) {
       const card = cards.get(pic.id) ?? { id: pic.id, name: pic.name, rows: [], plan: 0, used: 0 };
       cards.set(pic.id, card);
+      if (card.rows.some((row) => row.task.id === task.id)) continue;
       card.rows.push({ ...personDaysRow(task, today), sharedWith: people.length });
     }
   }

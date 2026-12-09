@@ -97,6 +97,8 @@ test("a card per person; used days come from confirmed hours at 8 a day, past th
     days.outsourceRows(tasks).map((row) => [row.supplier, row.people, row.days, row.plan]),
     [["ABC Co.", 2, 2, 4]],
   );
+  // A row the plan lists twice is one line on the card.
+  assert.equal(days.personDayCards([...tasks, tasks[0].children[0]], today)[0].rows.length, 3);
   for (const [text, value] of [["12", 12], ["1,5", 1.5], ["", null], ["-1", null], ["x", null]]) assert.equal(days.parsePlanDays(text), value, text);
 });
 

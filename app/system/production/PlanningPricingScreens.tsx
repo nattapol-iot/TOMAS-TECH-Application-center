@@ -4170,6 +4170,17 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
   useEffect(() => {
     if (expandRestored.current) writeStored(expandedKey, fullscreenActive ? "1" : "0");
   }, [fullscreenActive, expandedKey]);
+  // Create baseline asked for from Project actions (plan-baseline-request.ts), taken once this project's plan is loaded.
+  const mayBaseline = Boolean(loadedPlan?.canBaseline && loadedPlan.tasks.length);
+  useEffect(() => {
+    const take = () => {
+      if (!loadedPlan || !takePlanBaseline(loadedPlan.projectId)) return;
+      if (mayBaseline) setBaselineOpen(true);
+      else notify(uiText("Plan.baselineNotAllowed"));
+    };
+    take();
+    return onPlanBaselineRequest(take);
+  }, [loadedPlan, mayBaseline, notify, uiText]);
   if (!allowed)
     return (
       <>
@@ -4330,15 +4341,6 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
   // Create baseline is in Project actions on the project's page (plan-baseline-request.ts); elsewhere a button on the line.
   const canBaseline = Boolean(activeSchedule?.canBaseline && rows.length);
   const baselineLabel = activeSchedule?.latestBaseline ? `${uiText("Create baseline")} · R${activeSchedule.latestBaseline.revision}` : uiText("Create baseline");
-  useEffect(() => {
-    const take = () => {
-      if (!activeSchedule || !takePlanBaseline(activeSchedule.projectId)) return;
-      if (canBaseline) setBaselineOpen(true);
-      else notify(uiText("Plan.baselineNotAllowed"));
-    };
-    take();
-    return onPlanBaselineRequest(take);
-  }, [activeSchedule, canBaseline, notify]);
   const summary = activeSchedule?.summary;
   const planned = summary?.plannedProgress === null || summary?.plannedProgress === undefined ? null : Math.round(summary.plannedProgress);
   const slip = summary?.slipDays ?? selectedProject?.slipDays ?? null;

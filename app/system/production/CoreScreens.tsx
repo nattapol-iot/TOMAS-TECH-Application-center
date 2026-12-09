@@ -1892,8 +1892,10 @@ function ProjectOverviewTab({
       cancelled = true;
     };
   }, [item.id, attempt]);
+  // Until the overview answers with the server's day, the day the tab opened.
+  const [openedOn] = useState(() => new Date().toISOString().slice(0, 10));
   const paid = new Set(item.paymentsReceived ?? []);
-  const today = data?.today ?? new Date().toISOString().slice(0, 10);
+  const today = data?.today ?? openedOn;
   const actual = Math.round(Number(item.progress) || 0);
   const planned = item.plannedProgress === null || item.plannedProgress === undefined ? null : Math.round(item.plannedProgress);
   const behind = planned !== null && actual < planned ? planned - actual : 0;
