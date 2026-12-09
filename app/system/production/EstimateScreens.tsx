@@ -42,6 +42,7 @@ import {
   estimateUxCopy,
   estimateIssueMessage,
   moduleTemplateApplyBlocker,
+  estimateForbiddenSections,
 } from "../../../lib/estimate-ux";
 import { afterBeat, afterLoad, collisions, parseEditingKey, reloadDecision, type LiveSyncState, type RecordViewer } from "../../../lib/record-live-sync";
 import { DraftHoldProvider, RecordViewers, anyDialogOpen, typingInside, useDraftHolds, useHeartbeat } from "./RecordPresence";
@@ -62,6 +63,7 @@ import {
   listInquiries,
   listSupplierPriceHistory,
   applyModuleTemplate,
+  applyLaborPackage,
   applySupplierQuotation,
   createModuleTemplateFromEstimate,
   listModuleTemplates,
@@ -2232,8 +2234,35 @@ Remove this module and all ${group.lines.length} cost items?`,
               setBusy(true);
               setError("");
               try {
-                const result = await applyModuleTemplate(estimateId, { ...input, estimateRowVersion: workspace.header.rowVersion });
-                await afterMutation(`${result.lines} line(s) added to "${result.module}" from ${result.reference}`);
+                const { laborPackageId, ...templateInput } = input;
+                const result = await applyModuleTemplate(estimateId, { ...templateInput, estimateRowVersion: workspace.header.rowVersion });
+                const added = `${result.lines} line(s) added to "${result.module}" from ${result.reference}`;
+                if (!laborPackageId) {
+                  await afterMutation(added);
+                  return true;
+                }
+                /* The template's labor package goes in right after its lines, as a work package named after the module
+                   (migration 143). It is a second request: when it fails, the material lines stay and the person is told the
+                   labour did not go in, so they can add it from the labour tab. */
+                try {
+                  const labor = await applyLaborPackage(estimateId, {
+                    packageId: laborPackageId,
+                    ownerId: input.ownerId,
+                    package: result.module,
+                    estimateRowVersion: result.estimateRowVersion,
+                  });
+                  await afterMutation(`${added} · ${labor.lines} activity line(s) from ${labor.reference}`);
+                } catch (laborError) {
+                  await afterMutation(added);
+                  await mutationError(laborError);
+                  notify(
+                    estimateCopy(
+                      "เพิ่มรายการของ Template แล้ว แต่ค่าแรงยังไม่ได้เพิ่ม — เพิ่มได้จากแท็บค่าแรง",
+                      "The template's lines were added, but its labour was not. Add it from the labour tab.",
+                      "テンプレートの明細は追加されましたが、工数は追加されていません。工数タブから追加してください。",
+                    ),
+                  );
+                }
                 return true;
               } catch (requestError) {
                 await mutationError(requestError);
@@ -2885,7 +2914,7 @@ function EstimateCostItemsTab({
   onBulkAddCost: (seeds: CostItemSeed[], message: string) => Promise<boolean>;
   onQuickAddCost: (input: CostItemInput) => Promise<boolean>;
   onCopyFrom: (input: Omit<EstimateCopyInput, "estimateRowVersion" | "ownerId">) => Promise<boolean>;
-  onApplyTemplate: (input: { templateId: number; module: string; modules: number; ownerId: number; keepReferencePrices: boolean }) => Promise<boolean>;
+  onApplyTemplate: (input: { templateId: number; module: string; modules: number; ownerId: number; keepReferencePrices: boolean; laborPackageId?: number }) => Promise<boolean>;
   onApplyQuotation: (input: QuotationApplyInput) => Promise<boolean>;
   onSaveTemplate: (input: { categoryCode: string; module: string; code: string; name: string; projectType: string; description: string }) => Promise<boolean>;
   onEdit: (line: EstimateCostItem) => void;
@@ -4831,7 +4860,7 @@ function ApplyModuleTemplateModal({
   busy: boolean;
   sources?: (locked: boolean) => React.ReactNode;
   onClose: () => void;
-  onApply: (input: { templateId: number; module: string; modules: number; ownerId: number; keepReferencePrices: boolean }) => Promise<boolean>;
+  onApply: (input: { templateId: number; module: string; modules: number; ownerId: number; keepReferencePrices: boolean; laborPackageId?: number }) => Promise<boolean>;
 }) {
   const [templates, setTemplates] = useState<ModuleTemplateSummary[]>([]);
   const [templatePage, setTemplatePage] = useState(1);
@@ -4842,6 +4871,7 @@ function ApplyModuleTemplateModal({
   const [moduleName, setModuleName] = useState("");
   const [modules, setModules] = useState(1);
   const [keepPrices, setKeepPrices] = useState(true);
+  const [withLabor, setWithLabor] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [staleDays, setStaleDays] = useState<number | null>(null);
@@ -4878,6 +4908,7 @@ function ApplyModuleTemplateModal({
       setModuleName(detail.name);
       setModules(1);
       setKeepPrices(true);
+      setWithLabor(true);
       setStaleDays(priceAgeInDays(detail.oldestPriceDate));
     } catch (requestError) {
       setError(toError(requestError));
@@ -4899,6 +4930,10 @@ function ApplyModuleTemplateModal({
       })
     : null;
   const valid = Boolean(selected && moduleName.trim() && modules >= 1) && !blocker;
+  /* The template's labor package (migration 143) is offered once it is published, and only when the person may write the
+     engineering section (06) it goes into; the server checks the same again. */
+  const laborOffer = selected?.laborPackage?.status === "Active" ? selected.laborPackage : null;
+  const laborBlocked = laborOffer ? estimateForbiddenSections(workspace.capabilities, ["06"]).length > 0 : false;
   return (
     <Modal
       title="Apply Master Template"
@@ -4923,6 +4958,7 @@ function ApplyModuleTemplateModal({
                 modules,
                 ownerId: estimateApplyOwnerId(workspace.capabilities, workspace.header.ownerId, currentUserId),
                 keepReferencePrices: keepPrices,
+                laborPackageId: laborOffer && withLabor && !laborBlocked ? laborOffer.id : undefined,
               });
               setSaving(false);
             }}
@@ -5063,6 +5099,20 @@ function ApplyModuleTemplateModal({
               <span>
                 <LocalizedText text={"ราคาอ้างอิงเก่าสุดในชุดนี้อายุ"} /> {staleDays} <LocalizedText text={"วัน — ควรทบทวนราคาหลังลงรายการ"} />
               </span>
+            </div>
+          ) : null}
+          {laborOffer ? (
+            <div className="info-strip" data-guide="template.applyLabor">
+              <Icon name="layers" />
+              <label className="check-inline">
+                <input type="checkbox" checked={withLabor && !laborBlocked} disabled={laborBlocked} onChange={(event) => setWithLabor(event.target.checked)} />
+                <LocalizedText text={"เพิ่มค่าแรงจากชุดที่ใช้คู่กันด้วย"} /> <strong>{laborOffer.code}</strong> {laborOffer.name}
+              </label>
+              {laborBlocked ? (
+                <span>
+                  <LocalizedText text={"หมวด 06 ไม่ได้มอบหมายให้คุณ จึงเพิ่มได้เฉพาะรายการของ Template"} />
+                </span>
+              ) : null}
             </div>
           ) : null}
           {!keepPrices ? (

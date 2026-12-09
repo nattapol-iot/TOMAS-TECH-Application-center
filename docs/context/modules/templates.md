@@ -4,7 +4,7 @@
 
 สร้าง template โมดูลและนำเข้า estimate
 
-Evidence: snapshot `6a9dfea3`; source map, not a live availability claim. Test candidates use filename matching and are not exhaustive coverage.
+Evidence: snapshot `9cde8349`; source map, not a live availability claim. Test candidates use filename matching and are not exhaustive coverage.
 
 ## Read only the operation you change
 
@@ -21,7 +21,7 @@ Shared screens contain other modules: use the symbol and line range instead of r
 | `formatDate` | [app/system/production/ModuleTemplateScreens.tsx](<../../../app/system/production/ModuleTemplateScreens.tsx>) | 42–42 |
 | `formatUpdated` | [app/system/production/ModuleTemplateScreens.tsx](<../../../app/system/production/ModuleTemplateScreens.tsx>) | 43–43 |
 | `toError` | [app/system/production/ModuleTemplateScreens.tsx](<../../../app/system/production/ModuleTemplateScreens.tsx>) | 44–44 |
-| `ProductionModuleTemplates` | [app/system/production/ModuleTemplateScreens.tsx](<../../../app/system/production/ModuleTemplateScreens.tsx>) | 46–446 |
+| `ProductionModuleTemplates` | [app/system/production/ModuleTemplateScreens.tsx](<../../../app/system/production/ModuleTemplateScreens.tsx>) | 46–466 |
 | `ModuleTemplateEditor` | [app/system/production/ModuleTemplateEditor.tsx](<../../../app/system/production/ModuleTemplateEditor.tsx>) | 12–25 |
 
 ## Domain helpers / direct dependencies

@@ -2,19 +2,20 @@
 
 [Module](../modules/pricing.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `6a9dfea3`; generated, do not edit. [backend-node/src/routes/pricing.ts](<../../../backend-node/src/routes/pricing.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `9cde8349`; generated, do not edit. [backend-node/src/routes/pricing.ts](<../../../backend-node/src/routes/pricing.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 
 | Method | Path | Source lines |
 |---|---|---|
-| GET | `/api/v1/pricing/history` | 41–96 |
+| GET | `/api/v1/pricing/waiting-supplier-prices` | 70–114 |
+| GET | `/api/v1/pricing/history` | 116–189 |
 
 ## Named functions
 
 | Symbol | Source | Lines |
 |---|---|---|
-| `registerPricingRoutes` | [backend-node/src/routes/pricing.ts](<../../../backend-node/src/routes/pricing.ts>) | 40–97 |
+| `registerPricingRoutes` | [backend-node/src/routes/pricing.ts](<../../../backend-node/src/routes/pricing.ts>) | 64–190 |
 
 ## Direct local dependencies
 
@@ -24,7 +25,7 @@ Evidence: source snapshot `6a9dfea3`; generated, do not edit. [backend-node/src/
 
 ## SQL references (literal scan, not a complete schema or write-set)
 
-`dbo.supplier_price_history`
+`dbo.cost_items`, `dbo.customers`, `dbo.estimates`, `dbo.supplier_price_history`, `dbo.suppliers`, `dbo.users`
 
 ## Change boundary
 

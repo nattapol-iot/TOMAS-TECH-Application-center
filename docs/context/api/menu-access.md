@@ -2,7 +2,7 @@
 
 [Module](../modules/master.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `6a9dfea3`; generated, do not edit. [backend-node/src/routes/menu-access.ts](<../../../backend-node/src/routes/menu-access.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `9cde8349`; generated, do not edit. [backend-node/src/routes/menu-access.ts](<../../../backend-node/src/routes/menu-access.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 

@@ -1487,6 +1487,15 @@ export const DICTIONARY: Record<string, Entry> = {
   "Module Templates": { th: "แม่แบบโมดูล", jp: "モジュールテンプレート" },
   // The menu entry of module templates, labour packages and engineering rates as one tabbed screen (2026-12-09).
   "Templates & labor": { th: "แม่แบบและค่าแรง", jp: "テンプレートと工数" },
+  // A module template's linked labor package (migration 143, 2026-12-09).
+  "Labor package that goes with it": { th: "ชุดค่าแรงที่ใช้คู่กัน", jp: "一緒に使う工数パッケージ" },
+  "Not offered in estimates until it is published": { th: "ยังไม่ขึ้นใน Estimate จนกว่าจะเผยแพร่", jp: "公開されるまで見積には表示されません" },
+  เพิ่มค่าแรงจากชุดที่ใช้คู่กันด้วย: { th: "เพิ่มค่าแรงจากชุดที่ใช้คู่กันด้วย", en: "Also add the labour from its labor package", jp: "工数パッケージの工数も追加" },
+  "หมวด 06 ไม่ได้มอบหมายให้คุณ จึงเพิ่มได้เฉพาะรายการของ Template": {
+    th: "หมวด 06 ไม่ได้มอบหมายให้คุณ จึงเพิ่มได้เฉพาะรายการของ Template",
+    en: "Section 06 is not assigned to you, so only the template's lines can be added.",
+    jp: "セクション06が割り当てられていないため、テンプレートの明細のみ追加できます。",
+  },
   "Site Visits": { th: "งานเข้าหน้างาน", jp: "現場訪問" },
   "Document locale": { th: "ภาษาเอกสาร", jp: "文書の言語" },
   "DOCUMENTS & SIGNING": { th: "เอกสารและการลงนาม", jp: "文書・署名" },

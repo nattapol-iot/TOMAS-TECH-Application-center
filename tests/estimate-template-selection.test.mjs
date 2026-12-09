@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import {
-  estimateApplyOwnerId,
-  estimateForbiddenSections,
-  moduleTemplateApplyBlocker,
-} from "../lib/estimate-ux.ts";
+import { estimateApplyOwnerId, estimateForbiddenSections, moduleTemplateApplyBlocker } from "../lib/estimate-ux.ts";
 
 /* Applying a module template or a labor package is a bulk line create, and the
    API authorises it exactly like a hand-typed line. These cases pin the two
@@ -33,13 +29,14 @@ test("forbidden sections are reported once, in the order the template lists them
   assert.deepEqual(estimateForbiddenSections(elevated, ["01", "02", "10"]), []);
 });
 
-const blocker = (overrides = {}) => moduleTemplateApplyBlocker({
-  status: "Active",
-  lineSections: ["03"],
-  canEditCostItems: true,
-  capabilities: assignedToElectrical,
-  ...overrides,
-});
+const blocker = (overrides = {}) =>
+  moduleTemplateApplyBlocker({
+    status: "Active",
+    lineSections: ["03"],
+    canEditCostItems: true,
+    capabilities: assignedToElectrical,
+    ...overrides,
+  });
 
 test("a template the estimator may actually apply reports no blocker", () => {
   assert.equal(blocker(), null);
@@ -92,4 +89,32 @@ test("both library applies resolve the owner through the shared rule", () => {
   for (const [name, source] of pickerSources()) {
     assert.ok(source.includes("estimateApplyOwnerId("), `${name} no longer resolves the apply owner through estimateApplyOwnerId().`);
   }
+});
+
+test("a template's labor package goes in with it, only when published and the person holds section 06 (migration 143)", () => {
+  const screen = readFileSync(new URL("../app/system/production/EstimateScreens.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const dialog = readFileSync(new URL("../app/system/tomas-ui/ModuleTemplateDialog.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  // Offered only for a published package, and blocked without the engineering section.
+  assert.match(screen, /const laborOffer = selected\?\.laborPackage\?\.status === "Active" \? selected\.laborPackage : null;/);
+  assert.match(screen, /const laborBlocked = laborOffer \? estimateForbiddenSections\(workspace\.capabilities, \["06"\]\)\.length > 0 : false;/);
+  assert.match(screen, /laborPackageId: laborOffer && withLabor && !laborBlocked \? laborOffer\.id : undefined,/);
+  // The template applies first; the package follows on the row version it returned, named after the module.
+  assert.match(screen, /const result = await applyModuleTemplate\(estimateId, \{ \.\.\.templateInput, estimateRowVersion: workspace\.header\.rowVersion \}\);/);
+  assert.match(screen, /packageId: laborPackageId,\s*ownerId: input\.ownerId,\s*package: result\.module,\s*estimateRowVersion: result\.estimateRowVersion,/);
+  // The template form sends the link, null when no package is chosen.
+  assert.match(dialog, /laborPackageId: form\.laborPackageId,/);
+  assert.match(dialog, /guide="template\.labor"/);
+});
+
+test("Waiting Supplier Price reads its own list instead of every estimate's workspace (2026-12-09)", () => {
+  const screens = readFileSync(new URL("../app/system/production/PlanningPricingScreens.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const start = screens.indexOf("export function ProductionWaitingSupplierPrice(");
+  const page = screens.slice(start, screens.indexOf("\n}\n", start));
+  assert.match(page, /useWaitingSupplierPrices\(allowed\)/);
+  assert.doesNotMatch(page, /usePrices\(/);
+  assert.match(screens, /const result = await listWaitingSupplierPrices\(\);/);
+  const kit = readFileSync(new URL("../app/system/tomas-ui/EstimatingLibraryPages.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const view = kit.slice(kit.indexOf("export function WaitingSupplierPriceView("), kit.indexOf("export function PriceLibraryView("));
+  assert.match(view, /rows=\{pageRows\}/);
+  assert.match(view, /paging=\{paging\}/);
 });

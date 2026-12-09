@@ -1162,6 +1162,17 @@ const MODULE_TEMPLATE_CREATE: Guide = {
       },
     },
     {
+      target: "template.labor",
+      action: "next",
+      view: "module-templates",
+      title: { th: "ชุดค่าแรงที่ใช้คู่กัน", en: "The labor package that goes with it", jp: "一緒に使う工数パッケージ" },
+      body: {
+        th: "ถ้าโมดูลนี้มีงานวิศวกรรมเสมอ เลือกชุดค่าแรงไว้ ตอนใส่ Template เข้า Estimate จะติ๊ก 'เพิ่มค่าแรงจากชุดที่ใช้คู่กันด้วย' ให้ ไม่มีค่าแรงก็เว้นว่างไว้",
+        en: "If this module always needs engineering work, pick its labor package: adding the template to an estimate then ticks Also add the labour from its labor package. Leave it empty when there is no labour.",
+        jp: "このモジュールに常にエンジニアリング作業があるなら工数パッケージを選びます。見積に追加すると「工数パッケージの工数も追加」がオンになります。工数がなければ空欄のままにします。",
+      },
+    },
+    {
       target: "template.status.choice",
       action: "next",
       view: "module-templates",
