@@ -10,16 +10,46 @@ test("waiting supplier prices come back in one query, scoped to current-revision
   const app = Fastify();
   const statements: string[] = [];
   const permissions: string[] = [];
-  const database = { query: async (statement: string) => {
-    statements.push(statement);
-    return { recordsets: [[{
-      id: 7, estimate_id: 3, estimate_no: "EST-3", estimate_status: "Draft", project_name: "Line A", customer_name: "ACME",
-      item_code: "PLC-1", description: "PLC", brand: "B", model: "M", supplier_id: 4, supplier_name: "Supplier", qty: "2",
-      unit: "pcs", unit_cost: "0", line_total: "0", price_source: "Manual", reference_no: null, price_date: null,
-      owner_name: "Owner", status: "Draft",
-    }], [{ estimate_count: 12 }]] };
-  } } as unknown as Database;
-  const users = { demandPermission: async (_request: unknown, code: string) => { permissions.push(code); } } as unknown as CurrentUserService;
+  const database = {
+    query: async (statement: string) => {
+      statements.push(statement);
+      return {
+        recordsets: [
+          [
+            {
+              id: 7,
+              estimate_id: 3,
+              estimate_no: "EST-3",
+              estimate_status: "Draft",
+              project_name: "Line A",
+              customer_name: "ACME",
+              item_code: "PLC-1",
+              description: "PLC",
+              brand: "B",
+              model: "M",
+              supplier_id: 4,
+              supplier_name: "Supplier",
+              qty: "2",
+              unit: "pcs",
+              unit_cost: "0",
+              line_total: "0",
+              price_source: "Manual",
+              reference_no: null,
+              price_date: null,
+              owner_name: "Owner",
+              status: "Draft",
+            },
+          ],
+          [{ estimate_count: 12 }],
+        ],
+      };
+    },
+  } as unknown as Database;
+  const users = {
+    demandPermission: async (_request: unknown, code: string) => {
+      permissions.push(code);
+    },
+  } as unknown as CurrentUserService;
   registerPricingRoutes(app, database, users);
   try {
     const response = await app.inject({ method: "GET", url: "/api/v1/pricing/waiting-supplier-prices" });
@@ -34,10 +64,29 @@ test("waiting supplier prices come back in one query, scoped to current-revision
     const body = response.json();
     assert.equal(body.estimateCount, 12);
     assert.deepEqual(body.items[0], {
-      id: 7, estimateId: 3, estimateNo: "EST-3", estimateStatus: "Draft", projectName: "Line A", customerName: "ACME",
-      itemCode: "PLC-1", description: "PLC", brand: "B", model: "M", supplierId: 4, supplierName: "Supplier", quantity: 2,
-      unit: "pcs", unitCost: 0, lineTotal: 0, priceSource: "Manual", referenceNumber: null, priceDate: null,
-      ownerName: "Owner", lineStatus: "Draft",
+      id: 7,
+      estimateId: 3,
+      estimateNo: "EST-3",
+      estimateStatus: "Draft",
+      projectName: "Line A",
+      customerName: "ACME",
+      itemCode: "PLC-1",
+      description: "PLC",
+      brand: "B",
+      model: "M",
+      supplierId: 4,
+      supplierName: "Supplier",
+      quantity: 2,
+      unit: "pcs",
+      unitCost: 0,
+      lineTotal: 0,
+      priceSource: "Manual",
+      referenceNumber: null,
+      priceDate: null,
+      ownerName: "Owner",
+      lineStatus: "Draft",
     });
-  } finally { await app.close(); }
+  } finally {
+    await app.close();
+  }
 });
