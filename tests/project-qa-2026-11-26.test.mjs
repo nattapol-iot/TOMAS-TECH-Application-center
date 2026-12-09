@@ -51,9 +51,12 @@ test("the Plan sheet splits hours by discipline with that rule, and keeps one 'n
   assert.match(route, /const actualByDiscipline = await readActualByDiscipline\(transaction, projectId, tasks\);/);
   const pics = await source("backend-node/src/schedule-service.ts");
   assert.match(pics, /SELECT pic\.task_id,u\.id,u\.name,u\.email,u\.department,/);
-  // The Overview names the disciplines as the sheet does.
+  // The split by discipline is read on the Plan sheet's hours bar; the one-screen Overview (owner 2026-12-09) shows only
+  // the project's Man-hour total, so the two can never disagree.
+  const sheetSource = await source("app/system/production/PlanSheet.tsx");
+  assert.match(sheetSource, /key === "Unassigned" \? t\("Plan\.mhDiscipline\.Other"\)/);
   const core = await source("app/system/production/CoreScreens.tsx");
-  assert.match(core, /uiText\(row\.discipline === "Unassigned" \? "Plan\.mhDiscipline\.Other" : `Discipline\.\$\{row\.discipline\}`\)/);
+  assert.doesNotMatch(core.slice(core.indexOf("function ProjectOverviewTab(")), /Discipline\.\$\{/);
 });
 
 test("rows to chase and the plan's To follow up have their own names, and the plan says which is which", async () => {

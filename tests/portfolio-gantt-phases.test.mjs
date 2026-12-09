@@ -48,7 +48,8 @@ test("Phases mode draws the main headings on one line in their colours; the choi
   assert.match(core, /storageKey=\{`tomas-tech-portfolio-color:\$\{bootstrap\.user\.id\}`\}/);
   const chart = await source("app/system/production/GanttChart.tsx");
   assert.match(chart, /if \(oneLane\) return \{ shown: shown\.map\(\(entry\) => \(\{ \.\.\.entry, lane: 0 \}\)\), count: 1 \};/);
-  assert.match(chart, /\{segment\.label \? <span>\{segment\.label\}<\/span> : null\}/);
+  // A short bar writes its words after it instead (labelOutside, 2026-12-09).
+  assert.match(chart, /\{segment\.label && !segment\.labelOutside \? <span>\{segment\.label\}<\/span> : null\}/);
   const guides = await source("app/system/production/guide-catalog.ts");
   assert.match(guides, /target: "project\.colorBy",/);
 });

@@ -132,11 +132,22 @@ export function ProjectOverviewBoard({
   };
   const fit = ganttFitWindow([...shownHeadings.flatMap((heading) => [heading.planStart, heading.planFinish]), target, today], today);
   // A column a month reads best on this half-screen chart; a short plan keeps the window's own unit.
-  const unit = ganttUnitChoices(fit).includes("month") ? "month" : fit.columns[0]?.kind ?? "month";
+  const unit = ganttUnitChoices(fit).includes("month") ? "month" : (fit.columns[0]?.kind ?? "month");
   const range = { ...fit, columns: ganttColumns(fit, unit) };
 
   const rows: GanttRowSpec[] = [];
-  rows.push({ key: "section:plan", depth: 0, kind: "phase", compact: true, label: <span className="pov-section">{copy("แผนหลัก (ตามที่ตกลงกับลูกค้า)", "Master plan (as agreed with the customer)", "マスタープラン（顧客と合意）")}</span>, title: "", tone: "slate", start: null, finish: null, placeholder: "" });
+  rows.push({
+    key: "section:plan",
+    depth: 0,
+    kind: "phase",
+    compact: true,
+    label: <span className="pov-section">{copy("แผนหลัก (ตามที่ตกลงกับลูกค้า)", "Master plan (as agreed with the customer)", "マスタープラン（顧客と合意）")}</span>,
+    title: "",
+    tone: "slate",
+    start: null,
+    finish: null,
+    placeholder: "",
+  });
   shownHeadings.forEach((heading, index) => {
     const color = phaseColor(heading.name, index);
     const percent = heading.progress === null ? null : Math.round(heading.progress);

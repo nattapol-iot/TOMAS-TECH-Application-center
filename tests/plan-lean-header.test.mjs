@@ -28,7 +28,9 @@ test("Create baseline is in Project actions and the Plan opens its dialog; Expan
   const plan = await source("app/system/production/PlanningPricingScreens.tsx");
   const core = await source("app/system/production/CoreScreens.tsx");
   assert.match(core, /key: "baseline",\s*label: "Create baseline",\s*icon: "gitBranch" as const,\s*onSelect: \(\) => \{\s*requestPlanBaseline\(item\.id\);\s*onTab\("plan"\);/);
-  assert.match(plan, /if \(!activeSchedule \|\| !takePlanBaseline\(activeSchedule\.projectId\)\) return;\s*if \(canBaseline\) setBaselineOpen\(true\);\s*else notify/);
+  // Taken before the screen's permission guard returns, so the hook runs on every render.
+  assert.match(plan, /if \(!loadedPlan \|\| !takePlanBaseline\(loadedPlan\.projectId\)\) return;\s*if \(mayBaseline\) setBaselineOpen\(true\);\s*else notify/);
+  assert.ok(plan.indexOf("takePlanBaseline(loadedPlan") < plan.indexOf("  if (!allowed)\n"), "the request hook sits above the early return");
   assert.match(plan, /const canBaseline = Boolean\(activeSchedule\?\.canBaseline && rows\.length\);/, "a baseline is offered only to those who may take one");
   assert.match(plan, /\{canBaseline && !lockedProject && !fullscreenActive \? \(?\s*<button[^>]*data-guide="plan\.baseline"/, "the standalone Plan keeps it as a button");
   assert.match(plan, /planDrawn && !fullscreenActive \? \(?\s*<button[^>]*data-guide="plan\.expand"/);

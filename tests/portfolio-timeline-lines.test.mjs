@@ -156,7 +156,12 @@ test("phases not reached yet are drawn pale; reached ones are not", () => {
 
 /** One declaration of a rule, read from gantt.css (the last rule with exactly this selector wins, as in the browser). */
 const declaration = (selector, property) => {
-  const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((block) => block[1].trim().split(/\s*,\s*/).includes(selector));
+  const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((block) =>
+    block[1]
+      .trim()
+      .split(/\s*,\s*/)
+      .includes(selector),
+  );
   const value = blocks
     .map((block) => block[2].match(new RegExp(`(?:^|;|\\n)\\s*${property}:\\s*([^;]+);`))?.[1])
     .filter(Boolean)

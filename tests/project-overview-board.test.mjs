@@ -68,7 +68,13 @@ const render = (overrides = {}) =>
       ],
       tasks,
       target: "2027-05-07",
-      payments: { steps: [{ key: "AFTER_PO", label: "After PO", done: true }, { key: "GO_LIVE", label: "Go live", done: false }], onEdit: null },
+      payments: {
+        steps: [
+          { key: "AFTER_PO", label: "After PO", done: true },
+          { key: "GO_LIVE", label: "Go live", done: false },
+        ],
+        onEdit: null,
+      },
       week: [{ id: 45, name: "Mekkalar", role: "Lead", weekHours: 24 }],
       activity: [],
       counts: [{ key: "issues", label: "Issues", value: 2, onOpen: () => {} }],
@@ -78,7 +84,11 @@ const render = (overrides = {}) =>
       ...overrides,
     }),
   );
-const rowsOf = (html) => html.split('data-gantt-row="').slice(1).map((chunk) => ({ key: chunk.slice(0, chunk.indexOf('"')), html: chunk }));
+const rowsOf = (html) =>
+  html
+    .split('data-gantt-row="')
+    .slice(1)
+    .map((chunk) => ({ key: chunk.slice(0, chunk.indexOf('"')), html: chunk }));
 
 test("each of a person's rows has a line of its own, so no row's words run over another's bar", () => {
   const html = render();

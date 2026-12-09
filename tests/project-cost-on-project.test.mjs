@@ -82,7 +82,8 @@ test("the project list marks over / near budget for Leaders and above, and the m
 test("the Overview counts purchase requests but opens no cost from them", async () => {
   const core = await source("app/system/production/CoreScreens.tsx");
   const overview = core.slice(core.indexOf("function ProjectOverviewTab"));
-  const purchase = overview.slice(overview.indexOf('key: "purchase"'), overview.indexOf('key: "team"'));
-  assert.ok(purchase.includes("onOpen: null,"));
+  // The Overview's count tiles (owner 2026-12-09): purchase requests are a number that opens nothing.
+  const purchase = overview.slice(overview.indexOf('key: "purchase"'), overview.indexOf('key: "issues"'));
+  assert.match(purchase, /onOpen: null \}/);
   assert.ok(!overview.slice(0, overview.indexOf("\n}\n")).includes("seesCost"));
 });

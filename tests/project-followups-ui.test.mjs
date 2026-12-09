@@ -329,8 +329,9 @@ test("the Plan folds every row at once and goes full screen over the page, with 
   assert.match(plan, /const \{ ref: fullscreenRef, active: fullscreenActive, toggle: toggleFullscreen \} = useFullscreen<HTMLDivElement>\(\{ overlayOnly: true \}\);/);
   assert.match(plan, /<div ref=\{fullscreenRef\} className=\{`plan-gantt\$\{fullscreenActive \? " is-fullscreen" : ""\}`\} data-guide="plan\.gantt">/);
   assert.match(plan, /<div className="gantt-nav" data-guide="plan\.view">/);
-  // By member folds every person at once.
-  assert.match(plan, /const collapseAll = \(\) => setMemberClosed\(new Set\(memberKeys\)\);/);
+  // By member folds every person at once; people start folded (owner 2026-12-09), the set holds the ones opened.
+  assert.match(plan, /const collapseAll = \(\) => setMemberOpen\(new Set\(\)\);/);
+  assert.match(plan, /const expandAll = \(\) => setMemberOpen\(new Set\(memberKeys\)\);/);
   const hook = read("app/system/use-fullscreen.ts");
   assert.match(hook, /if \(!overlayOnly && document\.fullscreenEnabled/);
   // Escape that closes a dialog, a drawer, an inline editor or a row drag leaves full screen alone.

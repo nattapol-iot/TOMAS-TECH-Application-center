@@ -4547,26 +4547,26 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
                   />
                 ) : peopleView ? (
                   <>
-                  <div className="ppd-back">
-                    <button type="button" className="btn ghost sm" onClick={() => setDailyPeople(false)}>
-                      <Icon name="chevronLeft" />
-                      {uiText("Plan.levelDays")}
-                    </button>
-                  </div>
-                  <PlanPeopleGrid
-                    projectId={activeSchedule.projectId}
-                    scheduleVersion={activeSchedule.scheduleVersion}
-                    tasks={activeSchedule.tasks}
-                    planManDays={activeSchedule.manHours ? activeSchedule.manHours.plannedManDays + (activeSchedule.manHours.outsourcedManDays ?? 0) : null}
-                    holidays={activeSchedule.holidays ?? []}
-                    canEdit={canPlan}
-                    lockedIds={pendingTaskIds}
-                    today={today}
-                    notify={notify}
-                    onReload={loadSchedule}
-                    onOpenTask={setDrawerTaskId}
-                    reveal={focus?.memberId === null ? focus : null}
-                  />
+                    <div className="ppd-back">
+                      <button type="button" className="btn ghost sm" onClick={() => setDailyPeople(false)}>
+                        <Icon name="chevronLeft" />
+                        {uiText("Plan.levelDays")}
+                      </button>
+                    </div>
+                    <PlanPeopleGrid
+                      projectId={activeSchedule.projectId}
+                      scheduleVersion={activeSchedule.scheduleVersion}
+                      tasks={activeSchedule.tasks}
+                      planManDays={activeSchedule.manHours ? activeSchedule.manHours.plannedManDays + (activeSchedule.manHours.outsourcedManDays ?? 0) : null}
+                      holidays={activeSchedule.holidays ?? []}
+                      canEdit={canPlan}
+                      lockedIds={pendingTaskIds}
+                      today={today}
+                      notify={notify}
+                      onReload={loadSchedule}
+                      onOpenTask={setDrawerTaskId}
+                      reveal={focus?.memberId === null ? focus : null}
+                    />
                   </>
                 ) : memberRows.length ? (
                   <GanttChart

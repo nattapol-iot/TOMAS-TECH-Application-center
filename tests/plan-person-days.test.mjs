@@ -99,7 +99,14 @@ test("a card per person; used days come from confirmed hours at 8 a day, past th
   );
   // A row the plan lists twice is one line on the card.
   assert.equal(days.personDayCards([...tasks, tasks[0].children[0]], today)[0].rows.length, 3);
-  for (const [text, value] of [["12", 12], ["1,5", 1.5], ["", null], ["-1", null], ["x", null]]) assert.equal(days.parsePlanDays(text), value, text);
+  for (const [text, value] of [
+    ["12", 12],
+    ["1,5", 1.5],
+    ["", null],
+    ["-1", null],
+    ["x", null],
+  ])
+    assert.equal(days.parsePlanDays(text), value, text);
 });
 
 test("the cards show plan, used and the over-plan red line; the outsource card reads people × days", () => {
@@ -137,14 +144,32 @@ test("the plan days save the whole row as the Sheet does, only the man-days chan
   const source = readFileSync(path.resolve("app/system/production/PlanPersonDays.tsx"), "utf8");
   assert.match(source, /apiRequest\(`\/api\/v1\/schedule\/tasks\/\$\{task\.id\}`, \{ method: "PUT"/);
   // Every field the server's PUT requires is carried from the row as it is (see PlanSheet.tsx's PUT body).
-  for (const field of ["scheduleVersion", "rowVersion", "parentId", "sortOrder", "kind", "name", "isMilestone", "visibility", "planStart", "planDays", "startMode", "predecessorId", "lagDays", "extraLinks", "picUserIds", "picExternal", "planManDays"])
+  for (const field of [
+    "scheduleVersion",
+    "rowVersion",
+    "parentId",
+    "sortOrder",
+    "kind",
+    "name",
+    "isMilestone",
+    "visibility",
+    "planStart",
+    "planDays",
+    "startMode",
+    "predecessorId",
+    "lagDays",
+    "extraLinks",
+    "picUserIds",
+    "picExternal",
+    "planManDays",
+  ])
     assert.match(source, new RegExp(`\\n    ${field}[,:]`), field);
   assert.ok(PlanPersonDays);
 });
 
 test("the card's table never squeezes: fixed columns leave the task name room, and the card scrolls instead", () => {
   const css = readFileSync(path.resolve("app/system/production/plan-person-days.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  const width = (selector) => Number(new RegExp(`${selector.replace(/[.()]/g, "\\$&")} \\{ width: (\\d+)px; \\}`).exec(css)?.[1]);
+  const width = (selector) => Number(new RegExp(`${selector.replace(/[.()]/g, "\\$&")} \\{\\s*width: (\\d+)px;\\s*\\}`).exec(css)?.[1]);
   const fixed = [2, 3, 4, 5, 6].map((n) => width(`.ppd-card th:nth-child(${n})`));
   assert.ok(fixed.every(Number.isFinite), "every column but the name has a width");
   const tableMin = Number(/\.ppd-card table \{[^}]*min-width: (\d+)px/.exec(css)?.[1]);

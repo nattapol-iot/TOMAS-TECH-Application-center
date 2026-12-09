@@ -56,12 +56,7 @@ function AttentionMenu({ chips }: { chips: ProjectListHeadProps["chips"] }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          data-guide="project.attention"
-          className={`h-8 rounded-full ${picked ? `${TONE_BADGE[picked.tone]} ring-2 ring-primary/40` : ""}`}
-        >
+        <Button variant="outline" size="sm" data-guide="project.attention" className={`h-8 rounded-full ${picked ? `${TONE_BADGE[picked.tone]} ring-2 ring-primary/40` : ""}`}>
           <NamedIcon name="flag" className="size-3.5" />
           {picked ? `${picked.label} ${picked.value}` : chips.label}
           {picked ? null : <b className={`tabular-nums ${kinds ? "text-red-600" : "text-muted-foreground"}`}>{kinds}</b>}

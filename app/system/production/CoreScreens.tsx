@@ -1960,7 +1960,7 @@ function ProjectOverviewTab({
     },
     {
       key: "hours",
-      label: "Man-hour",
+      label: uiText("Man-hour"),
       value: `${Math.round(item.actualHours ?? 0)} / ${item.budgetHours ? Math.round(item.budgetHours).toLocaleString(currentLocale()) : "–"} ${uiText("Plan.mhHours")}`,
       title: uiText("Portfolio.colHours"),
       ...(over ? { tone: "red" as const } : {}),
@@ -1985,11 +1985,7 @@ function ProjectOverviewTab({
       target={item.targetDelivery}
       payments={{ steps: PAYMENT_STEPS.map((step) => ({ key: step.code, label: uiText(step.label), done: paid.has(step.code) })), onEdit }}
       week={data?.team ?? null}
-      activity={
-        data
-          ? groupActivity(data.activity, (entry) => activityText(entry, copy, { lang, t: uiText, day: formatDay }), copy("ทั้งแผน", "the plan", "計画全体"))
-          : null
-      }
+      activity={data ? groupActivity(data.activity, (entry) => activityText(entry, copy, { lang, t: uiText, day: formatDay }), copy("ทั้งแผน", "the plan", "計画全体")) : null}
       counts={[
         { key: "documents", label: copy("เอกสาร", "Documents", "文書"), value: data?.counts?.documents ?? null, onOpen: () => onTab("documents") },
         // Purchase requests are counted, never priced, and open nothing here (the Cost tab is gone, owner 2026-12-09).
