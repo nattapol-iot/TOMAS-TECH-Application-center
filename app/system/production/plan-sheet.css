@@ -1596,12 +1596,7 @@
     padding-top: 12px;
     padding-bottom: 12px;
   }
-  /* The same goes for the one-line bands above and below the plan: card padding, no card. */
-  .main:has(.plan-sheet) .plan-manhours {
-    margin-bottom: 8px;
-    padding-top: 6px;
-    padding-bottom: 6px;
-  }
+  /* The same goes for the one-line band below the plan: card padding, no card. */
   .main:has(.plan-sheet) .plan-project-history {
     margin-bottom: 0;
     padding-top: 7px;

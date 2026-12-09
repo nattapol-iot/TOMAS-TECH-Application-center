@@ -28,11 +28,11 @@ test("the bar fills with the planned share and stops at the budget", () => {
   assert.equal(plannedShare({ budgetManDays: 0, plannedManDays: 0 }), 0);
 });
 
-test("Projects > Plan shows the man-hour budget line under the summary, and Edit row shows what is left", async () => {
+test("Projects > Plan shows the man-hour budget on the summary toolbar, and Edit row shows what is left", async () => {
   const [screen, line] = await Promise.all([source("app/system/production/PlanningPricingScreens.tsx"), source("app/system/production/PlanManHours.tsx")]);
   assert.match(
     screen,
-    /\{activeSchedule && summary \? \(?\s*<>\n\s*\{activeSchedule\.manHours \? <PlanManHours projectId=\{activeSchedule\.projectId\} data=\{activeSchedule\.manHours\} onChanged=\{loadSchedule\} \/> : null\}/,
+    /\{activeSchedule\?\.manHours && summary \? <PlanManHours projectId=\{activeSchedule\.projectId\} data=\{activeSchedule\.manHours\} onChanged=\{loadSchedule\} \/> : null\}\s*\{\/\*[^*]*\*\/\}\s*<span className="plan-top-actions">/,
   );
   // An older API sends no manHours: the line is simply left out.
   assert.match(screen, /manHours\?: PlanManHoursData;/);

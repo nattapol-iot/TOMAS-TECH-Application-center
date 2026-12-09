@@ -34,86 +34,76 @@ export function PlanManHours({ projectId, data, onChanged }: { projectId: number
   const t = useT();
   const [editing, setEditing] = useState(false);
   const hours = (manDays: number) => figure(manDays * data.hoursPerManDay, 0);
+  // Hours on the line; the man-days behind them, the split by discipline and where the budget comes from are in its tooltip.
   const amount = (manDays: number) => (
-    <>
-      <strong>{hours(manDays)}</strong> {t("Plan.mhHours")}{" "}
-      <em>
-        ({figure(manDays)} {t("MD")})
-      </em>
-    </>
+    <span title={`${figure(manDays)} ${t("MD")}`}>
+      <strong>{hours(manDays)}</strong> {t("Plan.mhHours")}
+    </span>
   );
   const budget = data.budgetManDays,
     left = remainingManDays(data),
     over = left !== null && left < 0;
   const share = plannedShare(data);
+  const detail = [
+    data.source === "estimate" ? `${t("Plan.mhFromEstimate")}${data.estimateNo ? ` ${data.estimateNo}` : ""}` : data.source === "manual" ? t("Plan.mhManual") : "",
+    data.disciplines.length > 1 ? data.disciplines.map((row) => `${t(`Plan.mhDiscipline.${row.discipline}`)} ${figure(row.manDays)} ${t("MD")}`).join(" · ") : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  /*
+   * One line on the plan's top line, beside the progress and the delivery date (owner 2026-12-09: "อยากลดพื้นที่ตรงนี้ลง
+   * ไปอีก"). It was a band of its own under that line; the figures are the same.
+   */
   return (
-    <section className="plan-manhours" data-guide="plan.manhours" aria-label={t("Plan.mhTitle")}>
-      <span className="plan-manhours-title">
-        <Icon name="clock" />
-        {t("Plan.mhTitle")}
-      </span>
-      {budget === null ? (
-        <span className="plan-manhours-none">{t("Plan.mhNoBudget")}</span>
-      ) : (
-        <>
-          <span className={`plan-manhours-bar${over ? " over" : ""}`} role="img" aria-label={`${t("Plan.mhPlanned")} ${Math.round(budget > 0 ? (data.plannedManDays / budget) * 100 : 0)}%`}>
-            <i style={{ width: `${share}%` }} />
-          </span>
-          <span>
-            <small>{t("Plan.mhEstimated")}</small>
-            {amount(budget)}
-          </span>
-        </>
-      )}
-      <span>
-        <small>{t("Plan.mhPlanned")}</small>
-        {amount(data.plannedManDays)}
-      </span>
-      {data.outsourcedManDays ? (
-        <span className="plan-manhours-outsourced">
-          <small>{t("Plan.mhOutsourced")}</small>
-          {amount(data.outsourcedManDays)}
+    <>
+      <span className="plan-manhours" data-guide="plan.manhours" role="group" aria-label={t("Plan.mhTitle")}>
+        <span className="plan-manhours-title" title={detail || undefined}>
+          <Icon name="clock" />
+          {t("Plan.mhTitle")}
         </span>
-      ) : null}
-      {data.actualManDays ? (
-        <span className="plan-manhours-actual" title={t("Plan.mhActualHint")}>
-          <small>{t("Plan.mhActual")}</small>
-          {amount(data.actualManDays)}{" "}
-          <em>
-            {figure(data.actualPeople ?? 0, 0)} {t("Plan.mhActualPeople")}
-          </em>
-        </span>
-      ) : null}
-      {left !== null ? (
-        <span className={over ? "over" : undefined}>
-          <small>{t(over ? "Plan.mhOver" : "Plan.mhLeft")}</small>
-          {amount(Math.abs(left))}
-        </span>
-      ) : null}
-      {data.unplannedRows > 0 ? (
-        <span className="plan-manhours-warn" title={t("Plan.mhUnplannedHint")}>
-          <Icon name="alertTriangle" />
-          {figure(data.unplannedRows, 0)} {t("Plan.mhUnplanned")}
-        </span>
-      ) : null}
-      {data.disciplines.length > 1 ? (
-        <span className="plan-manhours-split">
-          {data.disciplines.map((row) => (
-            <span key={row.discipline}>
-              {t(`Plan.mhDiscipline.${row.discipline}`)} <strong>{figure(row.manDays)}</strong>
+        {budget === null ? (
+          <span className="plan-manhours-none">{t("Plan.mhNoBudget")}</span>
+        ) : (
+          <>
+            <span className={`plan-manhours-bar${over ? " over" : ""}`} role="img" aria-label={`${t("Plan.mhPlanned")} ${Math.round(budget > 0 ? (data.plannedManDays / budget) * 100 : 0)}%`}>
+              <i style={{ width: `${share}%` }} />
             </span>
-          ))}
-          <em>{t("MD")}</em>
+            <span>
+              <small>{t("Plan.mhEstimated")}</small>
+              {amount(budget)}
+            </span>
+          </>
+        )}
+        <span>
+          <small>{t("Plan.mhPlanned")}</small>
+          {amount(data.plannedManDays)}
         </span>
-      ) : null}
-      <span className="plan-manhours-source">
-        {data.source === "estimate" ? (
-          <em>
-            {t("Plan.mhFromEstimate")}
-            {data.estimateNo ? ` ${data.estimateNo}` : ""}
-          </em>
-        ) : data.source === "manual" ? (
-          <em>{t("Plan.mhManual")}</em>
+        {data.outsourcedManDays ? (
+          <span className="plan-manhours-outsourced">
+            <small>{t("Plan.mhOutsourced")}</small>
+            {amount(data.outsourcedManDays)}
+          </span>
+        ) : null}
+        {data.actualManDays ? (
+          <span className="plan-manhours-actual" title={t("Plan.mhActualHint")}>
+            <small>{t("Plan.mhActual")}</small>
+            {amount(data.actualManDays)}{" "}
+            <em>
+              {figure(data.actualPeople ?? 0, 0)} {t("Plan.mhActualPeople")}
+            </em>
+          </span>
+        ) : null}
+        {left !== null ? (
+          <span className={over ? "over" : undefined}>
+            <small>{t(over ? "Plan.mhOver" : "Plan.mhLeft")}</small>
+            {amount(Math.abs(left))}
+          </span>
+        ) : null}
+        {data.unplannedRows > 0 ? (
+          <span className="plan-manhours-warn" title={t("Plan.mhUnplannedHint")}>
+            <Icon name="alertTriangle" />
+            {figure(data.unplannedRows, 0)} {t("Plan.mhUnplanned")}
+          </span>
         ) : null}
         {data.canSetBudget ? (
           <button className="btn default sm" type="button" data-guide="plan.manhoursSet" onClick={() => setEditing(true)}>
@@ -123,7 +113,7 @@ export function PlanManHours({ projectId, data, onChanged }: { projectId: number
         ) : null}
       </span>
       {editing ? <ManHourBudgetModal projectId={projectId} data={data} onClose={() => setEditing(false)} onSaved={onChanged} /> : null}
-    </section>
+    </>
   );
 }
 

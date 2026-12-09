@@ -491,21 +491,22 @@
   font-size: var(--fs-xs);
 }
 /*
- * The man-hour budget line under the summary (PlanManHours.tsx): estimated against planned man-days, one bar and a few
- * figures. It sits under the plan's top line of buttons, so it keeps clear of them: it used to start 4 px above that
- * line's bottom, and the Plan tools button's border ran into its own (owner 2026-12-09, 16:9 notebook).
+ * The man-hour budget on the plan's top line (PlanManHours.tsx), not a card of its own under it (owner 2026-12-09,
+ * "อยากลดพื้นที่ตรงนี้ลงไปอีก"). Its figures are wider than what is left beside the progress and the two buttons on a
+ * 16:9 notebook (420 + 1,100 + 468 px against a 1,235 px line), so it takes the toolbar's last line, whole, under them:
+ * plain text and no border, about 26 px where the card took 54.
  */
 .plan-manhours {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 20px;
-  margin: 8px 0 12px;
-  padding: 8px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--surface);
+  gap: 4px 16px;
   font-size: var(--fs-xs);
+}
+.toolbar > .plan-manhours {
+  flex: 1 1 100%;
+  order: 1;
+  min-width: 0;
 }
 .plan-manhours > span {
   display: inline-flex;
@@ -530,7 +531,7 @@
 }
 .plan-manhours > .plan-manhours-bar {
   align-self: center;
-  width: 160px;
+  width: 100px;
   height: 8px;
   overflow: hidden;
   border-radius: var(--r-pill);
@@ -564,21 +565,6 @@
 }
 .plan-manhours > .plan-manhours-none {
   color: var(--muted);
-}
-.plan-manhours > .plan-manhours-split {
-  gap: 4px 12px;
-  flex-wrap: wrap;
-  color: var(--ink-soft);
-  font-size: var(--fs-2xs);
-}
-.plan-manhours > .plan-manhours-source {
-  align-items: center;
-  margin-left: auto;
-}
-@media (max-width: 720px) {
-  .plan-manhours > .plan-manhours-source {
-    margin-left: 0;
-  }
 }
 .plan-manhours > .plan-manhours-outsourced strong {
   color: var(--green-text);
