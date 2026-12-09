@@ -336,7 +336,7 @@ test("the flex pass still reports the collapse the old rule caused, so a green r
  * 1250 px; the project picker starts from its 380 px basis, the brief's content is 473 px, the view switch 336 and Plan
  * tools 125, 8 px apart. A wrapping flex line breaks before an item whose basis no longer fits on it.
  */
-const TOP_LINE = { width: 1250, gap: 8, picker: 380, brief: 473, levelSwitch: 336, tools: 125 };
+const TOP_LINE = { width: 1250, gap: 8, picker: 380, brief: 473, levelSwitch: 336, tools: 125, expand: 90, baseline: 170 };
 const wrappedItems = (items, width, gap) => {
   const moved = [];
   let used = 0;
@@ -349,12 +349,12 @@ const wrappedItems = (items, width, gap) => {
   }
   return moved;
 };
-const topLine = ({ grouped, briefFromNothing, spacer }) => [
+const topLine = ({ grouped, briefFromNothing, spacer, actions = TOP_LINE.tools }) => [
   { name: "picker", basis: TOP_LINE.picker },
   { name: "brief", basis: briefFromNothing ? 0 : TOP_LINE.brief },
   ...(spacer ? [{ name: "spacer", basis: 0 }] : []),
   ...(grouped
-    ? [{ name: "view switch + Plan tools", basis: TOP_LINE.levelSwitch + TOP_LINE.gap + TOP_LINE.tools }]
+    ? [{ name: "view switch + actions", basis: TOP_LINE.levelSwitch + TOP_LINE.gap + actions }]
     : [
         { name: "view switch", basis: TOP_LINE.levelSwitch },
         { name: "Plan tools", basis: TOP_LINE.tools },
@@ -369,14 +369,17 @@ test("on a 16:9 notebook the plan's top line keeps its two buttons together, lev
   ]);
   const from = planning.indexOf('<div className="plan-project-picker"');
   const line = planning.slice(from, planning.indexOf("</Toolbar>", from));
-  const grouped = /<span className="plan-top-actions">[\s\S]*levelSwitch[\s\S]*<RowDisclosure[\s\S]*<\/span>\s*$/.test(line);
+  // Plan tools left the line (owner 2026-12-09): the switch, Expand and, outside a project's page, Create baseline.
+  const grouped = /<span className="plan-top-actions">[\s\S]*levelSwitch[\s\S]*data-guide="plan\.expand"[\s\S]*data-guide="plan\.baseline"[\s\S]*<\/span>\s*$/.test(line);
+  assert.doesNotMatch(line, /<RowDisclosure/, "no Plan tools menu on the line");
   const spacer = /<span className="spacer" \/>/.test(line);
   const briefFromNothing = /\.toolbar > \.plan-brief \{\s*flex: 1 1 0;\s*min-width: 0;/.test(workCss);
-  assert.ok(grouped, "the view switch and Plan tools are one group at the end of the line");
-  assert.deepStrictEqual(wrappedItems(topLine({ grouped, briefFromNothing, spacer }), TOP_LINE.width, TOP_LINE.gap), [], "nothing on the plan's top line goes down a line at 1366 px");
+  assert.ok(grouped, "the view switch and its buttons are one group at the end of the line");
+  const actions = TOP_LINE.expand + TOP_LINE.gap + TOP_LINE.baseline;
+  assert.deepStrictEqual(wrappedItems(topLine({ grouped, briefFromNothing, spacer, actions }), TOP_LINE.width, TOP_LINE.gap), [], "nothing on the plan's top line goes down a line at 1366 px");
   // The model still sees what the owner saw: the line as it was sent Plan tools down a line on its own.
   assert.deepStrictEqual(wrappedItems(topLine({ grouped: false, briefFromNothing: false, spacer: true }), TOP_LINE.width, TOP_LINE.gap), ["Plan tools"]);
-  // The switch is as tall as the 36 px Plan tools button beside it, not 32.
+  // The switch is as tall as the 36 px buttons beside it, not 32.
   assert.match(planning, /<div className="seg-control plan-level" role="group"/);
   assert.match(sheetCss, /\.plan-top-actions > \.seg-control\.plan-level \{\s*height: 36px;/);
   // The man-hours ride in the same toolbar on a line of their own after everything else, so they never squeeze the top

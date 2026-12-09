@@ -10,11 +10,9 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { CreateSignableDocumentModal } from "./SigningScreens";
 import { ResourceTaskWorkspace, type ResourceTask } from "./ResourceTaskWorkspace";
 import { SearchMultiPicker } from "./SearchMultiPicker";
-import { buildScheduleWorkbook, scheduleWorkbookName } from "../../../lib/schedule-workbook";
 import { PLAN_DISCIPLINES, disciplineLabel, isPlanDiscipline, type PlanDiscipline } from "../../../lib/plan-discipline";
 import { MyIssuesPanel } from "./MyIssues";
 import { MyWorkTable } from "./MyWorkTable";
-import { downloadErpEstimateWorkbookBytes } from "../../../lib/erp-estimate-workbook";
 import { estimateBusinessDate } from "../../../lib/estimate-ux";
 import { useActivitySubView } from "../use-activity-presence";
 import { MyWorkQueue } from "./LazyScreens";
@@ -32,7 +30,8 @@ import { ThbRateField } from "./ThbRateField";
 import { PlanManHours, type PlanManHoursData } from "./PlanManHours";
 import { PlanPeopleGrid } from "./PlanPeopleGrid";
 import { PlanSheet } from "./PlanSheet";
-import { RowDisclosure, type PortfolioAction } from "./CoreScreens";
+import { onPlanBaselineRequest, takePlanBaseline } from "./plan-baseline-request";
+import { PlanPersonDays } from "./PlanPersonDays";
 import { SearchSelect } from "./SearchSelect";
 import { peopleShares, sharesTotal } from "../../../lib/plan-people";
 import { remainingForRow } from "../../../lib/manhour-budget";
@@ -3673,7 +3672,7 @@ function saveLegendOpen(open: boolean) {
 type PlanLevel = "sheet" | "member" | "people";
 type PlanViewFocus = { projectId: number; taskId: number; day: string | null; memberId: number | null };
 const PLAN_LEVEL_LINK = choiceLink<PlanLevel>(["sheet", "member", "people"]);
-const PLAN_LEVEL_LABEL: Record<PlanLevel, string> = { sheet: "Sheet.view", member: "Plan.levelMember", people: "People.view" };
+const PLAN_LEVEL_LABEL: Record<PlanLevel, string> = { sheet: "Sheet.view", member: "Plan.levelMember", people: "Plan.levelDays" };
 
 /**
  * The plan's own work the way the team board counts it (backend-node/src/resource-workload.ts): each row with nothing
@@ -3726,6 +3725,18 @@ function memberWindowOf(schedule: ProjectSchedule, today: string, focusDay?: str
   }
   return { from, to };
 }
+/** A member's bar colour by its tone: on plan blue, done green, late red (outlined too), not started slate. */
+const MEMBER_FILL: Record<string, string> = { blue: "var(--blue)", green: "var(--green)", red: "var(--red)", amber: "var(--amber)", violet: "var(--violet)", slate: "var(--n-400)" };
+/**
+ * A row on a person's line (owner 2026-12-09): "row · % · used/plan days", the days used from the hours confirmed in My
+ * Work (8 hours = 1 day), the plan's man-days shared between the row's people as the board counts them.
+ */
+export function workText(item: { reference: string; title: string; progress: number; manDays: number | null }, task: { actualHours?: number } | undefined, t: (key: string) => string): string {
+  const wbs = item.reference.split(" · ").pop() ?? "";
+  const used = Math.round(((task?.actualHours ?? 0) / 8) * 10) / 10;
+  const plan = item.manDays === null ? 0 : Math.round(item.manDays * 10) / 10;
+  return `${wbs ? `${wbs} ` : ""}${item.title} · ${Math.round(item.progress)}%${plan ? ` · ${used}/${plan} ${t("days")}` : ""}`;
+}
 /** Project numbers in natural order: PJ26009 before PJ26010. */
 const byProjectNumber = (a: { number: string }, b: { number: string }) => a.number.localeCompare(b.number, "en", { numeric: true, sensitivity: "base" });
 const isLeafTask = (task: ScheduleTask) => task.kind !== "phase" && task.children.length === 0;
@@ -3741,7 +3752,7 @@ function memberGanttRows({
   board,
   span,
   today,
-  closed,
+  opened,
   selectedTaskId,
   selectedMemberId,
   t,
@@ -3752,7 +3763,8 @@ function memberGanttRows({
   board: TeamBoardData | null;
   span: { from: string; to: string };
   today: string;
-  closed: ReadonlySet<string>;
+  /** The people (and "none") opened to their rows; the rest show everything on their one line. */
+  opened: ReadonlySet<string>;
   selectedTaskId: number | null;
   selectedMemberId: number | null;
   t: (key: string) => string;
@@ -3761,6 +3773,7 @@ function memberGanttRows({
 }): GanttRowSpec[] {
   const out: GanttRowSpec[] = [];
   const rows = flattenTasks(schedule.tasks);
+  const byId = new Map(rows.map((task) => [task.id, task]));
   const holidays = schedule.holidays ?? [];
   const planWork = planCommitments(schedule);
   // This project's work comes from the plan on screen, which may be newer than the board's read.
@@ -3853,7 +3866,7 @@ function memberGanttRows({
         title: `${t("Plan.memberOverTitle")} · ${date(run.start)}${run.finish !== run.start ? ` – ${date(run.finish)}` : ""}`,
       })),
     ];
-    const expanded = !closed.has(key);
+    const expanded = opened.has(key);
     out.push({
       key: `member:${key}`,
       depth: 0,
@@ -3874,20 +3887,34 @@ function memberGanttRows({
       tone: "slate",
       title: `${name} · ${doing}`,
       segments: [
-        ...mine.map((item) => ({
-          key: item.key,
-          start: item.start,
-          finish: item.end,
-          tone: scheduleTone({ status: item.status, planFinish: item.end, percentComplete: item.progress }, today),
-          title: `${item.reference} ${item.title}`,
-        })),
-        ...others.map((item) => ({
-          key: item.key,
-          start: item.start,
-          finish: item.end,
-          tone: "slate" as const,
-          title: item.hidden ? t("TeamBoard.hiddenWork") : `${otherLabel(item)} · ${item.reference} ${item.title}`,
-        })),
+        ...mine.map((item) => {
+          const tone = scheduleTone({ status: item.status, planFinish: item.end, percentComplete: item.progress }, today);
+          const text = workText(item, byId.get(Number(item.workKey.slice("Project-".length))), t);
+          return {
+            key: item.key,
+            start: item.start,
+            finish: item.end,
+            tone,
+            label: text,
+            color: MEMBER_FILL[tone] ?? "var(--blue)",
+            ink: "var(--surface)",
+            late: tone === "red",
+            title: `${text} · ${date(item.start)} – ${date(item.end)}`,
+          };
+        }),
+        ...others.map((item) => {
+          const text = item.hidden ? t("TeamBoard.hiddenWork") : [item.reference, item.title].filter(Boolean).join(" · ");
+          return {
+            key: item.key,
+            start: item.start,
+            finish: item.end,
+            tone: "slate" as const,
+            label: text,
+            color: "var(--n-200)",
+            ink: "var(--ink-soft)",
+            title: item.hidden ? text : `${otherLabel(item)} · ${text}`,
+          };
+        }),
       ],
       ...(alerts.length ? { alerts } : {}),
     });
@@ -3913,7 +3940,7 @@ function memberGanttRows({
   // Rows nobody is on yet, so they are not missed.
   const unassigned = rows.filter((task) => task.kind !== "phase" && !task.children.length && !task.pics.some((pic) => pic.active !== false));
   if (unassigned.length) {
-    const expanded = !closed.has("none");
+    const expanded = opened.has("none");
     out.push({
       key: "member:none",
       depth: 0,
@@ -3927,7 +3954,17 @@ function memberGanttRows({
       finish: null,
       tone: "slate",
       title: t("Plan.memberUnassigned"),
-      segments: unassigned.map((task) => ({ key: `none:${task.id}`, start: task.planStart, finish: task.planFinish, tone: scheduleTone(task, today), title: `${task.wbs} ${task.name}` })),
+      // Nobody's yet: pale amber, each named, so a head sees what to hand out (owner 2026-12-09).
+      segments: unassigned.map((task) => ({
+        key: `none:${task.id}`,
+        start: task.planStart,
+        finish: task.planFinish,
+        tone: "amber" as const,
+        label: `${task.wbs} ${task.name}`,
+        color: "var(--amber-soft)",
+        ink: "var(--amber-text)",
+        title: `${task.wbs} ${task.name} · ${date(task.planStart)} – ${date(task.planFinish)}`,
+      })),
     });
     if (expanded) out.push(...taskRows(unassigned, "none"));
   }
@@ -3965,11 +4002,14 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
   const focus = viewFocus?.projectId === selectedId ? viewFocus : null;
   const changeLevel = (next: PlanLevel) => {
     setViewFocus(null);
+    setDailyPeople(false);
     setLevel(next);
   };
   const sheetView = level === "sheet";
   // The People table: the same rows against the days, people per day typed like a spreadsheet (PlanPeopleGrid.tsx).
   const peopleView = level === "people";
+  // Person-days cards first (owner 2026-12-09); the day-by-day table behind a button, for this visit.
+  const [dailyPeople, setDailyPeople] = useState(false);
   // The page's own overlay rather than the browser's full screen, so the task drawer, dialogs and toasts still open over it.
   const { ref: fullscreenRef, active: fullscreenActive, toggle: toggleFullscreen } = useFullscreen<HTMLDivElement>({ overlayOnly: true });
   // The colour key is closed until asked for, and stays the way the reader left it.
@@ -4070,7 +4110,8 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
   }, [selectedId, drawerTaskId, place]);
   // By member: everyone's other work over the plan's dates comes from the team board, read when the view opens.
   const [memberWork, setMemberWork] = useState<{ key: string; data: TeamBoardData | null; error: string } | null>(null);
-  const [memberClosed, setMemberClosed] = useState<Set<string>>(() => new Set());
+  // People start folded, everything of theirs on one line (owner 2026-12-09); this holds the ones opened.
+  const [memberOpen, setMemberOpen] = useState<Set<string>>(() => new Set());
   const memberFocus = level === "member" && focus?.memberId != null ? focus : null;
   const memberSpan = schedule && level === "member" ? memberWindowOf(schedule, today, memberFocus?.day) : null;
   const memberKey = schedule && memberSpan ? `${schedule.projectId}|${memberSpan.from}|${memberSpan.to}` : "";
@@ -4146,17 +4187,15 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
     if (memberId !== null && !task.pics.some((pic) => pic.id === memberId && pic.active !== false)) return;
     setViewFocus({ projectId: activeSchedule.projectId, taskId, day, memberId });
     if (memberId !== null) {
-      setMemberClosed((current) => {
-        const next = new Set(current);
-        next.delete(String(memberId));
-        return next;
-      });
+      setMemberOpen((current) => new Set(current).add(String(memberId)));
       if (day) {
         setAnchor(day);
         setZoom("week");
       }
     }
     setLevel(memberId === null ? "people" : "member");
+    // A row shown "by day" opens the day-by-day People table, where that row is revealed.
+    if (memberId === null) setDailyPeople(true);
   };
   const canPlan = Boolean(activeSchedule?.canPlan);
   const canAnswerRequests = activeSchedule ? canAnswerDayRequests(activeSchedule, bootstrap.permissions.includes("schedule.plan")) : false;
@@ -4233,13 +4272,13 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
           board: memberBoard?.data ?? null,
           span: memberSpan,
           today,
-          closed: memberClosed,
+          opened: memberOpen,
           selectedTaskId: drawerTaskId ?? memberFocus?.taskId ?? null,
           selectedMemberId: drawerTaskId ? null : (memberFocus?.memberId ?? null),
           t: uiText,
           onOpenTask: setDrawerTaskId,
           onToggle: (key) =>
-            setMemberClosed((current) => {
+            setMemberOpen((current) => {
               const next = new Set(current);
               if (next.has(key)) next.delete(key);
               else next.add(key);
@@ -4249,9 +4288,9 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
       : [];
   // Expand all / Collapse all open or close every member at once.
   const memberKeys = memberRows.filter((row) => row.expandable && row.depth === 0).map((row) => row.key.slice("member:".length));
-  const anyFolded = memberKeys.some((key) => memberClosed.has(key));
-  const expandAll = () => setMemberClosed(new Set());
-  const collapseAll = () => setMemberClosed(new Set(memberKeys));
+  const anyFolded = memberKeys.some((key) => !memberOpen.has(key));
+  const expandAll = () => setMemberOpen(new Set(memberKeys));
+  const collapseAll = () => setMemberOpen(new Set());
   const drawerTask = drawerTaskId === null ? null : (taskById.get(drawerTaskId) ?? null);
   const saveTaskProgress = async (task: ScheduleTask, patch: Partial<MyWorkProgressInput>, message: string) => {
     if (!activeSchedule) return;
@@ -4288,87 +4327,18 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
       setSaving(false);
     }
   };
-  const exportPlan = () => {
-    if (!activeSchedule) return;
-    const exportedOn = isoToday();
-    downloadErpEstimateWorkbookBytes(
-      buildScheduleWorkbook({
-        projectNo: activeSchedule.projectNo,
-        projectName: activeSchedule.projectName,
-        exportedOn,
-        planStart: activeSchedule.summary.planStart,
-        planFinish: activeSchedule.summary.planFinish,
-        percentComplete: Number(activeSchedule.summary.percentComplete),
-        labels: {
-          title: uiText("Schedule.exportTitle"),
-          project: uiText("Project"),
-          exported: uiText("Schedule.exportedOn"),
-          planPeriod: uiText("Plan period"),
-          progress: uiText("Progress"),
-          columns: [
-            "WBS",
-            uiText("Task"),
-            uiText("Schedule.kind"),
-            uiText("Visibility"),
-            uiText("Schedule.planStart"),
-            uiText("Schedule.planFinish"),
-            uiText("Work days"),
-            uiText("PIC"),
-            uiText("Plan man-days"),
-            uiText("Schedule.actualManDays"),
-            uiText("Progress"),
-            uiText("Status"),
-            uiText("Schedule.actualStart"),
-            uiText("Schedule.actualFinish"),
-            uiText("Schedule.forecastFinish"),
-            uiText("Remark"),
-          ],
-        },
-        rows: rows.map((task) => ({
-          wbs: task.wbs,
-          depth: task.depth,
-          kind: task.kind,
-          name: task.name,
-          visibility: task.visibility,
-          planStart: task.planStart,
-          planFinish: task.planFinish,
-          workDays: task.workDays,
-          pics: [...task.pics.map((pic) => pic.name), task.picExternal].filter(Boolean).join(", "),
-          planManDays: Number(task.planManDays),
-          actualManDays: Number(task.actualManDays),
-          percentComplete: Number(task.percentComplete),
-          status: task.status,
-          actualStart: task.actualStart,
-          actualFinish: task.actualFinish,
-          forecastFinish: task.forecastFinish,
-          remark: task.remark,
-        })),
-      }),
-      scheduleWorkbookName(activeSchedule.projectNo, exportedOn),
-    );
-  };
-  // Used now and then, so behind one button: the Gantt keeps the room (owner, 2026-11-18).
-  const moreActions: PortfolioAction[] = [
-    ...(activeSchedule && rows.length ? [{ key: "export", label: "Schedule.exportExcel", icon: "download" as const, onSelect: exportPlan }] : []),
-    ...(activeSchedule?.canBaseline && rows.length
-      ? [
-          {
-            key: "baseline",
-            label: activeSchedule.latestBaseline ? `${uiText("Create baseline")} · R${activeSchedule.latestBaseline.revision}` : "Create baseline",
-            icon: "gitBranch" as const,
-            onSelect: () => setBaselineOpen(true),
-          },
-        ]
-      : []),
-    {
-      key: "refresh",
-      label: "Refresh",
-      icon: "refresh" as const,
-      onSelect: () => {
-        void Promise.all([loadProjects(), loadSchedule()]);
-      },
-    },
-  ];
+  // Create baseline is in Project actions on the project's page (plan-baseline-request.ts); elsewhere a button on the line.
+  const canBaseline = Boolean(activeSchedule?.canBaseline && rows.length);
+  const baselineLabel = activeSchedule?.latestBaseline ? `${uiText("Create baseline")} · R${activeSchedule.latestBaseline.revision}` : uiText("Create baseline");
+  useEffect(() => {
+    const take = () => {
+      if (!activeSchedule || !takePlanBaseline(activeSchedule.projectId)) return;
+      if (canBaseline) setBaselineOpen(true);
+      else notify(uiText("Plan.baselineNotAllowed"));
+    };
+    take();
+    return onPlanBaselineRequest(take);
+  }, [activeSchedule, canBaseline, notify]);
   const summary = activeSchedule?.summary;
   const planned = summary?.plannedProgress === null || summary?.plannedProgress === undefined ? null : Math.round(summary.plannedProgress);
   const slip = summary?.slipDays ?? selectedProject?.slipDays ?? null;
@@ -4428,7 +4398,7 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
         ) : null}
         {/* Man-hours ride in this toolbar on a slim line of their own (CSS order), not a boxed band under it (owner 2026-12-09). */}
         {activeSchedule?.manHours && summary ? <PlanManHours projectId={activeSchedule.projectId} data={activeSchedule.manHours} onChanged={loadSchedule} /> : null}
-        {/* The view switch and Plan tools are one group: on a narrow window they move to the next line together, and the
+        {/* The view switch and Expand are one group: on a narrow window they move to the next line together, and the
             brief beside them takes the room that is left before either of them moves (owner 2026-12-09, 16:9 notebook). */}
         <span className="plan-top-actions">
           {activeSchedule && summary && !fullscreenActive ? levelSwitch : null}
@@ -4438,18 +4408,12 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
               {uiText("Plan.expand")}
             </button>
           ) : null}
-          <RowDisclosure
-            label={uiText("Plan.tools")}
-            triggerClassName="btn default"
-            guide="plan.more"
-            trigger={
-              <>
-                <Icon name="more" />
-                {uiText("Plan.tools")}
-              </>
-            }
-            actions={moreActions}
-          />
+          {canBaseline && !lockedProject && !fullscreenActive ? (
+            <button type="button" className="btn default" data-guide="plan.baseline" onClick={() => setBaselineOpen(true)}>
+              <Icon name="gitBranch" />
+              {baselineLabel}
+            </button>
+          ) : null}
         </span>
       </Toolbar>
       {error ? (
@@ -4567,7 +4531,26 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
                         : null
                     }
                   />
+                ) : peopleView && !dailyPeople ? (
+                  <PlanPersonDays
+                    schedule={activeSchedule}
+                    canEdit={canPlan}
+                    meId={bootstrap.user.id}
+                    today={today}
+                    notify={notify}
+                    onReload={loadSchedule}
+                    onOpenTask={setDrawerTaskId}
+                    onDaily={() => setDailyPeople(true)}
+                    ensureMembers={(userIds) => ensureScheduleMembers(activeSchedule.projectId, activeSchedule.managerId, userIds)}
+                  />
                 ) : peopleView ? (
+                  <>
+                  <div className="ppd-back">
+                    <button type="button" className="btn ghost sm" onClick={() => setDailyPeople(false)}>
+                      <Icon name="chevronLeft" />
+                      {uiText("Plan.levelDays")}
+                    </button>
+                  </div>
                   <PlanPeopleGrid
                     projectId={activeSchedule.projectId}
                     scheduleVersion={activeSchedule.scheduleVersion}
@@ -4582,6 +4565,7 @@ export function ProductionProjectSchedule({ bootstrap, notify, preferredProjectI
                     onOpenTask={setDrawerTaskId}
                     reveal={focus?.memberId === null ? focus : null}
                   />
+                  </>
                 ) : memberRows.length ? (
                   <GanttChart
                     rows={memberRows}

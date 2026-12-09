@@ -66,6 +66,7 @@ import {
 } from "../api-client";
 import { listPendingDayRequests, listProjectOverview, type PendingDayRequest, type ProjectOverviewItem } from "../project-overview-client";
 import { ProjectPortfolioGantt } from "./ProjectPortfolioGantt";
+import { requestPlanBaseline } from "./plan-baseline-request";
 import { groupActivity, ProjectOverviewBoard, type BoardStatusItem } from "./ProjectOverviewBoard";
 import type { ProjectSchedule, ScheduleTask } from "./PlanningPricingScreens";
 import { useActivitySubView } from "../use-activity-presence";
@@ -1692,6 +1693,20 @@ export function ProjectPage({
   const actions: PortfolioAction[] = [
     ...(canWrite ? [{ key: "edit", label: "Edit project", icon: "edit" as const, guide: "project.edit", onSelect: () => setEditing(true) }] : []),
     { key: "members", label: "Portfolio.members", icon: "users", onSelect: () => setMembers(true) },
+    // Moved here from the Plan's tools (owner 2026-12-09); the Plan tab opens and checks the right to it.
+    ...(canWrite
+      ? [
+          {
+            key: "baseline",
+            label: "Create baseline",
+            icon: "gitBranch" as const,
+            onSelect: () => {
+              requestPlanBaseline(item.id);
+              onTab("plan");
+            },
+          },
+        ]
+      : []),
     ...(canWrite && canEditEndUser(item.status) ? [{ key: "end-user", label: "Portfolio.editEndUser", icon: "user" as const, onSelect: () => setEndUser(true) }] : []),
     ...(canDelete(item) ? [{ key: "delete", label: "CRM.deleteProject", icon: "trash" as const, danger: true, onSelect: () => setDeleting(true) }] : []),
   ];
