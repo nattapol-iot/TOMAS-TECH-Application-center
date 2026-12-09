@@ -36,7 +36,7 @@ test("(b) My week's figure says what it is: working hours less what is booked he
 test("(c) the forecast says how much planned time nobody has confirmed", async () => {
   const screen = await source("app/system/production/ProjectCostScreen.tsx");
   assert.match(screen, /figures\.toDateManDays === null \? 0 : Math\.max\(0, figures\.toDateManDays - figures\.actualManDays\)/);
-  assert.match(screen, /note: unconfirmedToDate\(labor\) >= 1 \/ HOURS_PER_MAN_DAY \? t\("Cost\.forecastUnconfirmed"\)/);
+  assert.match(screen, /note:\s*unconfirmedToDate\(labor\) >= 1 \/ HOURS_PER_MAN_DAY\s*\?\s*t\("Cost\.forecastUnconfirmed"\)/);
   // The formula itself is unchanged: actual plus the plan left.
   const cost = await source("backend-node/src/project-cost.ts");
   assert.match(cost, /round2\(actual \+ Math\.max\(0, planned - toDate\)\)/);

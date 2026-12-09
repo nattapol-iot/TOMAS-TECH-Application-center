@@ -1,7 +1,7 @@
 /** Copy for the cost overview of projects (ProjectCostScreen.tsx); merged into DICTIONARY (i18n.ts). */
 export const PROJECT_COST_COPY: Record<string, { en: string; th: string; jp: string }> = Object.fromEntries(
   [
-    ["Projects.tabCost", "All costs", "ต้นทุนทุกโครงการ", "全体のコスト"],
+    ["Portfolio.budgetOpen", "Open this project's cost", "เปิดต้นทุนของโครงการนี้", "このプロジェクトのコストを開く"],
     ["Cost.title", "Project cost", "ต้นทุนโครงการ", "プロジェクトコスト"],
     [
       "Cost.subtitle",
@@ -221,6 +221,7 @@ export const PROJECT_COST_COPY: Record<string, { en: string; th: string; jp: str
     ["Cost.cellActual", "People: actual", "คน: ใช้จริง", "人員：実績"],
     ["Cost.cellForecast", "People: forecast at completion", "คน: คาดตอนจบ", "人員：完了時見込み"],
     ["Cost.cellManDays", "man-days / budget", "man-day / งบ", "人日 / 予算"],
+    ["Cost.noHoursBudget", "No labor hours in the Estimate", "ไม่มีงบชั่วโมงใน Estimate", "見積に工数（時間）がありません"],
     ["Cost.curveTitle", "Man-days over time", "Man-day สะสม", "人日の累計"],
     ["Cost.byDiscipline", "By discipline", "ตามสาขา", "分野別"],
     ["Cost.inManDays", "In man-days of {hours} hours", "หน่วยเป็น man-day (วันละ {hours} ชม.)", "人日（1日 {hours} 時間）"],

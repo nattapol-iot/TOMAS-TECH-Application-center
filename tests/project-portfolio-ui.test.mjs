@@ -69,7 +69,8 @@ test("rows open worst health first and page on the client, a page holding the op
   const lib = read("lib/project-portfolio.ts");
   assert.match(lib, /PORTFOLIO_HEALTH_ORDER: readonly PortfolioHealth\[\] = \["Delayed", "At Risk", "No plan", "On Track", "On Hold", "Completed"\]/);
   assert.match(lib, /DEFAULT_PORTFOLIO_SORT: PortfolioSort = \{ key: "health", direction: "asc" \}/);
-  assert.match(portfolio, /sortPortfolio\(view\.rows, sort\)/);
+  // The rows the filters leave are sorted; the budget chip (Leaders and above) narrows them first.
+  assert.match(portfolio, /sortPortfolio\(activeBudgetFlag && budgetStates \? budgetRows\.filter\(\(row\) => budgetStates\.get\(row\.id\) === activeBudgetFlag\) : view\.rows, sort\)/);
   /* Ten rows made five pages of the 43 open projects, on the screen people start the day on (owner 2026-12-08). */
   assert.match(portfolio, /const \[pageSize, setPageSize\] = useLinkedState\("rows", 50, numberLink\)/);
   assert.match(portfolio, /perPage=\{pageSize\}/);
@@ -202,7 +203,7 @@ test("the project name opens the schedule only for users who can read it", () =>
   const shell = read("app/system/ProductionApp.tsx");
   assert.match(
     shell,
-    /<ProductionProjects\s+\{\.\.\.common\}\s+teamTestMode=\{IS_TEAM_TEST_MODE\}\s+openProjectSchedule=\{bootstrap\.permissions\.includes\("schedule\.read"\) \? openProjectSchedule : undefined\}\s+openProjectPage=\{openProjectPage\}\s+openCreatePage=\{\(\) => changeProjectTab\("create"\)\}\s+\{\.\.\.\(seesProjectCost \? \{ openCeoSummary: \(\) => openCeoSummary\(\) \} : \{\}\)\}\s*\/>/,
+    /<ProductionProjects\s+\{\.\.\.common\}\s+teamTestMode=\{IS_TEAM_TEST_MODE\}\s+openProjectSchedule=\{bootstrap\.permissions\.includes\("schedule\.read"\) \? openProjectSchedule : undefined\}\s+openProjectPage=\{openProjectPage\}\s+openCreatePage=\{\(\) => changeProjectTab\("create"\)\}\s+\{\.\.\.\(seesProjectCost \? \{ openCeoSummary: \(\) => openCeoSummary\(\), seesCost: true \} : \{\}\)\}\s*\/>/,
   );
   // Without a way to open it, the name is plain text.
   assert.match(kit, /\) : \(\s*<strong className="truncate font-medium">\{row\.name\}<\/strong>\s*\)\}/);

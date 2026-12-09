@@ -2163,6 +2163,8 @@ const MY_HOURS: Guide = {
   ],
 };
 
+/* Owner 2026-12-09: the all-projects cost page is gone. Leaders and above find a project over or near its budget on the
+   project list (a chip and a badge on the row), and read its cost on the project's own Cost tab. */
 const PROJECT_COST: Guide = {
   id: "project-cost",
   area: "project",
@@ -2172,109 +2174,63 @@ const PROJECT_COST: Guide = {
   browse: true,
   title: { th: "ดูต้นทุนโครงการ (Hardware และคน)", en: "Check project cost (hardware and people)", jp: "プロジェクトコストを確認（ハードウェアと人員）" },
   summary: {
-    th: "สำหรับ Leader ขึ้นไป: ดูงบจาก Estimate cost เทียบกับใบขอซื้อ Hardware / Outsource และชั่วโมงงานของคนตามแผน ของทุกโครงการในหน้าเดียว แล้วเปิดรายละเอียดรายโครงการ",
-    en: "For Leaders and above: see every project's Estimate cost against its hardware and outsource purchase requests and the planned hours of work on one page, then open one project's breakdown.",
-    jp: "リーダー以上向け：全プロジェクトの見積原価と、ハードウェア・外注の購入依頼および計画工数（時間）を1ページで確認し、案件ごとの内訳を開きます。",
+    th: "สำหรับ Leader ขึ้นไป: หาโครงการที่เกินงบหรือใกล้เต็มงบจากรายการโครงการ แล้วดูงบจาก Estimate เทียบกับใบขอซื้อและชั่วโมงงานในแท็บต้นทุนของโครงการ",
+    en: "For Leaders and above: find the projects over or near their budget on the project list, then read the Estimate budget against the purchase requests and the hours of work on the project's Cost tab.",
+    jp: "リーダー以上向け：プロジェクト一覧で予算超過・予算間近の案件を見つけ、案件のコストタブで見積の予算と購入依頼・工数を比べます。",
   },
   steps: [
     menu(
       "projects",
       { th: "เปิดเมนูโปรเจกต์", en: "Open Projects", jp: "「プロジェクト」を開く" },
-      { th: "ต้นทุนอยู่ในเมนูนี้ คลิกที่เมนูที่ไฮไลต์อยู่", en: "Cost is here. Click the highlighted menu entry.", jp: "コストはここにあります。ハイライトされたメニューをクリックします。" },
+      { th: "ต้นทุนดูได้จากเมนูนี้ คลิกที่เมนูที่ไฮไลต์อยู่", en: "Cost is read from here. Click the highlighted menu entry.", jp: "コストはここから確認します。ハイライトされたメニューをクリックします。" },
     ),
     {
-      target: '[data-tab="cost"]',
-      action: "click",
+      target: "project.budget.over",
+      action: "next",
       view: "projects",
-      title: { th: "แท็บต้นทุน", en: "The Cost tab", jp: "「コスト」タブ" },
-      body: { th: "คลิกแท็บ 'ต้นทุน'", en: "Click the Cost tab.", jp: "「コスト」タブをクリックします。" },
+      title: { th: "กรองโครงการที่เกินงบ", en: "Filter the projects over budget", jp: "予算超過の案件で絞り込む" },
+      body: {
+        th: "ปุ่ม 'เกินงบ' และ 'ใกล้เต็มงบ' (ใช้ไป 90% ขึ้นไป) อยู่ในแถวเดียวกับตัวกรองที่ต้องตาม กดเพื่อดูเฉพาะโครงการนั้น กดซ้ำเพื่อล้าง โครงการนับตามกลุ่มที่แย่ที่สุดของ Hardware, Outsource และชั่วโมงงานของคน",
+        en: "Over budget and Near budget (90% used or more) sit on the line of chips to chase. Press one to list only those projects; press again to clear. A project counts by the worst of hardware, outsource and people's hours.",
+        jp: "「予算超過」と「予算間近」（90%以上使用）は要対応チップの行にあります。押すとその案件だけになり、もう一度押すと解除します。案件はハードウェア・外注・工数のうち最も悪いもので数えます。",
+      },
       missing: {
-        th: "แท็บนี้แสดงเฉพาะ Leader ขึ้นไป (Leader ผู้จัดการ Management และ Admin)",
-        en: "This tab is shown to Leaders and above only (Leader, managers, Management and Admin).",
-        jp: "このタブはリーダー以上（リーダー・マネージャー・Management・Admin）にのみ表示されます。",
+        th: "ปุ่มนี้แสดงเฉพาะ Leader ขึ้นไป (Leader ผู้จัดการ Management และ Admin) เมื่อข้อมูลงบโหลดเสร็จ",
+        en: "Shown to Leaders and above (Leader, managers, Management and Admin) once the budget figures load.",
+        jp: "リーダー以上（リーダー・マネージャー・Management・Admin）に、予算データの読み込み後に表示されます。",
       },
     },
     {
-      target: "cost.totals",
-      action: "next",
-      view: "projects",
-      title: { th: "ยอดรวมของที่ซื้อ", en: "Totals of what is bought", jp: "購入分の合計" },
-      body: {
-        th: "Hardware และ Outsource แสดง 'ขอซื้อแล้ว / งบ' พร้อมยอดที่สั่งซื้อแล้ว ยอดรวมนับทุกแถวที่ผ่านตัวกรอง ไม่ใช่แค่หน้าที่เห็น ชี้ที่ตัวเลขย่อเพื่อดูจำนวนเต็ม",
-        en: "Hardware and Outsource read requested / budget, with what is ordered. The totals cover every row that passes the filters, not only the page in view. Hover a short figure for the exact amount.",
-        jp: "ハードウェアと外注は「依頼済み / 予算」と発注済み額を表示します。合計は表示ページだけでなく、フィルター後の全行が対象です。短縮表示にカーソルを合わせると正確な金額が出ます。",
-      },
-      missing: { th: "รอให้ข้อมูลโหลดเสร็จก่อน", en: "Wait for the figures to load.", jp: "データの読み込みを待ちます。" },
-    },
-    {
-      target: "cost.labor",
-      action: "next",
-      view: "projects",
-      title: { th: "ชั่วโมงงานแยกตามสายงาน", en: "Labor hours by discipline", jp: "分野別の工数（時間）" },
-      body: {
-        th: "แต่ละช่องคือชั่วโมงงานทั้งหมด หรือของ Electrical, Mechanical, Software และ Installation แสดง 'ชั่วโมงตามแผน / งบ' กับส่วนที่ถึงวันนี้ กดช่องของสายงานเพื่อให้คอลัมน์คนในตารางแสดงเฉพาะสายงานนั้น กดซ้ำเพื่อกลับไปดูทั้งหมด งบคือชั่วโมงงานใน Estimate cost ส่วนชั่วโมงในแผนนับตามแผนกของผู้รับผิดชอบแต่ละแถว 'ใช้จริง' คือชั่วโมงที่ทีมยืนยันในงานของฉัน และ 'คาดจบ' คือใช้จริงบวกงานที่แผนยังเหลือ ถ้าคาดจบเกินงบช่องจะเป็นสีแดง ฝั่งคนนับเป็นชั่วโมง ไม่แสดงเป็นเงิน",
-        en: "Each cell is all labor, or Electrical, Mechanical, Software or Installation labor, as planned hours / budget with the part due up to today. Press a discipline to make the table's People columns show it alone; press again for all labor. The budget is the Estimate cost's labor hours; plan hours follow the department of each row's PIC. Actual is the hours the team confirmed in My Work, and Forecast is the actual plus what the plan still has to do; a forecast over budget turns the cell red. People are counted in hours, not money.",
-        jp: "各セルは工数の合計、または電気・機械・ソフトウェア・据付の工数で、「計画時間 / 予算」と本日までの分を表示します。分野を押すと表の人員列がその分野だけになり、もう一度押すと合計に戻ります。予算は見積原価の工数（時間）、計画時間は各行の担当者の部署で振り分けます。「実績」はチームがマイワークで確定した時間、「見込み」は実績に計画の残りを足したもので、見込みが予算を超えるとセルが赤になります。人員は金額ではなく時間で数えます。",
-      },
-      missing: { th: "รอให้ข้อมูลโหลดเสร็จก่อน", en: "Wait for the figures to load.", jp: "データの読み込みを待ちます。" },
-    },
-    {
-      target: "cost.filter",
-      action: "next",
-      view: "projects",
-      title: { th: "กรองตามสถานะงบ", en: "Filter by budget state", jp: "予算の状態で絞り込む" },
-      body: {
-        th: "กด 'เกินงบ' หรือ 'ใกล้เต็มงบ' (ใช้ไป 90% ขึ้นไป) เพื่อดูเฉพาะโครงการที่ต้องตาม โครงการนับตามกลุ่มที่แย่ที่สุดของมัน กดซ้ำเพื่อล้างตัวกรอง",
-        en: "Press Over budget or Near budget (90% used or more) to list only the projects to chase. A project counts by its worst group. Press again to clear.",
-        jp: "「予算超過」または「予算間近」（90%以上使用）を押すと、対応が必要な案件だけが表示されます。案件は最も悪いグループで数えます。もう一度押すと解除します。",
-      },
-    },
-    {
-      target: "cost.table",
-      action: "next",
-      view: "projects",
-      title: { th: "อ่านแถวของโครงการ", en: "Read a project's row", jp: "プロジェクトの行を読む" },
-      body: {
-        th: "แต่ละกลุ่มแสดง 'ใช้ไป / งบ' พร้อมแถบ: น้ำเงินอยู่ในงบ เหลืองใกล้เต็ม แดงเกินงบ ขีดบนแถบของคนคือชั่วโมงที่แผนวางไว้ถึงวันนี้ ใต้แถบคือ 'ใช้จริง' (ชั่วโมงที่ยืนยันแล้ว) และ 'คาดจบ' คอลัมน์คนแสดงสายงานที่เลือกไว้ในแถบชั่วโมงงาน กดหัวคอลัมน์เพื่อเรียง",
-        en: "Each group shows used / budget with a bar: blue within budget, amber near it, red over it. The mark on the People bar is the hours the plan puts on or before today; under the bar are Actual (confirmed hours) and Forecast. The People columns show the discipline chosen in the labor hours bar. Press a column heading to sort.",
-        jp: "各グループは「使用 / 予算」とバーで表示されます。青は予算内、黄は間近、赤は超過です。人員のバー上の印は、計画上本日までの時間です。バーの下に「実績」（確定時間）と「見込み」を表示します。人員列は工数バーで選んだ分野を表示します。列見出しを押すと並べ替えます。",
-      },
-    },
-    {
-      target: "cost.open",
+      target: "project.budgetBadge",
       action: "click",
       view: "projects",
-      title: { th: "เปิดรายละเอียดโครงการ", en: "Open a project's breakdown", jp: "案件の内訳を開く" },
+      title: { th: "เปิดต้นทุนของโครงการ", en: "Open a project's cost", jp: "案件のコストを開く" },
       body: {
-        th: "คลิกเลขโครงการ รายละเอียดเปิดเป็นหน้าต่างทับรายการ ตัวกรองของคุณยังอยู่",
-        en: "Click a project number. The breakdown opens over the list, so your filters stay.",
-        jp: "案件番号をクリックします。内訳は一覧の上に開くので、フィルターはそのままです。",
+        th: "ป้าย 'เกินงบ' หรือ 'ใกล้เต็มงบ' ใต้สถานะของแถว คลิกป้ายเพื่อเปิดหน้าโครงการที่แท็บต้นทุน",
+        en: "The Over budget or Near budget badge sits under the row's health. Click it to open the project's page on its Cost tab.",
+        jp: "行の状態の下に「予算超過」または「予算間近」のバッジがあります。クリックすると案件ページのコストタブが開きます。",
       },
-      missing: { th: "ยังไม่มีโครงการในรายการ ล้างตัวกรองก่อน", en: "No project in the list. Clear the filters first.", jp: "一覧に案件がありません。先にフィルターを解除してください。" },
+      missing: {
+        th: "ไม่มีโครงการที่เกินหรือใกล้เต็มงบในรายการ เปิดหน้าโครงการเองแล้วกดแท็บ 'ต้นทุน' หรือกด 'ถัดไป'",
+        en: "No project in the list is over or near its budget. Open a project yourself and press its Cost tab, or press Next.",
+        jp: "一覧に予算超過・間近の案件がありません。案件を開いてコストタブを押すか、「次へ」を押します。",
+      },
     },
     {
-      target: "cost.hardware",
+      target: "cost.views",
       action: "next",
       view: "projects",
-      title: { th: "Hardware และ Outsource แยกตาม Module", en: "Hardware and outsource by module", jp: "モジュール別のハードウェア・外注" },
+      title: { th: "แท็บต้นทุนของโครงการ", en: "The project's Cost tab", jp: "案件のコストタブ" },
       body: {
-        th: "งบของแต่ละ Module มาจาก Estimate cost ยอดขอซื้อ อนุมัติ และสั่งซื้อมาจากใบขอซื้อที่ยังใช้งานอยู่ 'สั่งซื้อแล้ว' คือรายการที่ ERP ออก PO แล้ว คิดที่ราคาโดยประมาณในใบขอซื้อ ด้านล่างคือรายการใบขอซื้อของโครงการ",
-        en: "Each Module's budget comes from the Estimate cost; requested, approved and ordered come from the live purchase requests. Ordered is what the ERP has a PO for, at the request's approximate price. The project's requests are listed below.",
-        jp: "各モジュールの予算は見積原価から、依頼・承認・発注は有効な購入依頼からです。「発注済み」はERPでPOが発行された明細で、依頼時の概算価格で計算します。下に案件の購入依頼が並びます。",
+        th: "แถวบนสลับมุมมอง ภาพรวม ตามงาน ตามคน และซื้อของ สี่ช่องด้านล่างคือ Hardware และ Outsource (ขอซื้อแล้วเทียบงบ) man-day ที่ใช้จริง และที่คาดตอนจบเทียบงบ ถ้า Estimate ไม่มีชั่วโมงงาน ช่องของคนจะบอกว่า 'ไม่มีงบชั่วโมงใน Estimate' แทนการเทียบ กดช่องเพื่อไปมุมมองนั้น",
+        en: "The top row switches between Overview, By task, By person and Bought. The four figures below are Hardware and Outsource (requested against budget), man-days used and the forecast at completion against budget. When the Estimate has no labor hours, the people figures say No labor hours in the Estimate instead of a comparison. Press a figure to open its view.",
+        jp: "上段で「概要」「作業別」「人別」「購買」を切り替えます。その下の4つはハードウェアと外注（予算に対する依頼額）、実績人日、予算に対する完了時見込みです。見積に工数がない場合、人員の欄は比較の代わりに「見積に工数（時間）がありません」と表示します。押すとその表示に移ります。",
       },
-      missing: { th: "รอให้รายละเอียดโหลดเสร็จก่อน", en: "Wait for the breakdown to load.", jp: "内訳の読み込みを待ちます。" },
-    },
-    {
-      target: "cost.people",
-      action: "next",
-      view: "projects",
-      title: { th: "ชั่วโมงงานแยกตามสายงานและตามแผน", en: "Labor hours by discipline and by plan", jp: "分野別・計画別の工数（時間）" },
-      body: {
-        th: "ตารางบนเทียบงบกับแผนของแต่ละสายงานเป็นชั่วโมง: งบ ตามแผน ถึงวันนี้ ใช้จริง คาดจบ และคงเหลือ (สีแดงเมื่อเกิน) ตารางล่างคือชั่วโมงในแผนงานใต้หัวข้อหลักแต่ละแถว กด 'เปิดแผนงาน' เพื่อไปแก้แผน หรือกด 'ปิด' เพื่อกลับไปที่รายการ",
-        en: "The first table sets each discipline's budget against the plan in hours: budget, planned, to date, actual, forecast and what is left (red when over). The second is the planned hours under each top row. Press Open plan to change the plan, or Close to return to the list.",
-        jp: "上の表は分野ごとに予算と計画を時間で比較します（予算、計画、本日まで、実績、見込み、残り。超過は赤）。下の表は各トップ行配下の計画時間です。「計画を開く」で計画を修正、「閉じる」で一覧に戻ります。",
+      missing: {
+        th: "เปิดแท็บต้นทุนของโปรเจกต์ก่อน (Leader ขึ้นไป) หรือกด 'ถัดไป'",
+        en: "Open a project's Cost tab first (Leaders and above), or press Next.",
+        jp: "先に案件のコストタブを開く（リーダー以上）か、「次へ」を押します。",
       },
-      missing: { th: "รอให้รายละเอียดโหลดเสร็จก่อน", en: "Wait for the breakdown to load.", jp: "内訳の読み込みを待ちます。" },
     },
   ],
 };

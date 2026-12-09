@@ -267,23 +267,20 @@ export function projectBudgetStates(
   return { hardware, outsource, labor, worst: WORST.find((state) => state === hardware || state === outsource || state === labor) ?? "none" };
 }
 
-/* ---- What the screen works out from the rows: counts, totals, search and order. ---- */
-
-export const BUDGET_STATES: readonly BudgetState[] = ["over", "near", "within", "none"];
-
-/** How many projects are in each state: the numbers on the state filter. */
-export function stateCounts(items: readonly Pick<ProjectCostItem, "hardware" | "outsource" | "labor">[], discipline: LaborDiscipline | null = null): Record<BudgetState, number> {
-  const counts: Record<BudgetState, number> = { over: 0, near: 0, within: 0, none: 0 };
-  for (const item of items) counts[projectBudgetStates(item, discipline).worst] += 1;
-  return counts;
+/**
+ * The projects the project list marks (owner 2026-12-09): over or near their budget, by the worst group. Within budget
+ * and no budget are not marked, so the list stays quiet for most rows.
+ */
+export function budgetFlags(items: readonly Pick<ProjectCostItem, "id" | "hardware" | "outsource" | "labor">[]): Map<number, "over" | "near"> {
+  const flags = new Map<number, "over" | "near">();
+  for (const item of items) {
+    const worst = projectBudgetStates(item).worst;
+    if (worst === "over" || worst === "near") flags.set(item.id, worst);
+  }
+  return flags;
 }
 
-/** Project number, name, customer, project manager or estimate number, any case. */
-export function matchesCostSearch(item: Pick<ProjectCostItem, "number" | "name" | "customerName" | "managerName" | "estimateNo">, search: string): boolean {
-  const words = search.trim().toLocaleLowerCase("en");
-  if (!words) return true;
-  return [item.number, item.name, item.customerName, item.managerName, item.estimateNo ?? ""].some((text) => text.toLocaleLowerCase("en").includes(words));
-}
+/* ---- Totals of the rows, for a project's own Cost tab and the CEO summary. ---- */
 
 /** Adds what can be seen; null when no row has the figure, so a hidden amount never reads as zero. */
 const total = (values: readonly (number | null)[]): number | null => {
@@ -347,43 +344,6 @@ export function costTotals(items: readonly ProjectCostItem[]): CostTotals {
       return found.length ? [{ discipline, ...laborTotal(found) }] : [];
     }),
   };
-}
-
-export type CostSortKey = "state" | "number" | "hardware" | "outsource" | "labor";
-export type CostSort = { key: CostSortKey; descending: boolean };
-/** Projects that need a look come first: over budget, then near it. */
-export const DEFAULT_COST_SORT: CostSort = { key: "state", descending: false };
-
-const compareNumber = (left: string, right: string) => left.localeCompare(right, "en", { numeric: true, sensitivity: "base" });
-/** Used over budget as a ratio; rows with nothing to measure sort last whichever way the column runs. */
-const ratio = (budget: number | null, used: number | null): number | null => (budget === null || used === null || budget <= 0 ? null : used / budget);
-
-export function sortCostItems(items: readonly ProjectCostItem[], sort: CostSort, discipline: LaborDiscipline | null = null): ProjectCostItem[] {
-  const direction = sort.descending ? -1 : 1;
-  const byRatio = (pick: (item: ProjectCostItem) => number | null) => (left: ProjectCostItem, right: ProjectCostItem) => {
-    const a = pick(left),
-      b = pick(right);
-    if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
-    return (a - b) * direction;
-  };
-  const order: Record<CostSortKey, (left: ProjectCostItem, right: ProjectCostItem) => number> = {
-    state: (left, right) => (BUDGET_STATES.indexOf(projectBudgetStates(left, discipline).worst) - BUDGET_STATES.indexOf(projectBudgetStates(right, discipline).worst)) * direction,
-    number: (left, right) => compareNumber(left.number, right.number) * direction,
-    hardware: byRatio((item) => ratio(item.hardware.budget, item.hardware.requested)),
-    outsource: byRatio((item) => ratio(item.outsource.budget, item.outsource.requested)),
-    labor: byRatio((item) => {
-      const people = laborOf(item.labor, discipline);
-      return ratio(people.budgetManDays, people.plannedManDays);
-    }),
-  };
-  // Newest project number first among equals, the order the project pickers use.
-  return [...items].sort((left, right) => order[sort.key](left, right) || compareNumber(right.number, left.number));
-}
-
-/** Clicking the column in use turns it round; a new column starts with its biggest share on top (the number column A to Z). */
-export function nextCostSort(current: CostSort, key: CostSortKey): CostSort {
-  if (current.key === key) return { key, descending: !current.descending };
-  return { key, descending: key === "hardware" || key === "outsource" || key === "labor" };
 }
 
 /** A headline figure in short form (1.25M, 320K); the screen keeps the exact value on hover. */

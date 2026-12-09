@@ -97,7 +97,6 @@ import {
   ProductionSalesIntake,
   ProductionSiteVisits,
   IssueBatchScreen,
-  ProjectCostScreen,
   CeoSummaryScreen,
   ProductionVisitMasterData,
   ReportScreens,
@@ -361,12 +360,12 @@ const NAV_GROUPS = NAV.flatMap((section) => (section.group ? [section.group] : [
  * moved the whole menu under the pointer.
  */
 const DEFAULT_COLLAPSED_GROUPS = NAV_GROUPS;
-type ProjectTab = "portfolio" | "schedule" | "punchlist" | "cost" | "page" | "create" | "ceo";
+type ProjectTab = "portfolio" | "schedule" | "punchlist" | "page" | "create" | "ceo";
 /**
  * The Projects tabs as their addresses name them: "#/projects" (overview), "#/projects/plan/<project>…", "#/projects/punchlist",
- * "#/projects/cost/<project>"; any other first segment is a project number, its own page (task doc 5.2): "#/projects/<number>/<tab>".
+ * and "#/projects/cost" lands on the list (owner 2026-12-09: cost lives on each project's page); any other first segment is a project number, its own page (task doc 5.2): "#/projects/<number>/<tab>".
  */
-const PROJECT_TAB_SEGMENT: Record<ProjectTab, string> = { portfolio: "", schedule: "plan", punchlist: "punchlist", cost: "cost", page: "", create: "new", ceo: "ceo" };
+const PROJECT_TAB_SEGMENT: Record<ProjectTab, string> = { portfolio: "", schedule: "plan", punchlist: "punchlist", page: "", create: "new", ceo: "ceo" };
 const projectTabOf = (hash: string): ProjectTab => {
   const address = parseScreenHash(hash);
   const segment = address?.view === "projects" ? address.path[0] : undefined;
@@ -375,15 +374,14 @@ const projectTabOf = (hash: string): ProjectTab => {
     ? "schedule"
     : segment === "punchlist"
       ? "punchlist"
-      : segment === "cost"
-        ? "cost"
-        : segment === "new"
-          ? "create"
-          : segment === "ceo"
-            ? "ceo"
-            : segment
-              ? "page"
-              : "portfolio";
+      : segment === "new"
+        ? "create"
+        : segment === "ceo"
+          ? "ceo"
+          : // The all-projects cost tab is gone (owner 2026-12-09); a saved "#/projects/cost" link opens the list.
+            segment && segment !== "cost"
+            ? "page"
+            : "portfolio";
 };
 type ProjectPagePlace = { no: string; tab: ProjectPageTab };
 /** The plan inside a project page names its project itself; nothing to clear afterwards. */
@@ -1691,27 +1689,24 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                         { id: "portfolio" as ProjectTab, label: "Projects.tabOverview" },
                         { id: "schedule" as ProjectTab, label: "Projects.tabPlan" },
                         { id: "punchlist" as ProjectTab, label: "Projects.tabPunchlist" },
-                        ...(seesProjectCost ? [{ id: "cost" as ProjectTab, label: "Projects.tabCost" }] : []),
                       ]}
-                      active={projectTab === "cost" && !seesProjectCost ? "portfolio" : projectTab}
+                      active={projectTab}
                       onChange={changeProjectTab}
                       link={null}
                     />
                   ) : null}
                   {/* project-v2.css: a 12px column, as the Pegasus skin spaces its own children. */}
                   <div className="project-body">
-                    {projectTab === "page" || (projectTab === "create" && canCreateProject) || (projectTab === "ceo" && seesProjectCost) ? null : projectTab === "cost" &&
-                      seesProjectCost &&
-                      bootstrap.permissions.includes("schedule.read") ? (
-                      <ProjectCostScreen bootstrap={bootstrap} openProjectSchedule={openProjectSchedule} />
-                    ) : projectTab === "portfolio" || projectTab === "cost" || projectTab === "ceo" || !bootstrap.permissions.includes("schedule.read") ? (
+                    {projectTab === "page" || (projectTab === "create" && canCreateProject) || (projectTab === "ceo" && seesProjectCost) ? null : projectTab === "portfolio" ||
+                      projectTab === "ceo" ||
+                      !bootstrap.permissions.includes("schedule.read") ? (
                       <ProductionProjects
                         {...common}
                         teamTestMode={IS_TEAM_TEST_MODE}
                         openProjectSchedule={bootstrap.permissions.includes("schedule.read") ? openProjectSchedule : undefined}
                         openProjectPage={openProjectPage}
                         openCreatePage={() => changeProjectTab("create")}
-                        {...(seesProjectCost ? { openCeoSummary: () => openCeoSummary() } : {})}
+                        {...(seesProjectCost ? { openCeoSummary: () => openCeoSummary(), seesCost: true } : {})}
                       />
                     ) : projectTab === "punchlist" ? (
                       <IssueBatchScreen
