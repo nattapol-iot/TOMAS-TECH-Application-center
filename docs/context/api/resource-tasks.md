@@ -2,25 +2,25 @@
 
 [Module](../modules/planning.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `e6e7a138`; generated, do not edit. [backend-node/src/routes/resource-tasks.ts](<../../../backend-node/src/routes/resource-tasks.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `867b50b4`; generated, do not edit. [backend-node/src/routes/resource-tasks.ts](<../../../backend-node/src/routes/resource-tasks.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 
 | Method | Path | Source lines |
 |---|---|---|
-| GET | `/api/v1/resource-tasks/commitments` | 57–81 |
-| GET | `/api/v1/resource-tasks/sources` | 83–103 |
-| GET | `/api/v1/resource-tasks` | 104–137 |
-| GET | `/api/v1/resource-tasks/:id/approval` | 138–149 |
-| POST | `/api/v1/resource-tasks/preview` | 150–169 |
-| POST | `/api/v1/resource-tasks` | 170–208 |
-| POST | `/api/v1/resource-tasks/:id/:action` | 209–340 |
+| GET | `/api/v1/resource-tasks/commitments` | 50–74 |
+| GET | `/api/v1/resource-tasks/sources` | 76–96 |
+| GET | `/api/v1/resource-tasks` | 97–130 |
+| GET | `/api/v1/resource-tasks/:id/approval` | 131–142 |
+| POST | `/api/v1/resource-tasks/preview` | 143–162 |
+| POST | `/api/v1/resource-tasks` | 163–201 |
+| POST | `/api/v1/resource-tasks/:id/:action` | 202–333 |
 
 ## Named functions
 
 | Symbol | Source | Lines |
 |---|---|---|
-| `registerResourceTaskRoutes` | [backend-node/src/routes/resource-tasks.ts](<../../../backend-node/src/routes/resource-tasks.ts>) | 16–341 |
+| `registerResourceTaskRoutes` | [backend-node/src/routes/resource-tasks.ts](<../../../backend-node/src/routes/resource-tasks.ts>) | 16–334 |
 
 ## Direct local dependencies
 

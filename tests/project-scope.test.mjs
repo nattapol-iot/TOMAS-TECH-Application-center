@@ -60,9 +60,8 @@ test("the Overview is a Pegasus list on @tomas-tc/ui: count in the title, health
   assert.match(kit, /data-guide="project\.more"/);
   assert.match(screen, /key: "closed",[\s\S]{0,200}"Portfolio\.showClosed"[\s\S]{0,120}onSelect: \(\) => toggleClosed\(!includeClosed\)/);
   assert.match(screen, /\{ key: "refresh", label: uiText\("Refresh"\), onSelect: \(\) => void load\(\) \}/);
-  assert.match(kit, /data-guide="project\.ceo"/);
+  assert.doesNotMatch(kit, /data-guide="project\.ceo"/, "no CEO summary button (owner 2026-12-09)");
   assert.match(kit, /data-guide="project\.create"/);
-  assert.match(screen, /ceo=\{openCeoSummary \? \{ label: uiText\("CEO\.open"\), onSelect: openCeoSummary \} : null\}/);
   // The PM, team and stage filters are buttons in the head, the same in List and Timeline (owner 2026-11-26): no header
   // funnels in the table, no second set of lists above the chart.
   for (const guide of ["project.stageFilter", "project.pmFilter", "project.teamFilter"]) assert.match(screen, new RegExp(`guide: "${guide.replace(".", "\\.")}"`), guide);

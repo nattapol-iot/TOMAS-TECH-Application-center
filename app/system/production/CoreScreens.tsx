@@ -109,7 +109,6 @@ import {
   type PlanHeadingDraft,
 } from "./ProjectPlanFields";
 import { ProductionCustomers, ProductionEngineeringRates } from "./AdminAnalyticsScreens";
-import { ProjectCostPanel } from "./ProjectCostScreen";
 import { budgetFlags, type ProjectCostOverview } from "../../../backend-node/src/project-cost-model";
 import { PROJECT_DOCUMENT_FOLDERS } from "../../../lib/project-documents";
 import { ErpMasterPanel } from "./ErpMasterPanel";
@@ -918,20 +917,17 @@ export function ProductionProjects({
   openProjectSchedule,
   openProjectPage,
   openCreatePage,
-  openCeoSummary,
   seesCost = false,
   initialMode,
 }: CommonProps & {
   teamTestMode: boolean;
   openProjectSchedule?: (id: number, taskId?: number) => void;
-  /** Task doc 5.2: a project's own page; V2 opens it from the number and the name, the budget badge on its Cost tab. */
+  /** Task doc 5.2: a project's own page; V2 opens it from the number, the name and the budget badge. */
   openProjectPage?: (projectNo: string, tab?: ProjectPageTab) => void;
   /** Leaders and above (canViewProjectCost): the list marks and filters projects over or near their budget. */
   seesCost?: boolean;
   /** Task doc 5.4: Create project as a page; V2 opens it instead of the dialog. */
   openCreatePage?: () => void;
-  /** Task doc 6.3: the CEO cost summary, for Leaders and above. */
-  openCeoSummary?: () => void;
   /** The old Project Timeline menu opens the portfolio straight in Timeline mode. */
   initialMode?: PortfolioMode;
 }) {
@@ -1228,7 +1224,7 @@ export function ProductionProjects({
             label: uiText(`Cost.state.${budget}`),
             tone: BUDGET_FLAG_TONE[budget] as KitTone,
             title: uiText("Portfolio.budgetOpen"),
-            onOpen: openProjectPage ? () => openProjectPage(projectPageKey(item), "cost") : null,
+            onOpen: openProjectPage ? () => openProjectPage(projectPageKey(item)) : null,
           }
         : null,
       scheduleError: item.status !== "Closed" && item.scheduleError ? { label: uiText("Portfolio.scheduleError"), hint: uiText("Portfolio.scheduleErrorHint") } : null,
@@ -1300,7 +1296,6 @@ export function ProductionProjects({
             ],
           }}
           // Task doc 5.1: the CEO summary is a button of its own on the list, for Leaders and above.
-          ceo={openCeoSummary ? { label: uiText("CEO.open"), onSelect: openCeoSummary } : null}
           create={canCreate ? { label: uiText("Create project"), onSelect: () => (openCreatePage ? openCreatePage() : setCreateOpen(true)) } : null}
           summary={{
             label: uiText("Portfolio.healthBar"),
@@ -1556,8 +1551,12 @@ export function ProductionProjects({
 }
 
 /** Task doc 5.2: a project's own page, "#/projects/<number>/<tab>". */
-export type ProjectPageTab = "overview" | "plan" | "issues" | "cost" | "documents";
-export const PROJECT_PAGE_TABS: readonly ProjectPageTab[] = ["overview", "plan", "issues", "cost", "documents"];
+/*
+ * A project's tabs. The Cost tab is gone (owner 2026-12-09): money is read on the Estimate and when a purchase request
+ * is raised, and the project page carries the man-hour budget only. "#/projects/<no>/cost" falls to the Overview.
+ */
+export type ProjectPageTab = "overview" | "plan" | "issues" | "documents";
+export const PROJECT_PAGE_TABS: readonly ProjectPageTab[] = ["overview", "plan", "issues", "documents"];
 /**
  * The address of a project's page: its number, or its id while the number is the placeholder several projects share
  * until the ERP gives theirs (PJ000000, project-initial-plan.ts).
@@ -1585,9 +1584,7 @@ export function ProjectPage({
   onBack,
   renderPlan,
   renderIssues,
-  seesCost,
   seesPlan = true,
-  onCeoSummary,
 }: CommonProps & {
   projectNo: string;
   tab: ProjectPageTab;
@@ -1597,10 +1594,6 @@ export function ProjectPage({
   renderPlan: (projectId: number) => ReactNode;
   /** Customer issue batches for this project, under the existing Punchlist permission. */
   renderIssues?: (project: ProjectOverviewItem) => ReactNode;
-  /** Leaders and above (project-cost-model.ts); the API refuses everyone else. */
-  seesCost: boolean;
-  /** Task doc 6.3: the CEO summary of this project, offered beside its Cost tab. */
-  onCeoSummary?: (key: string) => void;
   /** schedule.read: without it there is no Plan tab. */
   seesPlan?: boolean;
 }) {
@@ -1653,7 +1646,7 @@ export function ProjectPage({
       setStageBusy(false);
     }
   };
-  const tabs = PROJECT_PAGE_TABS.filter((value) => (value !== "cost" || seesCost) && (value !== "plan" || seesPlan) && (value !== "issues" || renderIssues !== undefined));
+  const tabs = PROJECT_PAGE_TABS.filter((value) => (value !== "plan" || seesPlan) && (value !== "issues" || renderIssues !== undefined));
   const shownTab = tabs.includes(tab) ? tab : "overview";
   const back = (
     <button type="button" className="btn ghost sm project-page-back" onClick={onBack}>
@@ -1726,20 +1719,9 @@ export function ProjectPage({
         />
       </Suspense>
       <div className="project-page-body">
-        {shownTab === "overview" ? <ProjectOverviewTab item={item} onTab={onTab} onMembers={() => setMembers(true)} onEdit={canWrite ? () => setEditing(true) : null} seesCost={seesCost} /> : null}
+        {shownTab === "overview" ? <ProjectOverviewTab item={item} onTab={onTab} onMembers={() => setMembers(true)} onEdit={canWrite ? () => setEditing(true) : null} /> : null}
         {shownTab === "plan" ? renderPlan(item.id) : null}
         {shownTab === "issues" ? renderIssues?.(item) : null}
-        {shownTab === "cost" ? (
-          <>
-            {onCeoSummary ? (
-              <button type="button" className="btn default sm project-page-ceo" data-guide="projectPage.ceo" onClick={() => onCeoSummary(projectPageKey(item))}>
-                <Icon name="chart" />
-                {uiText("CEO.open")}
-              </button>
-            ) : null}
-            <ProjectCostPanel projectId={item.id} />
-          </>
-        ) : null}
         <Suspense fallback={<LoadingBlock />}>{shownTab === "documents" ? <ProjectDocumentsTab project={item} canWrite={canWrite} notify={notify} /> : null}</Suspense>
       </div>
       {editing ? (
@@ -1839,15 +1821,12 @@ function ProjectOverviewTab({
   onTab,
   onMembers,
   onEdit,
-  seesCost,
 }: {
   item: ProjectOverviewItem;
   onTab: (tab: ProjectPageTab) => void;
   onMembers: () => void;
   /** Payments are ticked in Edit project; null without project.write. */
   onEdit: (() => void) | null;
-  /** The Cost tab lists the purchase requests with their amounts, for Leaders and above. */
-  seesCost: boolean;
 }) {
   const uiText = useUiText();
   const copy = useProjectCopy();
@@ -2003,7 +1982,8 @@ function ProjectOverviewTab({
       key: "purchase",
       title: copy("ใบขอซื้อ (PR)", "Purchase requests", "購買依頼"),
       openLabel: uiText("ProjectPage.open.purchase"),
-      onOpen: seesCost ? () => onTab("cost") : null,
+      // Counts only: the amounts are read on the purchase request itself (owner 2026-12-09).
+      onOpen: null,
       body: loaded((answer) => ({
         kind: "counts",
         empty: copy("ยังไม่มีใบขอซื้อ", "No purchase request yet", "購買依頼はまだありません"),

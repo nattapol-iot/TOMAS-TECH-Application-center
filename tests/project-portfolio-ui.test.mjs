@@ -203,7 +203,7 @@ test("the project name opens the schedule only for users who can read it", () =>
   const shell = read("app/system/ProductionApp.tsx");
   assert.match(
     shell,
-    /<ProductionProjects\s+\{\.\.\.common\}\s+teamTestMode=\{IS_TEAM_TEST_MODE\}\s+openProjectSchedule=\{bootstrap\.permissions\.includes\("schedule\.read"\) \? openProjectSchedule : undefined\}\s+openProjectPage=\{openProjectPage\}\s+openCreatePage=\{\(\) => changeProjectTab\("create"\)\}\s+\{\.\.\.\(seesProjectCost \? \{ openCeoSummary: \(\) => openCeoSummary\(\), seesCost: true \} : \{\}\)\}\s*\/>/,
+    /<ProductionProjects\s+\{\.\.\.common\}\s+teamTestMode=\{IS_TEAM_TEST_MODE\}\s+openProjectSchedule=\{bootstrap\.permissions\.includes\("schedule\.read"\) \? openProjectSchedule : undefined\}\s+openProjectPage=\{openProjectPage\}\s+openCreatePage=\{\(\) => changeProjectTab\("create"\)\}\s+\{\.\.\.\(seesProjectCost \? \{ seesCost: true \} : \{\}\)\}\s*\/>/,
   );
   // Without a way to open it, the name is plain text.
   assert.match(kit, /\) : \(\s*<strong className="truncate font-medium">\{row\.name\}<\/strong>\s*\)\}/);

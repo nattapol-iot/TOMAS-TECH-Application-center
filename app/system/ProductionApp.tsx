@@ -97,7 +97,6 @@ import {
   ProductionSalesIntake,
   ProductionSiteVisits,
   IssueBatchScreen,
-  CeoSummaryScreen,
   ProductionVisitMasterData,
   ReportScreens,
   ScheduleTemplateMaster,
@@ -360,12 +359,12 @@ const NAV_GROUPS = NAV.flatMap((section) => (section.group ? [section.group] : [
  * moved the whole menu under the pointer.
  */
 const DEFAULT_COLLAPSED_GROUPS = NAV_GROUPS;
-type ProjectTab = "portfolio" | "schedule" | "punchlist" | "page" | "create" | "ceo";
+type ProjectTab = "portfolio" | "schedule" | "punchlist" | "page" | "create";
 /**
  * The Projects tabs as their addresses name them: "#/projects" (overview), "#/projects/plan/<project>…", "#/projects/punchlist",
  * and "#/projects/cost" lands on the list (owner 2026-12-09: cost lives on each project's page); any other first segment is a project number, its own page (task doc 5.2): "#/projects/<number>/<tab>".
  */
-const PROJECT_TAB_SEGMENT: Record<ProjectTab, string> = { portfolio: "", schedule: "plan", punchlist: "punchlist", page: "", create: "new", ceo: "ceo" };
+const PROJECT_TAB_SEGMENT: Record<ProjectTab, string> = { portfolio: "", schedule: "plan", punchlist: "punchlist", page: "", create: "new" };
 const projectTabOf = (hash: string): ProjectTab => {
   const address = parseScreenHash(hash);
   const segment = address?.view === "projects" ? address.path[0] : undefined;
@@ -376,12 +375,10 @@ const projectTabOf = (hash: string): ProjectTab => {
       ? "punchlist"
       : segment === "new"
         ? "create"
-        : segment === "ceo"
-          ? "ceo"
-          : // The all-projects cost tab is gone (owner 2026-12-09); a saved "#/projects/cost" link opens the list.
-            segment && segment !== "cost"
-            ? "page"
-            : "portfolio";
+        : // The all-projects cost tab and the CEO summary are gone (owner 2026-12-09); their saved links open the list.
+          segment && segment !== "cost" && segment !== "ceo"
+          ? "page"
+          : "portfolio";
 };
 type ProjectPagePlace = { no: string; tab: ProjectPageTab };
 /** The plan inside a project page names its project itself; nothing to clear afterwards. */
@@ -393,11 +390,6 @@ const projectPageOf = (hash: string): ProjectPagePlace | null => {
   return { no: address.path[0]!, tab };
 };
 const projectPagePath = (page: ProjectPagePlace) => (page.tab === "overview" ? [page.no] : [page.no, page.tab]);
-/** "#/projects/ceo/<project>": the CEO summary of one project (task doc 6.3); none is every project. */
-const ceoFocusOf = (hash: string): string | null => {
-  const address = parseScreenHash(hash);
-  return address?.view === "projects" && address.path[0] === "ceo" ? (address.path[1] ?? null) : null;
-};
 const SIDEBAR_STORAGE_KEY = "tomas-tech-sidebar-collapsed";
 /** The most menu entries a person may star; the API enforces the same number (backend-node/src/routes/bootstrap.ts). */
 const MENU_FAVORITE_LIMIT = 8;
@@ -419,12 +411,10 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
   const unreadNotificationRows = notificationRows.filter((row) => !row.isRead).length;
   const [projectTab, setProjectTab] = useState<ProjectTab>(() => (typeof window === "undefined" ? "portfolio" : projectTabOf(window.location.hash)));
   const [projectPage, setProjectPage] = useState<ProjectPagePlace | null>(() => (typeof window === "undefined" ? null : projectPageOf(window.location.hash)));
-  const [ceoFocus, setCeoFocus] = useState<string | null>(() => (typeof window === "undefined" ? null : ceoFocusOf(window.location.hash)));
   /** Follows the address to the Projects tab, or the project page, it names. */
   const followProjectHash = (hash: string) => {
     setProjectTab(projectTabOf(hash));
     setProjectPage(projectPageOf(hash));
-    setCeoFocus(ceoFocusOf(hash));
   };
   const [inventoryTab, setInventoryTab] = useState<"balances" | "operations">("balances");
   const [preferredScheduleProjectId, setPreferredScheduleProjectId] = useState<number | null>(null);
@@ -640,16 +630,6 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
     };
     window.setTimeout(scrollBack, 0);
   };
-  // Task doc 6.3: the CEO summary, every project or one.
-  const openCeoSummary = useCallback(
-    (focus: string | null = null) => {
-      setCeoFocus(focus);
-      setProjectTab("ceo");
-      setProjectPage(null);
-      placeScreen(focus ? ["ceo", focus] : ["ceo"]);
-    },
-    [placeScreen],
-  );
   // Task doc 5.2: a project's own page, and its tabs as history entries.
   const changeProjectPageTab = (tab: ProjectPageTab) => {
     if (!projectPage) return;
@@ -828,7 +808,6 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
     // The screen's place (its tab, record and filters) follows the shell's part; a screen just opened may already have set it.
     const place = view === "support" ? null : linkStateFor(view, address);
     if (place && view === "projects" && !place.path.length && projectTab === "page" && projectPage) place.path = projectPagePath(projectPage);
-    else if (place && view === "projects" && !place.path.length && projectTab === "ceo") place.path = ceoFocus ? ["ceo", ceoFocus] : ["ceo"];
     else if (place && view === "projects" && !place.path.length && projectTab !== "portfolio") place.path = [PROJECT_TAB_SEGMENT[projectTab]];
     const target = address + (place ? screenTail(place.path, place.params) : "");
     if (baseHash(hash) !== address && hash !== address) {
@@ -837,7 +816,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
       window.history[replace ? "replaceState" : "pushState"](null, "", window.location.pathname + window.location.search + target);
     } else if (hash !== target) window.history.replaceState(null, "", window.location.pathname + window.location.search + target);
     addressed.current = true;
-  }, [bootstrap, view, address, recordId, projectTab, projectPage, ceoFocus, linkStateFor]);
+  }, [bootstrap, view, address, recordId, projectTab, projectPage, linkStateFor]);
 
   // Back, Forward and an edited address. A screen this person cannot open, or a change they decline
   // to discard, puts the open screen's address back.
@@ -1611,7 +1590,6 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
               {view === "projects" ? (
                 <ProjectScope>
                   {/* Plan and Punchlist read the schedule; without schedule.read only the Overview is offered. */}
-                  {/* Cost is for Leaders and above (project-cost-model.ts); the API refuses everyone else. */}
                   {projectTab === "page" && projectPage ? (
                     <ProjectPage
                       key={projectPage.no}
@@ -1620,8 +1598,6 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                       tab={projectPage.tab}
                       onTab={changeProjectPageTab}
                       onBack={backToProjectList}
-                      seesCost={seesProjectCost && bootstrap.permissions.includes("schedule.read")}
-                      onCeoSummary={(key) => openCeoSummary(key)}
                       seesPlan={bootstrap.permissions.includes("schedule.read")}
                       renderIssues={
                         bootstrap.permissions.includes("schedule.read")
@@ -1653,19 +1629,6 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                       }
                     />
                   ) : null}
-                  {projectTab === "ceo" && seesProjectCost ? (
-                    <CeoSummaryScreen
-                      bootstrap={bootstrap}
-                      notify={setToast}
-                      focus={ceoFocus}
-                      onFocus={(focus) => {
-                        setCeoFocus(focus);
-                        placeScreen(focus ? ["ceo", focus] : ["ceo"], "replace");
-                      }}
-                      onOpenProject={(key) => void openProjectPage(key)}
-                      onBack={() => changeProjectTab("portfolio")}
-                    />
-                  ) : null}
                   {projectTab === "create" && canCreateProject ? (
                     <CreateProjectModal
                       page
@@ -1683,7 +1646,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                       }}
                     />
                   ) : null}
-                  {projectTab !== "page" && !(projectTab === "create" && canCreateProject) && !(projectTab === "ceo" && seesProjectCost) && bootstrap.permissions.includes("schedule.read") ? (
+                  {projectTab !== "page" && !(projectTab === "create" && canCreateProject) && bootstrap.permissions.includes("schedule.read") ? (
                     <Tabs
                       tabs={[
                         { id: "portfolio" as ProjectTab, label: "Projects.tabOverview" },
@@ -1697,16 +1660,14 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                   ) : null}
                   {/* project-v2.css: a 12px column, as the Pegasus skin spaces its own children. */}
                   <div className="project-body">
-                    {projectTab === "page" || (projectTab === "create" && canCreateProject) || (projectTab === "ceo" && seesProjectCost) ? null : projectTab === "portfolio" ||
-                      projectTab === "ceo" ||
-                      !bootstrap.permissions.includes("schedule.read") ? (
+                    {projectTab === "page" || (projectTab === "create" && canCreateProject) ? null : projectTab === "portfolio" || !bootstrap.permissions.includes("schedule.read") ? (
                       <ProductionProjects
                         {...common}
                         teamTestMode={IS_TEAM_TEST_MODE}
                         openProjectSchedule={bootstrap.permissions.includes("schedule.read") ? openProjectSchedule : undefined}
                         openProjectPage={openProjectPage}
                         openCreatePage={() => changeProjectTab("create")}
-                        {...(seesProjectCost ? { openCeoSummary: () => openCeoSummary(), seesCost: true } : {})}
+                        {...(seesProjectCost ? { seesCost: true } : {})}
                       />
                     ) : projectTab === "punchlist" ? (
                       <IssueBatchScreen

@@ -13,7 +13,8 @@ test("the project page's Overview is the @tomas-tc/ui boxes: the figures row and
   for (const key of ["dates", "headings", "hours", "purchase", "team", "documents", "payments", "activity"]) assert.match(tab, new RegExp(`key: "${key}",`), key);
   for (const key of ["progress", "slip", "follow", "hours", "milestone", "requests"]) assert.match(tab, new RegExp(`key: "${key}",`), key);
   // Purchase requests open the Cost tab only for those who see it; payments open Edit project only for writers.
-  assert.match(tab, /onOpen: seesCost \? \(\) => onTab\("cost"\) : null,/);
+  // Purchase requests are counted, never priced, and open nothing: the Cost tab is gone (owner 2026-12-09).
+  assert.match(tab, /key: "purchase",[\s\S]{0,300}onOpen: null,/);
   assert.match(tab, /onOpen: onEdit,/);
   /*
    * Key dates, Hours by discipline and Latest activity all carried the same "View the plan" button as the plan's own
@@ -34,24 +35,6 @@ test("the project page's Overview is the @tomas-tc/ui boxes: the figures row and
   assert.match(kit, /aria-label=\{`\$\{box\.openLabel\} · \$\{box\.title\}`\}/);
   assert.doesNotMatch(tab, /openLabel: uiText\("ProjectPage\.open\.short"\)/);
   for (const mark of ["projectPage.summary", "projectPage.boxes"]) assert.ok(kit.includes(`data-guide="${mark}"`), mark);
-});
-
-test("the Cost tab: views, four figures that open them, the man-day curve, by task and by person (task doc 6.1)", async () => {
-  const screen = await source("app/system/production/ProjectCostScreen.tsx");
-  assert.match(screen, /const COST_VIEWS: CostView\[\] = \["overview", "tasks", "people", "bought"\];/);
-  assert.match(screen, /<ProjectCostPage \{\.\.\.useProjectCostDetail\(projectId\)\} \/>/);
-  // Drawn on @tomas-tc/ui (owner 2026-11-25); the breakdown by Module stays the app's, under the bought view.
-  const kit = await source("app/system/tomas-ui/ProjectCostView.tsx");
-  assert.match(screen, /const ProjectCostView = lazy\(\(\) => import\("\.\.\/tomas-ui\/ProjectCostView"\)/);
-  assert.match(screen, /\{view === "bought" \? <ProjectCostBody \{\.\.\.cost\} \/> : null\}/);
-  for (const mark of ["cost.views", "cost.cells"]) assert.ok(kit.includes(`data-guide="${mark}"`), mark);
-  assert.ok(kit.includes(`guide="cost.purchaseCurve"`), "the bought curve's box carries its guide mark");
-  // The confirmed line stops at today; the plan runs on.
-  assert.match(kit, /if \(point\.week <= curve\.today\) doneUpTo = index;/);
-  // Labor money shows only to those the model lets see it.
-  assert.match(screen, /\.\.\.\(access\.laborMoney \? \[t\("Cost\.colPlannedCost"\)\] : \[\]\)/);
-  const copy = await source("app/system/production/project-cost-copy.ts");
-  for (const key of ["Cost.view.overview", "Cost.view.tasks", "Cost.view.people", "Cost.view.bought", "Cost.curveTitle", "Cost.noHours"]) assert.ok(copy.includes(`"${key}"`), key);
 });
 
 test("Create project as a page: head, source choice and the right-hand column on @tomas-tc/ui (task doc 5.4)", async () => {

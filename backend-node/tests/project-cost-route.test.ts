@@ -4,7 +4,7 @@ import Fastify from "fastify";
 import type { AppConfig } from "../src/config.js";
 import type { Database } from "../src/db.js";
 import { registerErrorHandler } from "../src/errors.js";
-import type { ProjectCostDetail, ProjectCostOverview } from "../src/project-cost-model.js";
+import type { ProjectCostOverview } from "../src/project-cost-model.js";
 import { registerProjectRoutes } from "../src/routes/projects.js";
 import type { CurrentUserService } from "../src/users.js";
 
@@ -92,7 +92,6 @@ function fakeDatabase(options: { inScope?: boolean; planned?: boolean } = {}) {
       const rows = (...sets: unknown[][]) => ({ recordset: sets[0] ?? [], recordsets: sets });
       if (text.includes("p.project_no,p.name")) return rows(options.inScope === false ? [] : [projectRow]);
       // Task doc 6.3: the project manager's note on the CEO summary.
-      if (text.includes("dbo.project_ceo_notes")) return rows([{ project_id: 7, note: "Waiting for the customer's layout sign-off.", updated_at: "2026-11-24T08:00:00Z", author: "Nattapol" }]);
       // Task doc 6.2: request lines with their dates and category, then the estimate's budget by category.
       if (text.includes("-- cost purchases"))
         return rows(
@@ -188,7 +187,7 @@ test("cost overview: refused below Leader before any figure is read", async () =
     const { database, statements } = fakeDatabase();
     const app = server(database, [role]);
     try {
-      for (const url of ["/api/v1/projects/cost-overview", "/api/v1/projects/7/cost"]) {
+      for (const url of ["/api/v1/projects/cost-overview"]) {
         const response = await app.inject({ method: "GET", url });
         assert.equal(response.statusCode, 403, `${role} ${url}`);
         assert.equal(response.json().code, "project_cost_forbidden");
@@ -273,8 +272,6 @@ test("cost overview: plan man-days go to the disciplines of the row's PICs, with
     const response = await app.inject({ method: "GET", url: "/api/v1/projects/cost-overview?includeClosed=1" });
     assert.equal(response.statusCode, 200, response.body);
     const item = (response.json() as ProjectCostOverview).items[0]!;
-    // Task doc 6.3: the project manager's note rides along for the CEO summary.
-    assert.deepEqual(item.ceoNote, { text: "Waiting for the customer's layout sign-off.", by: "Nattapol", at: "2026-11-24T08:00:00.000Z" });
     // 6 man-days held by an electrical and an IoT engineer: 3 each, all due by today. No rate and no money is sent.
     assert.deepEqual(
       [item.labor.budgetManDays, item.labor.plannedManDays, item.labor.toDateManDays, item.labor.dailyRate, item.labor.budgetCost, item.labor.plannedCost, item.labor.toDateCost],
@@ -312,111 +309,5 @@ test("cost overview: plan man-days go to the disciplines of the row's PICs, with
     ]);
   } finally {
     await app.close();
-  }
-});
-
-test("project cost: one project's breakdown by module, request and plan row, with its labor by discipline", async () => {
-  const { database } = fakeDatabase({ planned: true });
-  const app = server(database, ["Leader"]);
-  try {
-    const response = await app.inject({ method: "GET", url: "/api/v1/projects/7/cost" });
-    assert.equal(response.statusCode, 200, response.body);
-    const body = response.json() as ProjectCostDetail;
-    assert.equal(body.project.number, "PJ260091");
-    assert.deepEqual(body.access, { budget: true, purchases: true, laborMoney: false });
-    // Task doc 6.1: who confirmed the hours, most first, by the discipline of their department, and the weekly curve.
-    assert.deepEqual(body.people, [
-      { id: 4, name: "Electrical engineer", discipline: "Electrical", hours: 16, days: 2, lastDay: "2026-11-03" },
-      { id: 5, name: "IoT engineer", discipline: "Software", hours: 8, days: 1, lastDay: "2026-11-02" },
-    ]);
-    assert.equal(body.curve?.at(-1)?.actualManDays, 3, "24 confirmed hours are 3 man-days");
-    assert.equal(body.curve?.at(-1)?.plannedManDays, 2);
-    // Task doc 6.2: bought cost by category against its budget, a typed line apart, and the need-by window.
-    assert.deepEqual(body.purchases?.categories, [
-      { category: "03", budget: 70000, requested: 60000, ordered: 60000 },
-      { category: "07", budget: 20000, requested: 0, ordered: 0 },
-      // A line typed on the request has no bought budget, rather than one of 0.
-      { category: "", budget: null, requested: 25000, ordered: 0 },
-    ]);
-    assert.deepEqual(body.purchases?.window, { from: "2026-12-01", to: "2026-12-15" });
-    // Modules by name, and what belongs to no module last.
-    assert.deepEqual(body.modules, [
-      { module: "MZ01", budget: 70000, requested: 95000, approved: 60000, ordered: 30000 },
-      { module: "MZ08", budget: 50000, requested: 0, approved: 0, ordered: 0 },
-      { module: "(No module)", budget: 0, requested: 25000, approved: 0, ordered: 0 },
-    ]);
-    assert.deepEqual(body.requests, [{ id: 11, number: "REQ-ME-PJ260091-MZ01-001", status: "Approved", requiredDate: "2026-11-30", unit: "ME · MZ01-U001 WIRE DUCT UNIT", amount: 95000, lines: 12 }]);
-    assert.deepEqual(
-      body.project.labor.disciplines.map((row) => [row.discipline, row.budgetManDays, row.plannedManDays, row.budgetCost]),
-      [
-        ["Electrical", 12, 3, null],
-        ["Software", 8, 3, null],
-      ],
-    );
-    assert.deepEqual(
-      body.plan.map((row) => [row.id, row.name, row.plannedManDays, row.toDateManDays, row.plannedCost]),
-      [[501, "Panel wiring", 6, 6, null]],
-    );
-  } finally {
-    await app.close();
-  }
-});
-
-test("project cost: a project outside the viewer's scope is not found, and nothing of it is read", async () => {
-  const { database, statements } = fakeDatabase({ inScope: false });
-  const app = server(database, ["Leader"]);
-  try {
-    const response = await app.inject({ method: "GET", url: "/api/v1/projects/7/cost" });
-    assert.equal(response.statusCode, 404, response.body);
-    assert.equal(
-      statements.some((text) => text.includes("dbo.v_estimate_totals")),
-      false,
-    );
-  } finally {
-    await app.close();
-  }
-});
-
-// Task doc 6.3: the project manager leaves or clears the CEO summary's note; nobody else on the project may.
-test("ceo note: the project's manager, an Engineering Manager or an Admin writes it; an empty note clears it", async (t) => {
-  for (const item of [
-    { name: "the manager", roles: ["Project Manager"], managerId: 99, note: "Waiting for sign-off.", status: 200, write: "MERGE" },
-    { name: "the manager clears it", roles: ["Project Manager"], managerId: 99, note: "  ", status: 200, write: "DELETE" },
-    { name: "an Engineering Manager", roles: ["Engineering Manager"], managerId: 5, note: "Covered.", status: 200, write: "MERGE" },
-    { name: "a Leader of another project's manager", roles: ["Leader"], managerId: 5, note: "Mine.", status: 403, write: null },
-    { name: "too long", roles: ["Project Manager"], managerId: 99, note: "x".repeat(2001), status: 400, write: null },
-  ]) {
-    await t.test(item.name, async () => {
-      const statements: { text: string; params: Record<string, unknown> }[] = [];
-      const database = {
-        async query(text: string, bind?: (request: { input: (name: string, ...rest: unknown[]) => unknown }) => void) {
-          const params: Record<string, unknown> = {};
-          const request = {
-            input(name: string, ...rest: unknown[]) {
-              params[name] = rest.length > 1 ? rest[1] : rest[0];
-              return request;
-            },
-          };
-          bind?.(request);
-          statements.push({ text, params });
-          if (text.includes("allowed")) return { recordset: [{ allowed: true }] };
-          if (text.includes("SELECT manager_id FROM dbo.projects")) return { recordset: [{ manager_id: item.managerId }] };
-          return { recordset: [], rowsAffected: [1] };
-        },
-      } as unknown as Database;
-      const app = server(database, item.roles);
-      try {
-        const response = await app.inject({ method: "PUT", url: "/api/v1/projects/7/ceo-note", payload: { note: item.note } });
-        assert.equal(response.statusCode, item.status, response.body);
-        const write = statements.find((entry) => entry.text.includes("project_ceo_notes"));
-        if (item.write === null) assert.equal(write, undefined, "nothing written");
-        else {
-          assert.ok(write?.text.includes(item.write), write?.text);
-          assert.equal(write?.params.actor, 99);
-        }
-      } finally {
-        await app.close();
-      }
-    });
   }
 });

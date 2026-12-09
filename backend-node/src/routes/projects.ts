@@ -25,16 +25,14 @@ import {
 } from "../project-initial-plan.js";
 import type { ProjectHealth } from "../project-health.js";
 import { loadProjectScheduleSummaries } from "../project-overview.js";
-import { countedEffort, HOURS_PER_MAN_DAY } from "../manhour-budget.js";
-import { BOUGHT_CATEGORIES, averageDailyRate, loadEstimateFigures, loadPlanFigures, loadProjectCostFigures, projectCost, resolvedSpans } from "../project-cost.js";
-import { canViewProjectCost, disciplineOfDepartment, FULL_COST_ACCESS, round2, type CostAccess } from "../project-cost-model.js";
-import { NO_MODULE, REQUESTING_PR_STATUSES } from "../procurement-rules.js";
+import { HOURS_PER_MAN_DAY } from "../manhour-budget.js";
+import { loadEstimateFigures, loadPlanFigures, loadProjectCostFigures, projectCost } from "../project-cost.js";
+import { canViewProjectCost, FULL_COST_ACCESS, type CostAccess } from "../project-cost-model.js";
 import { deliverProjectNotices, queueProjectCreatedNotices, queueTaskAssignmentNotices, type NewPics, type ProjectNotice } from "../project-notices.js";
 import { canCreateWithoutEstimate, demandProjectScope, isProjectElevated, isProjectManagerRole } from "../project-scope.js";
-import { currentScheduleVersion, PROGRESS_REPORT_FIELDS_SQL, permissionFor, readHolidays, readTasks, resolveTasks, taskRow, validateScheduleVersion } from "../schedule-service.js";
+import { currentScheduleVersion, PROGRESS_REPORT_FIELDS_SQL, permissionFor, readHolidays, readTasks, resolveTasks, validateScheduleVersion } from "../schedule-service.js";
 import { scheduleLeaves } from "../project-health.js";
 import { disciplineHours, headingProgress } from "../project-page-overview.js";
-import { hoursCurve, purchaseCurve } from "../project-cost-curve.js";
 import { hasRole, rolesOf } from "../user-roles.js";
 import { leaderTeamOf, leaderTeamProjectSql } from "../leader-scope.js";
 import type { CurrentUser } from "../types.js";
@@ -112,38 +110,6 @@ export const PAGE_OVERVIEW_SQL = `SELECT status,COUNT(*) requests FROM dbo.mat_p
   SELECT TOP(8) s.id,s.field,LEFT(s.from_value,2000) from_value,LEFT(s.to_value,2000) to_value,s.comment,s.occurred_at,a.name actor,t.name task FROM dbo.schedule_updates s
     INNER JOIN dbo.users a ON a.id=s.actor_id LEFT JOIN dbo.schedule_tasks t ON t.id=s.task_id
     WHERE s.project_id=@project ORDER BY s.occurred_at DESC,s.id DESC;`;
-
-/**
- * The Cost tab's purchases (task doc 6.2): each live request line with the day it was requested, the day its order was
- * first seen (migration 131; an older order falls back to the last word from the ERP, then the request's last change),
- * its need-by date, the estimate category it was planned under and its amount; then the estimate's budget by category.
- * The days are the company's (Bangkok, +07:00), not UTC, so a Monday-morning request lands in its own week.
- */
-export const COST_PURCHASES_SQL = `-- cost purchases: request lines with their dates and category, then the budget by category.
-  SELECT CONVERT(char(10),SWITCHOFFSET(COALESCE(pr.submitted_at,pr.created_at),'+07:00'),23) requested_on,
-    CASE WHEN l.erp_line_status=N'ORDERED' OR (l.erp_line_status IS NULL AND pr.status=N'Converted to PO')
-      THEN CONVERT(char(10),SWITCHOFFSET(COALESCE(l.erp_ordered_at,pr.erp_po_seen_at,pr.erp_synced_at,pr.updated_at),'+07:00'),23) END ordered_on,
-    CONVERT(char(10),pr.required_date,23) needed_by,COALESCE(ci.category_code,N'') category,l.line_total amount
-  FROM dbo.mat_prs pr INNER JOIN dbo.mat_pr_lines l ON l.pr_id=pr.id
-  LEFT JOIN dbo.bom_lines bl ON bl.id=l.bom_line_id LEFT JOIN dbo.cost_items ci ON ci.id=bl.estimate_line_id
-  WHERE pr.project_id=@project AND pr.deleted_at IS NULL AND pr.status IN(${REQUESTING_PR_STATUSES});
-  SELECT a.category_code category,SUM(a.amount) budget
-  FROM dbo.projects p INNER JOIN dbo.estimates e ON e.id=p.estimate_id
-  INNER JOIN dbo.v_estimate_cost_amounts a ON a.estimate_id=e.id AND a.revision=e.revision AND a.category_code IN(${BOUGHT_CATEGORIES.map((code) => `N'${code}'`).join(",")})
-  WHERE p.id=@project AND p.deleted_at IS NULL GROUP BY a.category_code;`;
-
-/** The CEO summary's notes (task doc 6.3, migration 132), for the projects listed. */
-export const CEO_NOTES_SQL = `SELECT n.project_id,n.note,n.updated_at,u.name author FROM dbo.project_ceo_notes n INNER JOIN dbo.users u ON u.id=n.updated_by
-  WHERE n.project_id IN(SELECT TRY_CONVERT(bigint,value) FROM STRING_SPLIT(@ids,N','));`;
-
-/** The Cost tab (task doc 6.1): confirmed hours by day, and by person with the days they confirmed. */
-export const COST_PEOPLE_SQL = `-- cost curve: the plan rows, the holidays, hours by day, hours by person.
-  SELECT t.* FROM dbo.schedule_tasks t WHERE t.project_id=@project AND t.deleted_at IS NULL ORDER BY t.parent_id,t.sort_order,t.id;
-  SELECT holiday_date FROM dbo.holidays;
-  SELECT work_date,SUM(hours) hours FROM dbo.work_hours WHERE project_id=@project GROUP BY work_date;
-  SELECT u.id,u.name,u.department,SUM(h.hours) hours,COUNT(DISTINCT h.work_date) days,MAX(h.work_date) last_day
-    FROM dbo.work_hours h INNER JOIN dbo.users u ON u.id=h.user_id WHERE h.project_id=@project
-    GROUP BY u.id,u.name,u.department ORDER BY SUM(h.hours) DESC;`;
 
 /** Per project: our own people's confirmed hours (dbo.work_hours) and the hours budget's sources (manhour-budget.ts). */
 export const PROJECT_HOURS_SQL = `SELECT p.id project_id,
@@ -507,7 +473,7 @@ export function registerProjectRoutes(app: FastifyInstance, config: AppConfig, d
     status: row.status,
   });
 
-  // Every project in scope with its cost figures, unpaged, for the screen to sort and filter in memory.
+  // Every project in scope with its cost figures, unpaged: the project list marks those over or near budget (budgetFlags).
   app.get("/api/v1/projects/cost-overview", async (request) => {
     const { actor, access } = await costViewer(request);
     const query = request.query as Record<string, unknown>;
@@ -535,61 +501,14 @@ export function registerProjectRoutes(app: FastifyInstance, config: AppConfig, d
       today,
       access,
     );
-    // Task doc 6.3: the project manager's note on the CEO summary (migration 132), with who left it and when.
-    const notes = new Map(
-      rows.length
-        ? (
-            await database.query<{ project_id: number | string; note: string; updated_at: Date | string; author: string }>(CEO_NOTES_SQL, (sqlRequest) => {
-              sqlRequest.input("ids", sql.NVarChar(sql.MAX), rows.map((row) => Number(row.id)).join(","));
-            })
-          ).recordset.map((note) => [Number(note.project_id), { text: note.note, by: note.author, at: new Date(note.updated_at).toISOString() }] as const)
-        : [],
-    );
     return {
       today,
       hoursPerManDay: HOURS_PER_MAN_DAY,
       access,
-      items: rows.map((row) => ({ ...costRow(row), ...projectCost(Number(row.id), figures, access), ceoNote: notes.get(Number(row.id)) ?? null })),
+      items: rows.map((row) => ({ ...costRow(row), ...projectCost(Number(row.id), figures, access) })),
     };
   });
 
-  // Task doc 6.3: the project manager leaves or clears the note the CEO summary shows beside its own figures.
-  // The project's manager, an Engineering Manager or an Admin, with project.write, on a project in their scope.
-  app.put("/api/v1/projects/:id/ceo-note", async (request) => {
-    await users.demandPermission(request, "project.write");
-    const actor = await users.required(request);
-    const id = positiveLong((request.params as { id?: string }).id, "Project id");
-    const body = bodyObject(request.body);
-    const note = body.note === null || body.note === undefined ? "" : (optionalText(body.note, 2000, "Note") ?? "");
-    await demandProjectScope(database, actor, id);
-    const project = (
-      await database.query<{ manager_id: number | string }>(`SELECT manager_id FROM dbo.projects WHERE id=@project AND deleted_at IS NULL;`, (sqlRequest) => {
-        sqlRequest.input("project", sql.BigInt, id);
-      })
-    ).recordset[0];
-    if (!project) throw new ApiError(404, "project_not_found", "Project not found.");
-    // The note is read on the cost overview, so only someone who may read it writes it (Leaders and above).
-    if (!canViewProjectCost(rolesOf(actor))) throw new ApiError(403, "project_cost_forbidden", "The cost summary is for Leaders and above.");
-    if (Number(project.manager_id) !== actor.id && !hasRole(actor, "Engineering Manager") && !hasRole(actor, "Admin"))
-      throw new ApiError(403, "ceo_note_forbidden", "Only the project's manager, an Engineering Manager or an Admin writes this note.");
-    await database.query(
-      note.trim()
-        ? `MERGE dbo.project_ceo_notes WITH (HOLDLOCK) AS target USING (SELECT @project project_id) AS source ON target.project_id=source.project_id
-            WHEN MATCHED THEN UPDATE SET note=@note,updated_by=@actor,updated_at=SYSUTCDATETIME()
-            WHEN NOT MATCHED THEN INSERT(project_id,note,updated_by) VALUES(@project,@note,@actor);`
-        : `DELETE FROM dbo.project_ceo_notes WHERE project_id=@project;`,
-      (sqlRequest) => {
-        sqlRequest.input("project", sql.BigInt, id);
-        sqlRequest.input("note", sql.NVarChar(2000), note.trim());
-        sqlRequest.input("actor", sql.BigInt, actor.id);
-      },
-    );
-    return { projectId: id, note: note.trim() ? { text: note.trim(), by: actor.name, at: new Date().toISOString() } : null };
-  });
-
-  // One project's cost: bought cost by Module, its purchase requests, and people by the plan's top rows. People by
-  // discipline is part of the project's own figures (project.labor.disciplines), the same as in the list.
-  // The project is read through the list's own scope rule, so a project outside it is "not found" here too.
   async function readProjectStatus(transaction: InstanceType<typeof sql.Transaction>, id: number): Promise<string | null> {
     const request = new sql.Request(transaction);
     request.input("project", sql.BigInt, id);
@@ -651,153 +570,6 @@ export function registerProjectRoutes(app: FastifyInstance, config: AppConfig, d
         })),
       };
     });
-  });
-
-  app.get("/api/v1/projects/:id/cost", async (request) => {
-    const { actor, access } = await costViewer(request);
-    const id = positiveLong((request.params as { id?: string }).id, "Project id");
-    const bind = (sqlRequest: InstanceType<typeof sql.Request>) => {
-      sqlRequest.input("project", sql.BigInt, id);
-      sqlRequest.input("none", sql.NVarChar(200), NO_MODULE);
-    };
-    const row = (
-      await database.query<ProjectRow>(`SELECT ${PROJECT_COLUMNS} ${PROJECT_SOURCE} AND p.id=@project;`, (sqlRequest) => {
-        sqlRequest.input("project", sql.BigInt, id);
-        sqlRequest.input("actor", sql.BigInt, actor.id);
-        sqlRequest.input("elevated", sql.Bit, seesAllProjects(actor));
-        sqlRequest.input("leader_team", sql.NVarChar(40), leaderTeamOf(actor));
-      })
-    ).recordset[0];
-    if (!row) throw new ApiError(404, "project_not_found", "Project not found.");
-    const today = businessToday(config.businessTimeZone);
-    const figures = await loadProjectCostFigures(database, [id], today, access);
-    const amount = (value: unknown) => (value == null ? 0 : round2(Number(value)));
-    // By the estimate's Module: what the estimate gave it (hardware and outsource) and what the requests charge to it.
-    const budgets = access.budget
-      ? (
-          await database.query<Record<string, unknown>>(
-            `SELECT COALESCE(NULLIF(LTRIM(RTRIM(ci.module)),N''),@none) module,SUM(a.amount) budget
-      FROM dbo.projects p INNER JOIN dbo.estimates e ON e.id=p.estimate_id
-      INNER JOIN dbo.v_estimate_cost_amounts a ON a.estimate_id=e.id AND a.revision=e.revision AND a.category_code IN(${BOUGHT_CATEGORIES.map((code) => `N'${code}'`).join(",")})
-      INNER JOIN dbo.cost_items ci ON ci.id=a.id
-      WHERE p.id=@project AND p.deleted_at IS NULL GROUP BY COALESCE(NULLIF(LTRIM(RTRIM(ci.module)),N''),@none);`,
-            bind,
-          )
-        ).recordset
-      : [];
-    const charged = access.purchases
-      ? (
-          await database.query<Record<string, unknown>>(
-            `SELECT COALESCE(NULLIF(LTRIM(RTRIM(l.budget_module)),N''),@none) module,SUM(l.line_total) requested,
-        SUM(CASE WHEN pr.status IN(N'Approved',N'Converted to PO') THEN l.line_total ELSE 0 END) approved,
-        SUM(CASE WHEN l.erp_line_status=N'ORDERED' OR (l.erp_line_status IS NULL AND pr.status=N'Converted to PO') THEN l.line_total ELSE 0 END) ordered
-      FROM dbo.mat_prs pr INNER JOIN dbo.mat_pr_lines l ON l.pr_id=pr.id
-      WHERE pr.project_id=@project AND pr.deleted_at IS NULL AND pr.status IN(${REQUESTING_PR_STATUSES})
-      GROUP BY COALESCE(NULLIF(LTRIM(RTRIM(l.budget_module)),N''),@none);`,
-            bind,
-          )
-        ).recordset
-      : [];
-    const requests = access.purchases
-      ? (
-          await database.query<Record<string, unknown>>(
-            `SELECT pr.id,pr.pr_no,pr.status,pr.required_date,
-        CASE WHEN u.id IS NULL THEN NULL ELSE CONCAT(u.discipline,N' · ',LTRIM(CONCAT(u.drawing_no,N' ',u.unit_name))) END unit,
-        COALESCE((SELECT SUM(l.line_total) FROM dbo.mat_pr_lines l WHERE l.pr_id=pr.id),0) amount,(SELECT COUNT(*) FROM dbo.mat_pr_lines l WHERE l.pr_id=pr.id) lines
-      FROM dbo.mat_prs pr LEFT JOIN dbo.project_purchase_units u ON u.id=pr.unit_id
-      WHERE pr.project_id=@project AND pr.deleted_at IS NULL AND pr.status IN(${REQUESTING_PR_STATUSES}) ORDER BY pr.id DESC;`,
-            bind,
-          )
-        ).recordset
-      : [];
-    // Modules by name; what belongs to no module comes last.
-    const moduleNames = [...new Set([...budgets, ...charged].map((item) => String(item.module)))].sort(
-      (left, right) => Number(left === NO_MODULE) - Number(right === NO_MODULE) || left.localeCompare(right, "en", { numeric: true }),
-    );
-    const rate = access.laborMoney ? averageDailyRate(figures.estimates.get(id)) : null;
-    return {
-      today,
-      hoursPerManDay: HOURS_PER_MAN_DAY,
-      access,
-      project: { ...costRow(row), ...projectCost(id, figures, access) },
-      modules: moduleNames.map((module) => {
-        const budget = budgets.find((item) => item.module === module),
-          used = charged.find((item) => item.module === module);
-        return {
-          module,
-          budget: access.budget ? amount(budget?.budget) : null,
-          requested: access.purchases ? amount(used?.requested) : null,
-          approved: access.purchases ? amount(used?.approved) : null,
-          ordered: access.purchases ? amount(used?.ordered) : null,
-        };
-      }),
-      requests: requests.map((item) => ({
-        id: Number(item.id),
-        number: String(item.pr_no),
-        status: String(item.status),
-        requiredDate: dateOnly(item.required_date as Date | string | null),
-        unit: item.unit == null ? null : String(item.unit),
-        amount: amount(item.amount),
-        lines: Number(item.lines),
-      })),
-      plan: (figures.plans.get(id)?.rows ?? []).map((item) => ({ ...item, plannedCost: rate === null ? null : round2(item.plannedManDays * rate) })),
-      // Task doc 6.2: bought cost over time and by category, for a viewer who may see the requests (money).
-      ...(access.purchases
-        ? await (async () => {
-            const sets = ((
-              await database.query<Record<string, unknown>>(COST_PURCHASES_SQL, (sqlRequest) => {
-                sqlRequest.input("project", sql.BigInt, id);
-              })
-            ).recordsets ?? []) as unknown as Record<string, unknown>[][];
-            const budgets = access.budget ? new Map((sets[1] ?? []).map((item) => [String(item.category), Number(item.budget ?? 0)] as const)) : null;
-            return {
-              purchases: purchaseCurve(
-                (sets[0] ?? []).map((item) => ({
-                  requestedOn: String(item.requested_on ?? ""),
-                  orderedOn: item.ordered_on == null ? null : String(item.ordered_on),
-                  neededBy: item.needed_by == null ? null : String(item.needed_by),
-                  category: String(item.category ?? ""),
-                  amount: Number(item.amount ?? 0),
-                })),
-                budgets,
-                today,
-              ),
-            };
-          })()
-        : {}),
-      // Task doc 6.1: the team's man-days week by week, and who worked the hours. Hours only; money stays above.
-      ...(await (async () => {
-        const sets = ((
-          await database.query<Record<string, unknown>>(COST_PEOPLE_SQL, (sqlRequest) => {
-            sqlRequest.input("project", sql.BigInt, id);
-          })
-        ).recordsets ?? []) as unknown as Record<string, unknown>[][];
-        const tasks = (sets[0] ?? []).map((item) => taskRow(item as Record<string, unknown> & { row_version: Buffer }));
-        const holidays = new Set((sets[1] ?? []).map((item) => dateOnly(item.holiday_date as Date | string)!));
-        const spans = tasks.length ? resolvedSpans(tasks, holidays) : null;
-        // The same rows and figures the labor's Planned adds up (manhour-budget.ts countedEffort), own staff only.
-        const rows = countedEffort(tasks)
-          .counted.filter((item) => !item.outsourced)
-          .map((item) => ({ planStart: spans?.get(item.id)?.planStart ?? null, planFinish: spans?.get(item.id)?.planFinish ?? null, plannedManDays: item.manDays }));
-        return {
-          curve: hoursCurve(
-            rows,
-            (sets[2] ?? []).map((item) => ({ date: dateOnly(item.work_date as Date | string) ?? "", hours: Number(item.hours ?? 0) })),
-            holidays,
-            HOURS_PER_MAN_DAY,
-            today,
-          ),
-          people: (sets[3] ?? []).map((item) => ({
-            id: Number(item.id),
-            name: String(item.name),
-            discipline: disciplineOfDepartment(item.department == null ? null : String(item.department)),
-            hours: round2(Number(item.hours ?? 0)),
-            days: Number(item.days ?? 0),
-            lastDay: dateOnly(item.last_day as Date | string),
-          })),
-        };
-      })()),
-    };
   });
 
   app.post("/api/v1/projects", async (request, reply) => {

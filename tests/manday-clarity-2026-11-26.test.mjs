@@ -33,20 +33,9 @@ test("(b) My week's figure says what it is: working hours less what is booked he
   assert.match(screen, /<span className="myweek-figure free" title=\{t\("MyWeek\.freeHint"\)\}>/);
 });
 
-test("(c) the forecast says how much planned time nobody has confirmed", async () => {
-  const screen = await source("app/system/production/ProjectCostScreen.tsx");
-  assert.match(screen, /figures\.toDateManDays === null \? 0 : Math\.max\(0, figures\.toDateManDays - figures\.actualManDays\)/);
-  assert.match(screen, /note:\s*unconfirmedToDate\(labor\) >= 1 \/ HOURS_PER_MAN_DAY\s*\?\s*t\("Cost\.forecastUnconfirmed"\)/);
-  // The formula itself is unchanged: actual plus the plan left.
-  const cost = await source("backend-node/src/project-cost.ts");
-  assert.match(cost, /round2\(actual \+ Math\.max\(0, planned - toDate\)\)/);
-});
-
-test("(d) budget with no discipline says where it comes from, on the Plan sheet and the Cost tab", async () => {
+test("(d) budget with no discipline says where it comes from, on the Plan sheet", async () => {
   const sheet = await source("app/system/production/PlanSheet.tsx");
   assert.match(sheet, /item\.discipline === "Unassigned" && item\.budget\s*\? t\("Sheet\.budgetUnclassified"\)/);
-  const screen = await source("app/system/production/ProjectCostScreen.tsx");
-  assert.match(screen, /note: t\("Cost\.unclassifiedBudget"\)/);
 });
 
 test("(e) the People table shows the plan's total beside its own and says how each counts", async () => {

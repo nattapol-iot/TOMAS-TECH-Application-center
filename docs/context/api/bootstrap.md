@@ -2,22 +2,23 @@
 
 [Module](../modules/shell.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `2d675114`; generated, do not edit. [backend-node/src/routes/bootstrap.ts](<../../../backend-node/src/routes/bootstrap.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `867b50b4`; generated, do not edit. [backend-node/src/routes/bootstrap.ts](<../../../backend-node/src/routes/bootstrap.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 
 | Method | Path | Source lines |
 |---|---|---|
 | GET | `/api/v1/me` | 150–150 |
-| PUT | `/api/v1/me/menu-favorites` | 152–161 |
-| GET | `/api/v1/bootstrap` | 163–323 |
+| GET | `/api/v1/me/avatar` | 152–168 |
+| PUT | `/api/v1/me/menu-favorites` | 170–179 |
+| GET | `/api/v1/bootstrap` | 181–341 |
 
 ## Named functions
 
 | Symbol | Source | Lines |
 |---|---|---|
 | `menuFavoritesInput` | [backend-node/src/routes/bootstrap.ts](<../../../backend-node/src/routes/bootstrap.ts>) | 126–134 |
-| `registerBootstrapRoutes` | [backend-node/src/routes/bootstrap.ts](<../../../backend-node/src/routes/bootstrap.ts>) | 143–324 |
+| `registerBootstrapRoutes` | [backend-node/src/routes/bootstrap.ts](<../../../backend-node/src/routes/bootstrap.ts>) | 143–342 |
 
 ## Direct local dependencies
 

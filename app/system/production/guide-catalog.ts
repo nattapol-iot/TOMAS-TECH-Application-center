@@ -1971,9 +1971,9 @@ const PROJECT_PAGE: Guide = {
       view: "projects",
       title: { th: "แท็บภาพรวม", en: "The Overview tab", jp: "概要タブ" },
       body: {
-        th: "แถวบนคือความคืบหน้าเทียบแผน วันที่เลย งานต้องตาม (นับเหมือนคอลัมน์ในรายการโปรเจกต์) ชั่วโมงจริงเทียบงบ จุดสำคัญถัดไป และคำขอปรับวันที่รอตอบ ความคืบหน้าแสดงตัวเลขที่ทำได้จริง และบรรทัดล่างบอก 'ตามแผนวันนี้ …%' ส่วน 'คลาดเคลื่อน' บอกว่าวันที่คาดว่าเสร็จเร็วหรือช้ากว่ากำหนดส่ง โปรเจกต์ที่ยังไม่มีแผนจะเห็นขีด – แทนเลข 0 กดกล่องไหนจะไปที่แท็บแผนงาน กล่องชั่วโมงตามสาขาแยกสาขาแบบเดียวกับแถบชั่วโมงในแผนงานและแท็บต้นทุน",
-        en: "The top row: progress against plan, days late, rows to chase (counted as in the project list), hours against budget, the next milestone and day requests waiting for an answer. Progress shows what is done, with planned for today on the line beneath it, and Slip says whether the forecast finish lands before or after the target delivery. A project with no plan shows a dash, not a 0. Press a box to go to the Plan tab. Hours by discipline splits the hours the same way as the Plan sheet's hours bar and the Cost tab.",
-        jp: "上段は計画に対する進捗・遅延日数・要対応の作業（案件一覧の列と同じ数え方）・予算に対する実績時間・次のマイルストーン・回答待ちの日程変更依頼です。進捗は実績を表示し、その下の行に本日の計画を示します。「遅延」は完了見込みが目標納期より早いか遅いかを表します。計画がない案件は 0 ではなくダッシュを表示します。ボックスを押すと「計画」タブへ移ります。分野別の時間は計画の時間バーやコストタブと同じ分け方です。",
+        th: "แถวบนคือความคืบหน้าเทียบแผน วันที่เลย งานต้องตาม (นับเหมือนคอลัมน์ในรายการโปรเจกต์) ชั่วโมงจริงเทียบงบ จุดสำคัญถัดไป และคำขอปรับวันที่รอตอบ ความคืบหน้าแสดงตัวเลขที่ทำได้จริง และบรรทัดล่างบอก 'ตามแผนวันนี้ …%' ส่วน 'คลาดเคลื่อน' บอกว่าวันที่คาดว่าเสร็จเร็วหรือช้ากว่ากำหนดส่ง โปรเจกต์ที่ยังไม่มีแผนจะเห็นขีด – แทนเลข 0 กดกล่องไหนจะไปที่แท็บแผนงาน กล่องชั่วโมงตามสาขาแยกสาขาแบบเดียวกับแถบชั่วโมงในแผนงาน",
+        en: "The top row: progress against plan, days late, rows to chase (counted as in the project list), hours against budget, the next milestone and day requests waiting for an answer. Progress shows what is done, with planned for today on the line beneath it, and Slip says whether the forecast finish lands before or after the target delivery. A project with no plan shows a dash, not a 0. Press a box to go to the Plan tab. Hours by discipline splits the hours the same way as the Plan sheet's hours bar.",
+        jp: "上段は計画に対する進捗・遅延日数・要対応の作業（案件一覧の列と同じ数え方）・予算に対する実績時間・次のマイルストーン・回答待ちの日程変更依頼です。進捗は実績を表示し、その下の行に本日の計画を示します。「遅延」は完了見込みが目標納期より早いか遅いかを表します。計画がない案件は 0 ではなくダッシュを表示します。ボックスを押すと「計画」タブへ移ります。分野別の時間は計画の時間バーと同じ分け方です。",
       },
       missing: { th: "เปิดหน้าของโปรเจกต์ก่อน หรือกด 'ถัดไป'", en: "Open a project's page first, or press Next.", jp: "先に案件のページを開くか、「次へ」を押します。" },
     },
@@ -1983,9 +1983,9 @@ const PROJECT_PAGE: Guide = {
       view: "projects",
       title: { th: "กล่องในภาพรวม", en: "The Overview boxes", jp: "概要のボックス" },
       body: {
-        th: "กล่องแรกคือความคืบหน้าตามหัวข้อ กว้างสองช่องเพราะเป็นเรื่องที่อ่านบ่อยที่สุด (เส้นดำคือที่ควรถึงวันนี้ แดงคือมีงานเลยกำหนด) ถัดไปคือวันสำคัญ ชั่วโมงตามสาขา (งบ แผน จริง) ใบขอซื้อตามสถานะ ทีมและชั่วโมงสัปดาห์นี้ เอกสารล่าสุด การชำระเงิน และความเคลื่อนไหวล่าสุด ปุ่มที่หัวกล่องบอกปลายทาง เช่น 'ดูแผนงาน' 'ดูเอกสาร' 'ดูใบขอซื้อ' ไม่มีจำนวนเงินในหน้านี้",
-        en: "Progress by heading comes first and two columns wide, because it is what the page is read for (the dark line is where it should be today; red means work is late). Then key dates, hours by discipline (budget, plan, actual), purchase requests by status, the team and its hours this week, the latest documents, payments and the latest activity. The button on a box names where it goes — View the plan, View documents, View purchase requests. No money on this page.",
-        jp: "最初のボックスは「見出し別の進捗」で、最もよく読まれるため2列分の幅があります（黒い線は今日の予定位置、赤は遅延）。続いて主要日程、分野別の時間（予算・計画・実績）、状態別の購買依頼、チームと今週の時間、最新の文書、入金、最近の動きです。ボックスのボタンは行き先を示します（「計画を見る」「文書を見る」「購買依頼を見る」）。このページに金額はありません。",
+        th: "กล่องแรกคือความคืบหน้าตามหัวข้อ กว้างสองช่องเพราะเป็นเรื่องที่อ่านบ่อยที่สุด (เส้นดำคือที่ควรถึงวันนี้ แดงคือมีงานเลยกำหนด) ถัดไปคือวันสำคัญ ชั่วโมงตามสาขา (งบ แผน จริง) ใบขอซื้อตามสถานะ ทีมและชั่วโมงสัปดาห์นี้ เอกสารล่าสุด การชำระเงิน และความเคลื่อนไหวล่าสุด ปุ่มที่หัวกล่องบอกปลายทาง เช่น 'ดูแผนงาน' 'ดูเอกสาร' ใบขอซื้อแสดงแค่จำนวนใบ ไม่มีจำนวนเงินในหน้านี้ เงินดูที่ Estimate และตอนออกใบขอซื้อ",
+        en: "Progress by heading comes first and two columns wide, because it is what the page is read for (the dark line is where it should be today; red means work is late). Then key dates, hours by discipline (budget, plan, actual), purchase requests by status, the team and its hours this week, the latest documents, payments and the latest activity. The button on a box names where it goes — View the plan, View documents. Purchase requests are counted, not priced: no money on this page; amounts are read on the Estimate and on the purchase request.",
+        jp: "最初のボックスは「見出し別の進捗」で、最もよく読まれるため2列分の幅があります（黒い線は今日の予定位置、赤は遅延）。続いて主要日程、分野別の時間（予算・計画・実績）、状態別の購買依頼、チームと今週の時間、最新の文書、入金、最近の動きです。ボックスのボタンは行き先を示します（「計画を見る」「文書を見る」）。購買依頼は件数のみで、このページに金額はありません。金額は見積と購買依頼で確認します。",
       },
       missing: { th: "เปิดหน้าของโปรเจกต์ก่อน หรือกด 'ถัดไป'", en: "Open a project's page first, or press Next.", jp: "先に案件のページを開くか、「次へ」を押します。" },
     },
@@ -2003,38 +2003,6 @@ const PROJECT_PAGE: Guide = {
         th: "เปิดหน้าโปรเจกต์ที่คุณมีสิทธิ์ดู Punchlist หรือกดถัดไป",
         en: "Open a project whose Punchlist you can read, or press Next.",
         jp: "パンチリストの閲覧権限がある案件を開くか、「次へ」を押します。",
-      },
-    },
-    {
-      target: "cost.views",
-      action: "next",
-      view: "projects",
-      title: { th: "แท็บต้นทุน", en: "The Cost tab", jp: "コストタブ" },
-      body: {
-        th: "สำหรับ Leader ขึ้นไป แถวบนสลับมุมมอง ภาพรวม ตามงาน ตามคน และซื้อของ สี่ช่องด้านล่างคือ Hardware และ Outsource (ขอซื้อแล้วเทียบงบ) man-day ที่ใช้จริง และที่คาดตอนจบเทียบงบ ถ้ามีชั่วโมงที่แผนวางไว้ถึงวันนี้แต่ยังไม่มีใครยืนยัน ช่องคาดตอนจบจะเป็นสีส้มและบอกจำนวนชั่วโมงนั้น เพราะคาดตอนจบยังไม่เห็นชั่วโมงเหล่านั้น ถ้างบบางส่วนมาจากบรรทัดค่าแรงใน Estimate ที่ยังไม่ระบุสาขา ใต้ตารางสาขาจะบอกจำนวน กดช่องเพื่อไปมุมมองนั้น ภาพรวมมีกราฟ man-day สะสม (เส้นประคือแผน เส้นเขียวคือจริง เส้นแดงคืองบ จุดส้มคือคาดตอนจบ) คู่กับตารางตามสาขา มุมมองซื้อของมีกราฟยอดขอซื้อและสั่งซื้อสะสม (สั่งซื้อนับจากวันที่ระบบเห็น PO) แถบช่วงวันที่ต้องการของ และแยกตามหมวด",
-        en: "For Leaders and above. The top row switches between Overview, By task, By person and Bought. The four figures below are Hardware and Outsource (requested against budget), man-days used and the forecast at completion against budget; when hours planned to date are not confirmed yet, the forecast turns amber and says how many, as it cannot see them; when part of the budget is Estimate labor with no discipline, a line under the discipline table says how much. Press a figure to open its view. The Overview draws man-days over time (dashed: plan, green: actual, red: budget, orange dot: forecast) beside the split by discipline. Bought draws requested and ordered cost over time (ordered by the date the app first saw the PO), with the need-by dates as a band and the split by category.",
-        jp: "リーダー以上が対象です。上段で「概要」「作業別」「人別」「購買」を切り替えます。その下の4つはハードウェアと外注（予算に対する依頼額）、実績人日、予算に対する完了時見込みで、本日までの計画で未確定の時間があると、完了時見込みが橙色になりその時間数を表示します（見込みに含まれないため）。予算の一部が分野未設定の見積の工数行なら、分野別の表の下にその量を表示します。押すとその表示に移ります。概要には人日の累計グラフ（点線：計画、緑：実績、赤：予算、橙の点：見込み）と分野別の表があります。",
-      },
-      missing: {
-        th: "เปิดแท็บต้นทุนของโปรเจกต์ก่อน (Leader ขึ้นไป) หรือกด 'ถัดไป'",
-        en: "Open a project's Cost tab first (Leaders and above), or press Next.",
-        jp: "先に案件のコストタブを開く（リーダー以上）か、「次へ」を押します。",
-      },
-    },
-    {
-      target: "ceo.summary",
-      action: "next",
-      view: "projects",
-      title: { th: "สรุปต้นทุนสำหรับ CEO", en: "The CEO cost summary", jp: "CEO 向けコスト概要" },
-      body: {
-        th: "สำหรับ Leader ขึ้นไป เปิดจากปุ่ม 'สรุปสำหรับ CEO' บนแถบด้านบนของรายการโปรเจกต์ หรือในแท็บต้นทุน หน้าเดียวแสดงทุกโปรเจกต์ที่เปิดอยู่ เรียงจากเสี่ยงงบมากที่สุด หรือเลือกโปรเจกต์เดียว แต่ละโปรเจกต์มี Hardware Outsource และคนเทียบงบ เรื่องที่ควรรู้ที่ระบบเขียนให้จากตัวเลข และหมายเหตุจาก PM (PM ของโปรเจกต์ EM หรือ Admin เขียนได้) กดชื่อเพื่อเปิดโปรเจกต์ ไม่มีการส่งอีเมล ปุ่ม PDF พิมพ์หน้าตามที่เห็นบนกระดาษ A4 แนวนอน (เลือก บันทึกเป็น PDF) ปุ่ม Excel ได้แท็บ สรุป ตามคน ตามงาน ใบขอซื้อ และทุกโปรเจกต์",
-        en: "For Leaders and above: open it from the CEO summary button at the top of the project list, or on a project's Cost tab. One page with every open project, most at risk on its budget first, or one project. Each shows hardware, outsource and people against budget, things to know written from the figures, and a note from the PM (the project's manager, an Engineering Manager or an Admin writes it). Press a name to open the project. Nothing is emailed. PDF prints the page as it is on A4 landscape (choose Save as PDF); Excel has the sheets Summary, By person, By task, Purchase requests and All projects.",
-        jp: "リーダー以上が対象です。案件一覧の上部、または案件のコストタブの「CEO 向け概要」ボタンから開きます。進行中の全案件を予算リスクの高い順に、または1案件だけを1ページで表示します。各案件にハードウェア・外注・人員の予算比、数値から自動で書かれる「知っておくべきこと」、PM からのメモ（案件の PM、EM、Admin が記入）があります。名前を押すと案件を開きます。メールは送りません。「PDF」は表示どおりのページを A4 横で印刷します（「PDF として保存」を選択）。「Excel」には概要・人別・作業別・購買依頼・全案件のシートがあります。",
-      },
-      missing: {
-        th: "เปิดสรุปสำหรับ CEO ก่อน (Leader ขึ้นไป) หรือกด 'ถัดไป'",
-        en: "Open the CEO summary first (Leaders and above), or press Next.",
-        jp: "先に CEO 向け概要を開く（リーダー以上）か、「次へ」を押します。",
       },
     },
     {
@@ -2163,8 +2131,9 @@ const MY_HOURS: Guide = {
   ],
 };
 
-/* Owner 2026-12-09: the all-projects cost page is gone. Leaders and above find a project over or near its budget on the
-   project list (a chip and a badge on the row), and read its cost on the project's own Cost tab. */
+/* Owner 2026-12-09: no cost page and no Cost tab. Leaders and above find a project over or near its budget on the
+   project list (a chip and a badge on the row); the project page carries man-hours only, money is read on the Estimate
+   and on the purchase request. */
 const PROJECT_COST: Guide = {
   id: "project-cost",
   area: "project",
@@ -2172,17 +2141,17 @@ const PROJECT_COST: Guide = {
   permissions: ["project.read", "schedule.read"],
   views: ["projects"],
   browse: true,
-  title: { th: "ดูต้นทุนโครงการ (Hardware และคน)", en: "Check project cost (hardware and people)", jp: "プロジェクトコストを確認（ハードウェアと人員）" },
+  title: { th: "หาโครงการที่เกินงบ", en: "Find the projects over budget", jp: "予算超過の案件を探す" },
   summary: {
-    th: "สำหรับ Leader ขึ้นไป: หาโครงการที่เกินงบหรือใกล้เต็มงบจากรายการโครงการ แล้วดูงบจาก Estimate เทียบกับใบขอซื้อและชั่วโมงงานในแท็บต้นทุนของโครงการ",
-    en: "For Leaders and above: find the projects over or near their budget on the project list, then read the Estimate budget against the purchase requests and the hours of work on the project's Cost tab.",
-    jp: "リーダー以上向け：プロジェクト一覧で予算超過・予算間近の案件を見つけ、案件のコストタブで見積の予算と購入依頼・工数を比べます。",
+    th: "สำหรับ Leader ขึ้นไป: หาโครงการที่เกินงบหรือใกล้เต็มงบจากรายการโครงการ แล้วเปิดดูชั่วโมงงานเทียบงบในภาพรวมของโครงการ",
+    en: "For Leaders and above: find the projects over or near their budget on the project list, then read the hours against budget on the project's Overview.",
+    jp: "リーダー以上向け：プロジェクト一覧で予算超過・予算間近の案件を見つけ、案件の概要で予算に対する時間を確認します。",
   },
   steps: [
     menu(
       "projects",
       { th: "เปิดเมนูโปรเจกต์", en: "Open Projects", jp: "「プロジェクト」を開く" },
-      { th: "ต้นทุนดูได้จากเมนูนี้ คลิกที่เมนูที่ไฮไลต์อยู่", en: "Cost is read from here. Click the highlighted menu entry.", jp: "コストはここから確認します。ハイライトされたメニューをクリックします。" },
+      { th: "คลิกที่เมนูที่ไฮไลต์อยู่", en: "Click the highlighted menu entry.", jp: "ハイライトされたメニューをクリックします。" },
     ),
     {
       target: "project.budget.over",
@@ -2204,33 +2173,29 @@ const PROJECT_COST: Guide = {
       target: "project.budgetBadge",
       action: "click",
       view: "projects",
-      title: { th: "เปิดต้นทุนของโครงการ", en: "Open a project's cost", jp: "案件のコストを開く" },
+      title: { th: "เปิดโครงการ", en: "Open the project", jp: "案件を開く" },
       body: {
-        th: "ป้าย 'เกินงบ' หรือ 'ใกล้เต็มงบ' ใต้สถานะของแถว คลิกป้ายเพื่อเปิดหน้าโครงการที่แท็บต้นทุน",
-        en: "The Over budget or Near budget badge sits under the row's health. Click it to open the project's page on its Cost tab.",
-        jp: "行の状態の下に「予算超過」または「予算間近」のバッジがあります。クリックすると案件ページのコストタブが開きます。",
+        th: "ป้าย 'เกินงบ' หรือ 'ใกล้เต็มงบ' ใต้สถานะของแถว คลิกป้ายเพื่อเปิดภาพรวมของโครงการ จำนวนเงินของ Hardware และ Outsource ดูที่ Estimate และตอนออกใบขอซื้อ",
+        en: "The Over budget or Near budget badge sits under the row's health. Click it to open the project's Overview. Hardware and outsource amounts are read on the Estimate and on the purchase request.",
+        jp: "行の状態の下に「予算超過」または「予算間近」のバッジがあります。クリックすると案件の概要が開きます。ハードウェアと外注の金額は見積と購買依頼で確認します。",
       },
       missing: {
-        th: "ไม่มีโครงการที่เกินหรือใกล้เต็มงบในรายการ เปิดหน้าโครงการเองแล้วกดแท็บ 'ต้นทุน' หรือกด 'ถัดไป'",
-        en: "No project in the list is over or near its budget. Open a project yourself and press its Cost tab, or press Next.",
-        jp: "一覧に予算超過・間近の案件がありません。案件を開いてコストタブを押すか、「次へ」を押します。",
+        th: "ไม่มีโครงการที่เกินหรือใกล้เต็มงบในรายการ เปิดหน้าโครงการเอง หรือกด 'ถัดไป'",
+        en: "No project in the list is over or near its budget. Open a project yourself, or press Next.",
+        jp: "一覧に予算超過・間近の案件がありません。案件を開くか、「次へ」を押します。",
       },
     },
     {
-      target: "cost.views",
+      target: "projectPage.boxes",
       action: "next",
       view: "projects",
-      title: { th: "แท็บต้นทุนของโครงการ", en: "The project's Cost tab", jp: "案件のコストタブ" },
+      title: { th: "ชั่วโมงเทียบงบ", en: "Hours against budget", jp: "予算に対する時間" },
       body: {
-        th: "แถวบนสลับมุมมอง ภาพรวม ตามงาน ตามคน และซื้อของ สี่ช่องด้านล่างคือ Hardware และ Outsource (ขอซื้อแล้วเทียบงบ) man-day ที่ใช้จริง และที่คาดตอนจบเทียบงบ ถ้า Estimate ไม่มีชั่วโมงงาน ช่องของคนจะบอกว่า 'ไม่มีงบชั่วโมงใน Estimate' แทนการเทียบ กดช่องเพื่อไปมุมมองนั้น",
-        en: "The top row switches between Overview, By task, By person and Bought. The four figures below are Hardware and Outsource (requested against budget), man-days used and the forecast at completion against budget. When the Estimate has no labor hours, the people figures say No labor hours in the Estimate instead of a comparison. Press a figure to open its view.",
-        jp: "上段で「概要」「作業別」「人別」「購買」を切り替えます。その下の4つはハードウェアと外注（予算に対する依頼額）、実績人日、予算に対する完了時見込みです。見積に工数がない場合、人員の欄は比較の代わりに「見積に工数（時間）がありません」と表示します。押すとその表示に移ります。",
+        th: "ช่อง 'ชม.จริง / งบ' ในแถวบน และกล่อง 'ชั่วโมงตามสาขา' บอกชั่วโมงงานเทียบงบชั่วโมงจาก Estimate แยกตามสาขา (งบ แผน จริง) ทุกคนในโครงการเห็นตัวเลขชุดเดียวกัน",
+        en: "Hours against budget in the top row and the Hours by discipline box give the hours worked against the Estimate's hours budget, by discipline (budget, plan, actual). Everyone on the project sees the same figures.",
+        jp: "上段の「実績時間／予算」と「分野別の時間」ボックスは、見積の時間予算に対する作業時間を分野別（予算・計画・実績）に示します。案件のメンバー全員が同じ数字を見ます。",
       },
-      missing: {
-        th: "เปิดแท็บต้นทุนของโปรเจกต์ก่อน (Leader ขึ้นไป) หรือกด 'ถัดไป'",
-        en: "Open a project's Cost tab first (Leaders and above), or press Next.",
-        jp: "先に案件のコストタブを開く（リーダー以上）か、「次へ」を押します。",
-      },
+      missing: { th: "เปิดหน้าของโปรเจกต์ก่อน หรือกด 'ถัดไป'", en: "Open a project's page first, or press Next.", jp: "先に案件のページを開くか、「次へ」を押します。" },
     },
   ],
 };
@@ -2440,9 +2405,9 @@ const PROJECT_PLAN: Guide = {
       view: "projects",
       title: { th: "ชั่วโมงงานตามสาขา", en: "Hours by discipline", jp: "分野別の作業時間" },
       body: {
-        th: "คอลัมน์ ชม.แผน รับชั่วโมง (16) หรือ man-day (2 MD) ชม.จริง คือชั่วโมงที่ทีมยืนยันใน My Work และคงเหลือคือแผนลบจริง แถบนี้รวมตามสาขาเทียบชั่วโมงแรงงานใน Estimate งานแต่ละแถวนับเป็นสาขาที่ระบุไว้ในแถว ถ้าไม่ได้ระบุและอยู่ใต้หัวข้องานติดตั้งนับเป็นงานติดตั้ง ถ้าไม่ใช่นับตามแผนกของผู้ทำ (เหมือนภาพรวมและแท็บต้นทุน) งานที่บอกสาขาไม่ได้รวมอยู่ใน ยังไม่ระบุสาขา กดสาขาเพื่อดูเฉพาะงานของสาขานั้น ไม่มีจำนวนเงิน งานที่จ้างภายนอก เลือกผู้รับเหมาในช่อง ผู้ทำ (กลุ่ม จ้างภายนอก) ผู้ทำของเรายังอยู่เป็นผู้ดูแล แท่งเป็นสีม่วง และไม่นับรวมกับงบชั่วโมงของทีม ผูกใบขอซื้อ (PR) ของผู้รับเหมาได้จากเมนูของแถว ถ้ายังไม่มีจะขึ้นป้าย ยังไม่ขอซื้อ",
-        en: "The Plan h column takes hours (16) or man-days (2 MD); Actual h is what the team confirmed in My Work, and Left h is plan minus actual. This bar adds them up by discipline against the Estimate's labor hours; a row counts for the discipline typed on it, else Installation under an installation heading, else its member's department (as on the Overview and Cost tabs); what fits none is under No discipline. Press a discipline to see only its rows. No money is shown. For outsourced work, pick the supplier in the Member cell (Outsourced to); our member stays on the row to look after it, the bar turns purple, and its hours stay out of the team budget. Link the supplier's purchase request from the row menu; until then the row shows no PR.",
-        jp: "「計画 h」には時間（16）か人日（2 MD）を入力します。「実績 h」はチームがマイワークで確定した時間、「残り h」は計画から実績を引いた値です。この帯は分野ごとに見積の工数と比べます。行に入力した分野、なければ据付の見出しの下は据付、それ以外は担当者の部署で数えます（概要・コストタブと同じ）。どれにも当たらない行は「分野未設定」に入ります。分野を押すとその行だけ表示します。金額は表示しません。外注する作業は「担当」欄で外注先を選びます。社内の担当者は管理者として残り、バーは紫になり、時間はチームの予算に含めません。外注先の購買依頼は行メニューから紐付けます。未紐付けの行には「PR なし」と表示されます。",
+        th: "คอลัมน์ ชม.แผน รับชั่วโมง (16) หรือ man-day (2 MD) ชม.จริง คือชั่วโมงที่ทีมยืนยันใน My Work และคงเหลือคือแผนลบจริง แถบนี้รวมตามสาขาเทียบชั่วโมงแรงงานใน Estimate งานแต่ละแถวนับเป็นสาขาที่ระบุไว้ในแถว ถ้าไม่ได้ระบุและอยู่ใต้หัวข้องานติดตั้งนับเป็นงานติดตั้ง ถ้าไม่ใช่นับตามแผนกของผู้ทำ (เหมือนภาพรวม) งานที่บอกสาขาไม่ได้รวมอยู่ใน ยังไม่ระบุสาขา กดสาขาเพื่อดูเฉพาะงานของสาขานั้น ไม่มีจำนวนเงิน งานที่จ้างภายนอก เลือกผู้รับเหมาในช่อง ผู้ทำ (กลุ่ม จ้างภายนอก) ผู้ทำของเรายังอยู่เป็นผู้ดูแล แท่งเป็นสีม่วง และไม่นับรวมกับงบชั่วโมงของทีม ผูกใบขอซื้อ (PR) ของผู้รับเหมาได้จากเมนูของแถว ถ้ายังไม่มีจะขึ้นป้าย ยังไม่ขอซื้อ",
+        en: "The Plan h column takes hours (16) or man-days (2 MD); Actual h is what the team confirmed in My Work, and Left h is plan minus actual. This bar adds them up by discipline against the Estimate's labor hours; a row counts for the discipline typed on it, else Installation under an installation heading, else its member's department (as on the Overview); what fits none is under No discipline. Press a discipline to see only its rows. No money is shown. For outsourced work, pick the supplier in the Member cell (Outsourced to); our member stays on the row to look after it, the bar turns purple, and its hours stay out of the team budget. Link the supplier's purchase request from the row menu; until then the row shows no PR.",
+        jp: "「計画 h」には時間（16）か人日（2 MD）を入力します。「実績 h」はチームがマイワークで確定した時間、「残り h」は計画から実績を引いた値です。この帯は分野ごとに見積の工数と比べます。行に入力した分野、なければ据付の見出しの下は据付、それ以外は担当者の部署で数えます（概要と同じ）。どれにも当たらない行は「分野未設定」に入ります。分野を押すとその行だけ表示します。金額は表示しません。外注する作業は「担当」欄で外注先を選びます。社内の担当者は管理者として残り、バーは紫になり、時間はチームの予算に含めません。外注先の購買依頼は行メニューから紐付けます。未紐付けの行には「PR なし」と表示されます。",
       },
       missing: { th: "เปิด 'แผนงาน' ก่อน หรือกด 'ถัดไป'", en: "Open the Plan sheet first, or press Next.", jp: "先に「計画表」を開くか、「次へ」を押します。" },
     },
