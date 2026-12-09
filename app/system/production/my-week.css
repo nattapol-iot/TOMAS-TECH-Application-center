@@ -592,6 +592,10 @@
     border-top: 3px solid transparent;
     border-bottom: 0;
   }
+  /* The phone's bottom tab bar marks the pick with a top border, not the sliding underline. */
+  .my-work-pg > .tabs > .tabs-ink {
+    display: none;
+  }
   .my-work-pg > .tabs .tab.active {
     border-top-color: var(--primary, #1a56db);
     background: var(--primary-50, #eef4fc);
