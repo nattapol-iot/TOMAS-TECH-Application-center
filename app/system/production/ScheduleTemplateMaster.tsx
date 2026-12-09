@@ -226,6 +226,7 @@ function TemplateEditor({ template, onClose, onSaved }: { template: ScheduleTemp
             <LocalizedText text={"Cancel"} />
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             disabled={busy || !name.trim() || incomplete > 0 || rows.length === 0}

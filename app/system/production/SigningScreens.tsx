@@ -239,7 +239,7 @@ function ReasonPrompt({
           <button className="btn ghost" type="button" onClick={onClose} disabled={busy}>
             <LocalizedText text={"Cancel"} />
           </button>
-          <button className="btn primary" type="button" disabled={busy || !reason.trim()} onClick={() => onConfirm(reason.trim())}>
+          <button aria-busy={busy} className="btn primary" type="button" disabled={busy || !reason.trim()} onClick={() => onConfirm(reason.trim())}>
             <Icon name="check" />
             {busy ? <LocalizedText text={"Saving…"} /> : confirmLabel}
           </button>
@@ -1486,7 +1486,7 @@ function DelegatePrompt({ bootstrap, busy, onClose, onConfirm }: { bootstrap: Bo
           <button className="btn ghost" type="button" onClick={onClose} disabled={busy}>
             <LocalizedText text={"Cancel"} />
           </button>
-          <button className="btn primary" type="button" disabled={busy || !toUserId || !reason.trim()} onClick={() => onConfirm(toUserId, reason.trim())}>
+          <button aria-busy={busy} className="btn primary" type="button" disabled={busy || !toUserId || !reason.trim()} onClick={() => onConfirm(toUserId, reason.trim())}>
             <Icon name="check" />
             {busy ? <LocalizedText text={"Saving…"} /> : "Delegate"}
           </button>
@@ -2283,6 +2283,7 @@ function MySignatureModal({ onClose, onSaved }: { onClose: () => void; onSaved: 
             <LocalizedText text={"Cancel"} />
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             disabled={busy}
@@ -2891,6 +2892,7 @@ function StampArtworkModal({ stamp, onClose, onSaved }: { stamp: CompanyStampSum
             <LocalizedText text={"Cancel"} />
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             disabled={busy || !image}
@@ -2964,6 +2966,7 @@ function CreateStampModal({ onClose, onCreated }: { onClose: () => void; onCreat
             <LocalizedText text={"Cancel"} />
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             onClick={() => {
@@ -3087,6 +3090,7 @@ function GrantAuthorityModal({ bootstrap, stamp, onClose, onGranted }: { bootstr
             <LocalizedText text={"Cancel"} />
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             disabled={busy || (holderKind === "USER" && !holderId)}

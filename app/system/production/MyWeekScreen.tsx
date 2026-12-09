@@ -559,7 +559,7 @@ function BlockEditor({ draft: initial, data, onClose, onSaved }: { draft: Draft;
           <button className="btn ghost" type="button" disabled={busy} onClick={onClose}>
             {t("Cancel")}
           </button>
-          <button className="btn primary" type="button" data-guide="myweek.save" disabled={!canSave} onClick={() => void save()}>
+          <button aria-busy={busy} className="btn primary" type="button" data-guide="myweek.save" disabled={!canSave} onClick={() => void save()}>
             <Icon name="check" />
             {t(busy ? "Saving…" : "Save")}
           </button>
@@ -683,7 +683,7 @@ function MeetingDialog({ meeting, data, onClose, onSaved }: { meeting: WeekMeeti
           <button className="btn ghost" type="button" disabled={busy} onClick={onClose}>
             {t("Cancel")}
           </button>
-          <button className="btn primary" type="button" data-guide="myweek.tieSave" disabled={busy || workKey === (meeting.linkedWorkKey ?? "")} onClick={() => void save()}>
+          <button aria-busy={busy} className="btn primary" type="button" data-guide="myweek.tieSave" disabled={busy || workKey === (meeting.linkedWorkKey ?? "")} onClick={() => void save()}>
             <Icon name="check" />
             {t(busy ? "Saving…" : "Save")}
           </button>

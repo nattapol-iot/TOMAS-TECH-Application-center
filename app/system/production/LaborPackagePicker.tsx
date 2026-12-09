@@ -179,6 +179,7 @@ export function SaveLaborPackageModal({
             <LocalizedText text={"Cancel"} />
           </button>
           <button
+            aria-busy={saving}
             className="btn primary"
             type="button"
             disabled={!valid || busy || saving}

@@ -627,7 +627,7 @@ function CommentPrompt({
           <button className="btn ghost" type="button" onClick={onClose} disabled={busy}>
             <LocalizedText text={"Cancel"} />
           </button>
-          <button className="btn primary" type="button" onClick={() => onConfirm(comment.trim())} disabled={busy || (requireComment && !comment.trim())}>
+          <button aria-busy={busy} className="btn primary" type="button" onClick={() => onConfirm(comment.trim())} disabled={busy || (requireComment && !comment.trim())}>
             <Icon name="check" />
             {busy ? <LocalizedText text={"Saving…"} /> : confirmLabel}
           </button>
@@ -4526,6 +4526,7 @@ function ReleaseQuarantineModal({ item, onClose, onReleased }: { item: Quarantin
             <LocalizedText text={"Cancel"} />
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             disabled={busy || amount <= 0 || amount > Number(item.quarantineQuantity) || !reason.trim()}

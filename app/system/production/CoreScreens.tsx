@@ -853,7 +853,7 @@ function CloseProjectModal({ project, busy, onClose, onConfirm }: { project: Pro
           <button className="btn ghost" type="button" onClick={onClose}>
             <LocalizedText text={"Cancel"} />
           </button>
-          <button className="btn primary" type="button" disabled={busy || !date || tooEarly} onClick={() => onConfirm(date)}>
+          <button aria-busy={busy} className="btn primary" type="button" disabled={busy || !date || tooEarly} onClick={() => onConfirm(date)}>
             <Icon name="check" />
             {busy ? t("Saving…") : t("Portfolio.closeConfirm")}
           </button>
@@ -2576,6 +2576,7 @@ function EditProjectModal({
             <LocalizedText text={"Cancel"} />
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             data-guide="project.editSave"
@@ -3152,6 +3153,7 @@ function ProjectDocumentsModal({
                 <LocalizedText text={"Cancel"} />
               </button>
               <button
+                aria-busy={withdrawBusy}
                 className="btn danger"
                 type="button"
                 disabled={withdrawBusy || !withdrawReason.trim()}
@@ -3775,6 +3777,7 @@ export function CreateProjectModal({
             <LocalizedText text={"Cancel"} />
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             data-guide="project.save"
@@ -4376,7 +4379,7 @@ function SupplierEditModal({
           >
             {uiText("Cancel")}
           </button>
-          <button className="btn primary" type="submit" form="supplier-edit-form" disabled={busy}>
+          <button aria-busy={busy} className="btn primary" type="submit" form="supplier-edit-form" disabled={busy}>
             {busy ? uiText("Saving…") : uiText("Save")}
           </button>
         </>
@@ -4519,7 +4522,7 @@ function SupplierCreateForm({ notify, refreshBootstrap, onClose }: Pick<CommonPr
           >
             {localizeCopy("Cancel")}
           </button>
-          <button className="btn primary" type="submit" form="supplier-create-form" disabled={busy}>
+          <button aria-busy={busy} className="btn primary" type="submit" form="supplier-create-form" disabled={busy}>
             {localizeCopy(busy ? "Saving…" : "Save")}
           </button>
         </>
@@ -4883,7 +4886,7 @@ function InventoryItemCreateForm({ bootstrap, notify, refreshBootstrap }: Pick<C
           </label>
         </div>
         <div className="row" style={{ justifyContent: "flex-end", marginTop: 14 }}>
-          <button className="btn primary" type="submit" disabled={busy}>
+          <button aria-busy={busy} className="btn primary" type="submit" disabled={busy}>
             <Icon name="check" />
             {busy ? <LocalizedText text={"Saving…"} /> : "Create inventory item"}
           </button>
@@ -5471,7 +5474,7 @@ function EmployeeModal({
           >
             {t("Cancel")}
           </button>
-          <button className="btn primary" type="submit" form="employee-master-form" disabled={busy}>
+          <button aria-busy={busy} className="btn primary" type="submit" form="employee-master-form" disabled={busy}>
             <Icon name="check" />
             {busy ? t("Saving…") : t("Save")}
           </button>
@@ -5778,6 +5781,7 @@ function UserRoleModal({
             {t("Cancel")}
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             data-guide="role.save"
@@ -5857,6 +5861,7 @@ function UserRoleModal({
           </Field>
         </div>
         <button
+          aria-busy={Boolean(extraBusy) && extraBusy === extraCode}
           className="btn default"
           type="button"
           data-guide="role.grant"

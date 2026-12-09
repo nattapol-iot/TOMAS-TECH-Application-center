@@ -158,6 +158,7 @@ function ManHourBudgetModal({ projectId, data, onClose, onSaved }: { projectId: 
             {t("Cancel")}
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             data-guide="plan.manhoursSave"

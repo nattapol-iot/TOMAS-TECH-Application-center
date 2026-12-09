@@ -852,7 +852,7 @@ function TaskDialog({
             <button className="btn default" type="button" disabled={busy} onClick={() => (task ? setMode("view") : onClose())}>
               <LocalizedText text={"Cancelled"} />
             </button>
-            <button className="btn primary" type="submit" disabled={busy || previewBusy || !impact || !!previewError}>
+            <button aria-busy={busy} className="btn primary" type="submit" disabled={busy || previewBusy || !impact || !!previewError}>
               {busy ? <LocalizedText text={"Saving…"} /> : <LocalizedText text={"ส่งขออนุมัติ"} />}
             </button>
           </div>

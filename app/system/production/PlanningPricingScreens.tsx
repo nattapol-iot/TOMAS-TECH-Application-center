@@ -799,6 +799,7 @@ function ProgressModal({
             <LocalizedText text={"Cancel"} />
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             onClick={() => {
@@ -3315,6 +3316,7 @@ function EditScheduleTaskModal({
             <LocalizedText text={"Cancel"} />
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             disabled={busy || !name.trim() || (!datesLocked && (!startReady(start) || planDays < 1)) || planManDays < 0 || (isPhase && !customerPeriodReady(customer))}
@@ -3501,6 +3503,7 @@ function BaselineModal({ schedule, onClose, onCreated, onConflict }: { schedule:
             <LocalizedText text={"Cancel"} />
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             onClick={() => {
@@ -3595,6 +3598,7 @@ function ScheduleDayRequestAnswerModal({
             <LocalizedText text={"Cancel"} />
           </button>
           <button
+            aria-busy={busy}
             className={answer === "Accepted" ? "btn success" : "btn danger"}
             type="button"
             disabled={busy || !task || !note.trim()}

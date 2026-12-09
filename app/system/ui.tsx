@@ -1188,16 +1188,42 @@ export function BarChart({ data, unit = "", height = 168 }: { data: { label: str
    Toast
    -------------------------------------------------------------------------- */
 
-export function Toast({ message, onDone }: { message: string; onDone: () => void }) {
+/** How long a toast stays; its timer bar (globals.css .toast::after) runs for the same time. */
+const TOAST_MS = 3200;
+const TOAST_EXIT_MS = 200;
+
+/**
+ * A short confirmation at the foot of the screen. A bar shows how long it stays, and it slides away
+ * before it unmounts (motion phase 3). `action` adds one button such as Undo; using it closes the toast.
+ */
+export function Toast({ message, onDone, action }: { message: string; onDone: () => void; action?: { label: string; onClick: () => void } }) {
   const t = useT();
+  const [leaving, setLeaving] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(onDone, 3200);
-    return () => clearTimeout(timer);
+    const less = prefersLessMotion();
+    const exit = setTimeout(() => setLeaving(true), less ? TOAST_MS : TOAST_MS - TOAST_EXIT_MS);
+    const done = setTimeout(onDone, TOAST_MS);
+    return () => {
+      clearTimeout(exit);
+      clearTimeout(done);
+    };
   }, [message, onDone]);
   return (
-    <div className="toast" role="status">
+    <div className={leaving ? "toast is-leaving" : "toast"} role="status" style={{ "--toast-ms": `${TOAST_MS}ms` } as React.CSSProperties}>
       <Icon name="checkCircle" />
       {t(message)}
+      {action ? (
+        <button
+          type="button"
+          className="toast-action"
+          onClick={() => {
+            action.onClick();
+            onDone();
+          }}
+        >
+          {t(action.label)}
+        </button>
+      ) : null}
     </div>
   );
 }

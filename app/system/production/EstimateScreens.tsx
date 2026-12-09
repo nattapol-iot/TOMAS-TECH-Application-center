@@ -5186,6 +5186,7 @@ function SaveModuleTemplateModal({
             <LocalizedText text={"Cancel"} />
           </button>
           <button
+            aria-busy={saving}
             className="btn primary"
             type="button"
             disabled={!valid || busy || saving}
@@ -6675,6 +6676,7 @@ function OtherCostEditor({
             <LocalizedText text={"Cancel"} />
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             disabled={busy || !valid}
@@ -6881,6 +6883,7 @@ function AssignmentEditor({
             <LocalizedText text={"Cancel"} />
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             disabled={busy || !valid}

@@ -5015,6 +5015,119 @@ body.fullscreen-overlay-open {
   }
 }
 
+/* Motion phase 3 (2026-12-09) — an answer to every click.
+   A button saving its work (aria-busy, set where the label turns "Saving…")
+   shows a small turning ring before its words. */
+.btn[aria-busy="true"]::before {
+  content: "";
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  opacity: 0.8;
+  animation: spinner-turn 700ms linear infinite;
+}
+.btn[aria-busy="true"] {
+  cursor: progress;
+}
+
+/* A menu count that changes bumps once (the badge is keyed by its count). */
+@keyframes badge-bump {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  55% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+}
+
+/* A field left wrong after the person has touched it, or one a form marked
+   aria-invalid, turns red and gives one small shake. The Pegasus forms shake
+   their own bubble (form-bubbles.ts), so they keep only the colour. */
+@keyframes field-shake {
+  25% {
+    transform: translateX(3px);
+  }
+  55% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+.field :is(input, select, textarea):user-invalid,
+.field :is(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--red);
+}
+
+/* The toast's timer bar, and its exit. */
+@keyframes toast-timer {
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes toast-out {
+  to {
+    translate: 0 8px;
+    opacity: 0;
+  }
+}
+.toast {
+  overflow: hidden;
+}
+.toast::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgb(255 255 255 / 0.45);
+  transform-origin: left;
+}
+.toast-action {
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: #93c5fd;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.toast-action:hover {
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nav-item em {
+    animation: badge-bump 360ms var(--ease-out);
+  }
+  .field :is(input, select, textarea):user-invalid,
+  .field :is(input, select, textarea)[aria-invalid="true"] {
+    animation: field-shake 320ms var(--ease-in-out);
+  }
+  .pg-skin .field :is(input, select, textarea):user-invalid,
+  .pg-skin .field :is(input, select, textarea)[aria-invalid="true"] {
+    animation: none;
+  }
+  .toast::after {
+    animation: toast-timer var(--toast-ms, 3200ms) linear forwards;
+  }
+  .toast.is-leaving {
+    animation: toast-out var(--motion-base) var(--ease-in) forwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn[aria-busy="true"]::before {
+    animation-duration: 2400ms;
+  }
+}
+
 /* One rule for people who ask the system for less motion: transitions finish
    at once and the entrances above are skipped. Spinners keep their own slower
    rule (.spinner), so loading still shows. */

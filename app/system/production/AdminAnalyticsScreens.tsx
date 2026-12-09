@@ -713,7 +713,7 @@ function CustomerContactsModal({
             <button className="btn default" type="button" disabled={busy} onClick={closeForm}>
               <LocalizedText text={"Cancel"} />
             </button>
-            <button className="btn primary" type="submit" disabled={busy || !resolvedName}>
+            <button aria-busy={busy} className="btn primary" type="submit" disabled={busy || !resolvedName}>
               <LocalizedText text={busy ? "Saving…" : "Save"} />
             </button>
           </div>
@@ -1015,7 +1015,7 @@ export function CustomerModal({ customer, onClose, onSaved }: { customer: Bootst
             <button className="btn ghost" type="button" onClick={onClose}>
               <LocalizedText text={"Cancel"} />
             </button>
-            <button className="btn primary" type="submit" disabled={busy || !companyName}>
+            <button aria-busy={busy} className="btn primary" type="submit" disabled={busy || !companyName}>
               <Icon name="check" />
               {busy ? <LocalizedText text={"Saving…"} /> : <LocalizedText text={customer ? "Save changes" : "Create customer"} />}
             </button>
@@ -1736,7 +1736,7 @@ function CreateRateModal({ team, onClose, onCreated }: { team: BootstrapData["te
             <button className="btn ghost" type="button" onClick={onClose}>
               <LocalizedText text={"Cancel"} />
             </button>
-            <button className="btn primary" type="submit" disabled={busy}>
+            <button aria-busy={busy} className="btn primary" type="submit" disabled={busy}>
               <Icon name="check" />
               {busy ? <LocalizedText text={"Saving…"} /> : "Create rate"}
             </button>
@@ -2089,6 +2089,7 @@ function StorageCheckPanel({ canWrite, notify }: { canWrite: boolean; notify: (m
             {uiText(busy ? "Settings.testing" : "Settings.testServer")}
           </button>
           <button
+            aria-busy={saving}
             className="btn primary"
             type="button"
             disabled={!canWrite || saving || busy}
