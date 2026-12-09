@@ -147,7 +147,7 @@ test("the PR sheet's lines are an ERP grid: fixed columns, controls filling thei
   // Twelve columns; only the description (0) takes what is left, so the table never grows past its frame on its own.
   assert.match(
     editor,
-    /<colgroup>\s*\{\[84, 120, 130, 0, \.\.\.\(qtRequired \? \[145\] : \[\]\), 84, 160, 130, 92, 54, 104, 110, \.\.\.\(showForm \? \[110, 110, 150, 140, 150\] : \[\]\), 110, 128\]\.map/,
+    /<colgroup>\s*\{\[84, 120, 130, 0, \.\.\.\(qtRequired \? \[165\] : \[\]\), 84, 160, 130, 92, 54, 104, 110, \.\.\.\(showForm \? \[110, 110, 150, 140, 150\] : \[\]\), 110, 128\]\.map/,
   );
   assert.ok(skin.includes(".pg-skin .pr-plan-table { table-layout: fixed; min-width: 1326px; border-collapse: collapse; }"));
   // The Supplier column (2026-12-09) adds 160px in the sheet's own file, outranking the shared skin.

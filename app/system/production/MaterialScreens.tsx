@@ -210,6 +210,7 @@ type PurchaseRequisitionDetail = {
     sectionCode?: string | null;
     erp?: LineErpView;
     quotationLineIds?: number[];
+    noQuotation?: boolean;
     /** What the PR-Form says of the line (migration 115), and the line of this request it is a part of. */
     material?: string | null;
     treatment?: string | null;
@@ -2420,6 +2421,10 @@ function PrDetailModal({
                             {line.quotationLineIds?.length ? (
                               <small className="muted">
                                 {t("PRQT.linked")} {line.quotationLineIds.length}
+                              </small>
+                            ) : line.noQuotation ? (
+                              <small className="muted" title={t("PRQT.noneTitle")}>
+                                {t("PRQT.none")}
                               </small>
                             ) : null}
                             {line.remark ? <small className="muted">{line.remark}</small> : null}

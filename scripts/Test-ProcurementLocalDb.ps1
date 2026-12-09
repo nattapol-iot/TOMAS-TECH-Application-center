@@ -156,14 +156,15 @@ try {
     Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-Q', $disciplineCheck)
 
     # Run newer migrations only after the rollback checks, which refuse to remove older schema under newer changes.
+    # Up to 142 first: its rollback refuses while anything newer is applied, and 143 has no rollback of its own.
     $remainingMigrations = Get-ChildItem -LiteralPath (Join-Path $repoRoot 'database/migrations') -File |
-        Where-Object { $_.Name -match '^\d{3}_[A-Za-z0-9_]+\.sql$' -and [int]$_.Name.Substring(0, 3) -gt 116 } |
+        Where-Object { $_.Name -match '^\d{3}_[A-Za-z0-9_]+\.sql$' -and [int]$_.Name.Substring(0, 3) -gt 116 -and [int]$_.Name.Substring(0, 3) -le 142 } |
         Sort-Object Name
     foreach ($remainingMigration in $remainingMigrations) { Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-i', $remainingMigration.FullName) }
     $quotationMigration = Join-Path $repoRoot 'database/migrations/141_pr_quotation_line_links.sql'
     Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-i', $quotationMigration)
     # 142 keeps the ERP PR each line of a request sent by supplier went on. Applied again, rolled back on a line that carries one
-    # (twice: the second changes nothing), then applied once more for the API checks below.
+    # (twice: the second changes nothing), then applied once more.
     $groupMigration = Join-Path $repoRoot 'database/migrations/142_pr_line_erp_group.sql'
     $groupRollback = Join-Path $repoRoot 'database/rollback/142_pr_line_erp_group.rollback.sql'
     $groupCheck = "IF COL_LENGTH(N'dbo.mat_pr_lines',N'erp_group_ref') IS NULL OR NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name=N'IX_mat_pr_lines_erp_group_ref') OR DATABASE_PRINCIPAL_ID(N'iot_team_app_role') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sys.database_permissions p WHERE p.major_id=OBJECT_ID(N'dbo.mat_pr_lines') AND p.minor_id=COLUMNPROPERTY(OBJECT_ID(N'dbo.mat_pr_lines'),N'erp_group_ref','ColumnId') AND p.permission_name=N'UPDATE' AND p.grantee_principal_id=DATABASE_PRINCIPAL_ID(N'iot_team_app_role')) OR NOT EXISTS (SELECT 1 FROM dbo.schema_versions WHERE version=142) THROW 51999, 'Migration 142 is missing part of its change.', 1;"
@@ -175,6 +176,23 @@ try {
     Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-i', $groupRollback)
     Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-i', $groupMigration)
     Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-Q', $groupCheck)
+    $newerMigrations = Get-ChildItem -LiteralPath (Join-Path $repoRoot 'database/migrations') -File |
+        Where-Object { $_.Name -match '^\d{3}_[A-Za-z0-9_]+\.sql$' -and [int]$_.Name.Substring(0, 3) -gt 142 } |
+        Sort-Object Name
+    foreach ($newerMigration in $newerMigrations) { Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-i', $newerMigration.FullName) }
+    # 144 marks a line that has no QT yet. Applied again, rolled back on a marked line (twice: the second changes nothing), then
+    # applied once more for the API checks below.
+    $noQtMigration = Join-Path $repoRoot 'database/migrations/144_pr_line_no_quotation.sql'
+    $noQtRollback = Join-Path $repoRoot 'database/rollback/144_pr_line_no_quotation.rollback.sql'
+    $noQtCheck = "IF COLUMNPROPERTY(OBJECT_ID(N'dbo.mat_pr_lines'),N'no_quotation','AllowsNull')<>0 OR OBJECT_ID(N'dbo.DF_mat_pr_lines_no_quotation',N'D') IS NULL OR EXISTS (SELECT 1 FROM dbo.mat_pr_lines WHERE no_quotation IS NULL) OR NOT EXISTS (SELECT 1 FROM dbo.schema_versions WHERE version=144) THROW 51999, 'Migration 144 is missing part of its change.', 1;"
+    Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-i', $noQtMigration)
+    Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-Q', $noQtCheck)
+    Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-Q', "UPDATE TOP(1) dbo.mat_pr_lines SET no_quotation=1;")
+    Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-i', $noQtRollback)
+    Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-Q', "IF COL_LENGTH(N'dbo.mat_pr_lines',N'no_quotation') IS NOT NULL OR OBJECT_ID(N'dbo.DF_mat_pr_lines_no_quotation',N'D') IS NOT NULL OR EXISTS (SELECT 1 FROM dbo.schema_versions WHERE version=144) OR (SELECT COUNT(*) FROM dbo.mat_pr_lines)=0 THROW 51999, 'The rollback of 144 left something behind, or took lines with it.', 1;")
+    Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-i', $noQtRollback)
+    Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-i', $noQtMigration)
+    Invoke-TestSql -SqlArguments @('-d', $upgradeDatabase, '-Q', $noQtCheck)
 
     Write-Output 'Checking the PR API on the upgraded database.'
     $env:PROCUREMENT_TEST_SERVER = $serverName
@@ -183,13 +201,14 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Procurement API / SQL integration failed.' }
 
     $freshRunner = Get-Content -LiteralPath 'database/scripts/020_deploy_fresh_database.sql' -Raw
-    if ($freshRunner -match '141_pr_quotation_line_links\.sql' -and $freshRunner -match '142_pr_line_erp_group\.sql') {
+    if ($freshRunner -match '141_pr_quotation_line_links\.sql' -and $freshRunner -match '142_pr_line_erp_group\.sql' -and $freshRunner -match '144_pr_line_no_quotation\.sql') {
         Write-Output 'Checking full fresh deployment with the PR quotation links and the ERP PR of each line.'
         Invoke-TestSql -SqlArguments @('-i', 'database/scripts/020_deploy_fresh_database.sql', '-v', "DatabaseName=$freshDatabase")
         Invoke-TestSql -SqlArguments @('-d', $freshDatabase, '-Q', "IF COL_LENGTH(N'dbo.mat_pr_lines',N'line_type') IS NULL OR COLUMNPROPERTY(OBJECT_ID(N'dbo.mat_pr_lines'),N'supplier_id','AllowsNull')<>1 OR OBJECT_ID(N'dbo.CK_mat_pr_lines_line_type',N'C') IS NULL OR OBJECT_ID(N'dbo.FK_mat_po_lines_pr_line',N'F') IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.schema_versions WHERE version=74) OR COL_LENGTH(N'dbo.mat_prs',N'erp_pr_no') IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.schema_versions WHERE version=90) OR NOT EXISTS (SELECT 1 FROM dbo.schema_versions WHERE version=141) OR COL_LENGTH(N'dbo.mat_pr_lines',N'quotation_line_ids_json') IS NULL THROW 51999, 'Fresh deployment is missing PR columns, keys or version.', 1;")
         Invoke-TestSql -SqlArguments @('-d', $freshDatabase, '-Q', "IF COL_LENGTH(N'dbo.mat_pr_lines',N'erp_group_ref') IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.schema_versions WHERE version=142) THROW 51999, 'A fresh deployment is missing migration 142.', 1;")
+        Invoke-TestSql -SqlArguments @('-d', $freshDatabase, '-Q', "IF COL_LENGTH(N'dbo.mat_pr_lines',N'no_quotation') IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.schema_versions WHERE version=144) THROW 51999, 'A fresh deployment is missing migration 144.', 1;")
     }
-    else { throw '020_deploy_fresh_database.sql does not run 141 and 142.' }
+    else { throw '020_deploy_fresh_database.sql does not run 141, 142 and 144.' }
     Write-Output 'PASS: private LocalDB upgrade with legacy PRs, repeat application, backfill, keys, line kinds, the ERP link and the PR API.'
 }
 finally {

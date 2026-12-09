@@ -33,6 +33,8 @@ export type PrDraftRow = {
   unitPrice: number;
   remark: string;
   quotationLineIds?: number[];
+  /** The requester said the line is on no customer quotation yet (owner 2026-12-09): it then goes to the project's Purchase list. */
+  noQuotation?: boolean;
   /**
    * Who the line is bought from, when the requester knows (owner 2026-12-09): a supplier of the list (`supplierId`), or text typed or
    * imported that is matched to one by name or code. With a supplier the ERP knows, the line goes on that supplier's ERP PR; without
@@ -141,6 +143,7 @@ export type PrSavedLine = {
   attachmentUrl?: string | null;
   parentLineId?: number | null;
   quotationLineIds?: number[];
+  noQuotation?: boolean;
   supplierId?: number | null;
   supplierName?: string | null;
 };
@@ -168,6 +171,7 @@ export function draftFromPr(saved: PrSavedLine[], lines: PrBomLine[]): PrDraftRo
     quantityPerSet: line.quantityPerSet ?? null,
     needBy: line.needBy ?? "",
     quotationLineIds: line.quotationLineIds,
+    ...(line.noQuotation ? { noQuotation: true } : {}),
     attachmentUrl: line.attachmentUrl ?? "",
     parentKey: line.parentLineId ? `pr-${line.parentLineId}` : null,
     ...(line.supplierId ? { supplierId: line.supplierId, supplierName: line.supplierName ?? "" } : {}),
@@ -288,7 +292,8 @@ export function payloadLines(rows: PrDraftRow[]) {
   return ticked.map((row, index) => {
     const parent = row.parentKey ? place.get(row.parentKey) : undefined;
     const form = {
-      ...(row.quotationLineIds !== undefined ? { quotationLineIds: row.quotationLineIds } : {}),
+      // "No QT yet" stands for the links (the server reads one or the other).
+      ...(row.noQuotation ? { noQuotation: true } : row.quotationLineIds !== undefined ? { quotationLineIds: row.quotationLineIds } : {}),
       material: row.material?.trim() || undefined,
       treatment: row.treatment?.trim() || undefined,
       detail: row.detail?.trim() || undefined,

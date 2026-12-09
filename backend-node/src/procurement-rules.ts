@@ -62,6 +62,7 @@ export type PrLineInput = {
   remark: string | null;
   form?: PrLineForm;
   quotationLineIds?: number[];
+  noQuotation?: boolean;
 };
 export type BomLineForRequest = {
   id: number;
@@ -95,6 +96,7 @@ export type PlannedPrLine = {
   remark: string | null;
   form?: PrLineForm;
   quotationLineIds?: number[];
+  noQuotation?: boolean;
 };
 
 /**
@@ -266,6 +268,7 @@ export function planPrLines(inputs: PrLineInput[], bomLines: Map<number, BomLine
       quantity: input.quantity,
       form: input.form ?? NO_LINE_FORM,
       ...(input.quotationLineIds ? { quotationLineIds: input.quotationLineIds } : {}),
+      ...(input.noQuotation ? { noQuotation: true } : {}),
     };
     if (input.lineType === "Unplanned") {
       if (input.bomLineId !== null) fail(400, "validation_failed", index, "an unplanned item has no BOM line.");
