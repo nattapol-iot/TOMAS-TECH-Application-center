@@ -226,3 +226,17 @@ export function rowMenuPlacement(
   }
   return { top: null, bottom: viewport.height - anchor.top + gap, left, right, maxHeight: menuHeight <= above ? null : Math.max(0, above) };
 }
+
+/**
+ * How late a project is on the timeline (owner 2026-12-09, "เลย N วัน"): the customer's date, or the plan's finish
+ * when there is none, has passed and the work is not done. On hold and completed projects are never late.
+ */
+export function projectLate(
+  item: { targetDelivery?: string | null; planFinish?: string | null; progress?: number | string | null; health?: string | null },
+  today: string,
+): { from: string; days: number } | null {
+  const due = item.targetDelivery || item.planFinish;
+  if (!due || Math.round(Number(item.progress) || 0) >= 100 || item.health === "On Hold" || item.health === "Completed") return null;
+  const days = Math.round((Date.parse(`${today.slice(0, 10)}T00:00:00Z`) - Date.parse(`${due.slice(0, 10)}T00:00:00Z`)) / 86_400_000);
+  return days > 0 ? { from: due.slice(0, 10), days } : null;
+}

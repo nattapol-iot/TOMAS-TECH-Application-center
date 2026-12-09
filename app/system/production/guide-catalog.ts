@@ -4944,11 +4944,11 @@ const PROJECT_OVERVIEW: Guide = {
       target: "project.summary",
       action: "next",
       view: "projects",
-      title: { th: "แถบสรุปสุขภาพโครงการ", en: "The health summary bar", jp: "健全性のサマリーバー" },
+      title: { th: "แถวสรุปสถานะโครงการ", en: "The status chips", jp: "状態のチップ" },
       body: {
-        th: "ช่องแรกคือโครงการที่ยังเปิดอยู่ทั้งหมด ถัดไปคือ ล่าช้า เสี่ยง ยังไม่มีแผน และตามแผน กดช่องไหนรายการด้านล่างจะแสดงเฉพาะกลุ่มนั้น กดซ้ำเพื่อดูทั้งหมด ชิปใต้แถบคือเรื่องที่ต้องดูแล",
-        en: "The first cell is every open project, then Delayed, At Risk, No plan and On Track. Press a cell to list only those projects, and press it again to see them all. The chips under the bar are the things that need attention.",
-        jp: "最初のセルは進行中のすべての案件、続いて遅延・リスク・計画なし・順調です。セルを押すとその案件だけを一覧表示し、もう一度押すとすべて表示します。バーの下のチップは要対応の事項です。",
+        th: "ชิปแรกคือโครงการที่ยังเปิดอยู่ทั้งหมด ถัดไปคือ ล่าช้า เสี่ยงล่าช้า ยังไม่มีแผน และตามแผน พร้อมจำนวน กดชิปไหนรายการหรือไทม์ไลน์ด้านล่างจะแสดงเฉพาะกลุ่มนั้น กดซ้ำเพื่อดูทั้งหมด ปุ่ม 'โครงการที่ต้องติดตาม' ข้างกันรวมเรื่องที่ต้องดูแลไว้ในเมนูเดียว ตัวเลขแดงบอกว่ามีกี่เรื่อง และตัวกรอง PM ทีม สถานะ อยู่ทางขวาในแถวเดียวกัน",
+        en: "The first chip is every open project, then Delayed, At risk, No plan and On track with their counts. Press a chip to show only those projects in the list or the timeline, and press it again to see them all. The Projects that need attention button beside them holds the follow-up checks in one menu, its red number saying how many have projects in them; the PM, team and stage filters are on the right of the same line.",
+        jp: "最初のチップは進行中のすべての案件、続いて遅延・リスク・計画なし・順調とその件数です。チップを押すと一覧やタイムラインにその案件だけを表示し、もう一度押すとすべて表示します。隣の「注意が必要なプロジェクト」ボタンは要フォローの項目を1つのメニューにまとめ、赤い数字は該当のある項目数です。PM・チーム・ステータスの絞り込みは同じ行の右側にあります。",
       },
     },
     {
@@ -4963,14 +4963,14 @@ const PROJECT_OVERVIEW: Guide = {
       },
     },
     {
-      target: "project.oneLine",
+      target: "project.colorBy",
       action: "next",
       view: "projects",
-      title: { th: "ไทม์ไลน์: หัวข้อของแต่ละโปรเจกต์ในเส้นเดียว", en: "Timeline: each project's phases on one line", jp: "タイムライン：各案件のフェーズを1行で" },
+      title: { th: "ไทม์ไลน์: หนึ่งบรรทัดต่อโครงการ", en: "Timeline: one line per project", jp: "タイムライン：1案件1行" },
       body: {
-        th: "ในมุมมองไทม์ไลน์ แต่ละแถวคือหนึ่งโปรเจกต์ ด้านซ้ายบอกลูกค้า · เลขโปรเจกต์ ชื่อ ช่วงวัน สถานะ และ PM แถบด้านขวาคือหัวข้อหลักของแผน สีตามประเภทงาน (ออกแบบสีคราม ผลิต/สั่งซื้อสีม่วง ซอฟต์แวร์สีชมพู ทดสอบภายในสีแดง ติดตั้งสีเขียว สอนใช้สีเหลืองอำพัน ลูกค้าทดสอบสีส้ม Go Live สีเหลือง) กดแถบเพื่อเปิดแผนที่หัวข้อนั้น ปุ่ม 'เส้นเดียว' สลับระหว่างวางหัวข้อทับกันในเส้นเดียว หรือซ้อนเป็นชั้นเมื่อช่วงวันทับกัน รายการช่วงเวลาทางซ้ายเลือกได้ตั้งแต่ สัปดาห์ ถึง 2 ปี ช่องค้นหาทางขวาหางานหรือผู้รับผิดชอบ (พิมพ์แล้วกด Enter) และปุ่ม ? แสดงคำอธิบายสี",
-        en: "In Timeline each row is a project: on the left the customer · number, name, dates, health and PM; on the right the plan's main headings, coloured by their kind of work (design indigo, building and ordering violet, software pink, internal tests red, installation green, teaching amber, the customer's tests orange, go live yellow). Press a phase to open the plan on it. One line switches between phases drawn on one line and overlapping phases stacked. The range list on the left goes from Week to 2 years; the box on the right finds a task or person (type, then Enter), and the ? button shows the colour key.",
-        jp: "タイムラインでは各行が1案件です。左は顧客・案件番号、名称、期間、状態、PM。右は計画の主な見出しで、作業の種類で色分けされます（設計は藍、製作・発注は紫、ソフトウェアはピンク、社内試験は赤、据付は緑、教育は琥珀、顧客試験はオレンジ、Go Live は黄）。フェーズを押すとその見出しの計画が開きます。「1行表示」で1行表示と、期間が重なるフェーズの段表示を切り替えます。左の期間リストは週から2年まで選べます。右の検索欄で作業や担当者を探し（入力して Enter）、? ボタンで色の凡例を表示します。",
+        th: "ในมุมมองไทม์ไลน์ แต่ละบรรทัดคือหนึ่งโปรเจกต์ เรียงตามวันส่งมอบ ด้านซ้ายคือลูกค้า · เลขโปรเจกต์ แถบด้านขวาบอกชื่อและ % สีตามสถานะ (แดง ล่าช้า ส้ม เสี่ยง น้ำเงิน ตามแผน เทา ยังไม่มีแผน) ช่วงลายแดงต่อท้ายคือวันที่เลยกำหนดส่งมาจนถึงวันนี้ พร้อมข้อความ 'เลย N วัน' ปุ่ม 'สีตามสถานะ | แยกเฟส' สลับให้แถบแบ่งเป็นหัวข้อหลักของแผน สีตามประเภทงาน (คำอธิบายสีอยู่แถวใต้ปุ่ม) หัวข้อที่ยังไม่ถึงเป็นสีจาง และจุดหน้าชื่อบอกสถานะ ระบบจำว่าเลือกแบบไหนไว้ กดแถบเพื่อเปิดแผนงาน กด ▸ เพื่อดูงานในโปรเจกต์",
+        en: "In Timeline each line is a project, sorted by delivery date: the customer · number on the left, and on the right a bar with its name and %, coloured by status (red delayed, amber at risk, blue on track, grey no plan). A red hatched tail runs from the due date to today, labelled 'N days late'. 'By status | Phases' splits the bar into the plan's main headings in their kind-of-work colours (the key is on the row under the buttons), a heading not reached yet pale and a dot before the name for the status; your choice is remembered. Press a bar to open the plan, ▸ to see the project's tasks.",
+        jp: "タイムラインでは1行が1案件で、納期順に並びます。左は顧客・案件番号、右は名称と % のバーで、状態で色分けされます（赤は遅延、琥珀はリスク、青は順調、灰色は計画なし）。赤い斜線の部分は期限から今日までの超過で、「N日超過」と表示します。「状態で色分け | フェーズ別」でバーを計画の主な見出しに分け、作業の種類で色分けします（凡例はボタンの下の行）。未開始の見出しは淡く、名称の前の点が状態を示します。選択は記憶されます。バーを押すと計画を開き、▸ で案件の作業を表示します。",
       },
       missing: {
         th: "กด 'ไทม์ไลน์' บนหัวหน้ารายการโปรเจกต์ก่อน หรือกด 'ถัดไป'",

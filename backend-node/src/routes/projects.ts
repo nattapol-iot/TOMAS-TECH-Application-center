@@ -95,7 +95,8 @@ function shiftDate(value: string, unit: "day" | "year", amount: number): string 
 
 /**
  * The project page's Overview (task doc 5.3), one round trip: hours per plan row, purchase requests by status (counts,
- * never money), the team and its hours this week, the latest documents and the latest changes to the plan.
+ * never money), the team and its hours this week, the latest documents and the latest changes to the plan, and how many
+ * documents and open customer issues it has (the Overview's count tiles, owner 2026-12-09).
  */
 export const PAGE_OVERVIEW_SQL = `SELECT status,COUNT(*) requests FROM dbo.mat_prs WHERE project_id=@project AND deleted_at IS NULL GROUP BY status;
   SELECT u.id,u.name,CASE WHEN u.id=p.manager_id THEN N'PM' WHEN u.id=p.lead_engineer_id THEN N'Lead' ELSE N'Member' END role,
@@ -107,9 +108,12 @@ export const PAGE_OVERVIEW_SQL = `SELECT status,COUNT(*) requests FROM dbo.mat_p
       SELECT d.*,ROW_NUMBER() OVER(PARTITION BY d.name ORDER BY d.uploaded_at,d.id) copy_no,COUNT(*) OVER(PARTITION BY d.name) copies
       FROM dbo.project_docs d WHERE d.project_id=@project AND d.deleted_at IS NULL) d
     INNER JOIN dbo.users u ON u.id=d.uploaded_by ORDER BY d.uploaded_at DESC,d.id DESC;
-  SELECT TOP(8) s.id,s.field,LEFT(s.from_value,2000) from_value,LEFT(s.to_value,2000) to_value,s.comment,s.occurred_at,a.name actor,t.name task FROM dbo.schedule_updates s
+  SELECT TOP(20) s.id,s.field,LEFT(s.from_value,2000) from_value,LEFT(s.to_value,2000) to_value,s.comment,s.occurred_at,a.name actor,t.name task FROM dbo.schedule_updates s
     INNER JOIN dbo.users a ON a.id=s.actor_id LEFT JOIN dbo.schedule_tasks t ON t.id=s.task_id
-    WHERE s.project_id=@project ORDER BY s.occurred_at DESC,s.id DESC;`;
+    WHERE s.project_id=@project ORDER BY s.occurred_at DESC,s.id DESC;
+  SELECT (SELECT COUNT(*) FROM dbo.project_docs d WHERE d.project_id=@project AND d.deleted_at IS NULL) documents,
+    (SELECT COUNT(*) FROM dbo.issue_items i INNER JOIN dbo.issue_batches b ON b.id=i.batch_id
+      WHERE b.project_id=@project AND i.state IN(N'Approval',N'Open',N'Doing')) open_issues;`;
 
 /** Per project: our own people's confirmed hours (dbo.work_hours) and the hours budget's sources (manhour-budget.ts). */
 export const PROJECT_HOURS_SQL = `SELECT p.id project_id,
@@ -568,6 +572,7 @@ export function registerProjectRoutes(app: FastifyInstance, config: AppConfig, d
           actor: String(row.actor),
           task: row.task == null ? null : String(row.task),
         })),
+        counts: { documents: Number(sets[4]?.[0]?.documents ?? 0), openIssues: Number(sets[4]?.[0]?.open_issues ?? 0) },
       };
     });
   });

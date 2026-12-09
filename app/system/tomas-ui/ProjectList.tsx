@@ -49,6 +49,41 @@ export type ProjectListHeadProps = {
   filters: { label: string; pm: ColumnFilterSpec; team: ColumnFilterSpec; stage: ColumnFilterSpec; clear: { label: string; onSelect: () => void } | null };
 };
 
+/** The attention chips as one menu: the button names the picked one, or how many kinds have projects in them. */
+function AttentionMenu({ chips }: { chips: ProjectListHeadProps["chips"] }) {
+  const picked = chips.items.find((chip) => chip.key === chips.active) ?? null;
+  const kinds = chips.items.filter((chip) => chip.value > 0).length;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          data-guide="project.attention"
+          className={`h-8 rounded-full ${picked ? `${TONE_BADGE[picked.tone]} ring-2 ring-primary/40` : ""}`}
+        >
+          <NamedIcon name="flag" className="size-3.5" />
+          {picked ? `${picked.label} ${picked.value}` : chips.label}
+          {picked ? null : <b className={`tabular-nums ${kinds ? "text-red-600" : "text-muted-foreground"}`}>{kinds}</b>}
+          <NamedIcon name="chevron-down" className="size-3.5 opacity-60" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuLabel>{chips.label}</DropdownMenuLabel>
+        {chips.items.map((chip) => {
+          const on = chips.active === chip.key;
+          return (
+            <DropdownMenuCheckboxItem key={chip.key} data-guide={chip.guide} checked={on} disabled={!chip.value && !on} onCheckedChange={() => chips.onPick(on ? null : chip.key)}>
+              <span className="flex-1">{chip.label}</span>
+              <span className={`ml-3 text-xs tabular-nums ${chip.value ? TONE_TEXT[chip.tone] : "text-muted-foreground"}`}>{chip.value}</span>
+            </DropdownMenuCheckboxItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export function ProjectListHead(props: ProjectListHeadProps) {
   return (
     <TomasUi className="project-list-head">
@@ -82,43 +117,26 @@ export function ProjectListHead(props: ProjectListHeadProps) {
             ) : null}
           </div>
         </div>
-        {/* The health summary bar: each cell filters the list; pressed again, it clears. */}
-        <div role="group" aria-label={props.summary.label} data-guide="project.summary" className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] overflow-hidden rounded-md border bg-card">
-          {props.summary.cells.map((cell) => (
-            <button
-              key={cell.key ?? "all"}
-              type="button"
-              aria-pressed={cell.pressed}
-              onClick={() => props.summary.onPick(cell.key)}
-              className="grid gap-1 border-r px-4 py-3 text-left transition-colors last:border-r-0 hover:bg-muted/60 aria-pressed:bg-primary/10 aria-pressed:shadow-[inset_0_-2px_0_var(--primary)]"
-            >
-              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                {cell.key ? <i className={`inline-block size-2 rounded-[2px] ${TONE_DOT[cell.tone]}`} aria-hidden="true" /> : null}
-                {cell.label}
-              </span>
-              <strong className={`text-xl font-semibold tabular-nums ${cell.key && cell.value ? TONE_TEXT[cell.tone] : "text-foreground"}`}>{cell.value}</strong>
-            </button>
-          ))}
-        </div>
+        {/* One line (Card Schedule look, owner 2026-12-09): the health counts as chips, each a filter pressed again to clear;
+            the attention chips folded into one menu that names how many kinds need attention; the filters on the right. */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div role="group" aria-label={props.chips.label} className="flex flex-wrap gap-2">
-            {props.chips.items.map((chip) => {
-              const on = props.chips.active === chip.key;
-              return (
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="group" aria-label={props.summary.label} data-guide="project.summary" className="flex flex-wrap items-center gap-1.5">
+              {props.summary.cells.map((cell) => (
                 <button
-                  key={chip.key}
+                  key={cell.key ?? "all"}
                   type="button"
-                  data-guide={chip.guide}
-                  aria-pressed={on}
-                  disabled={!chip.value && !on}
-                  onClick={() => props.chips.onPick(on ? null : chip.key)}
-                  className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors disabled:opacity-50 ${on ? TONE_BADGE[chip.tone] + " ring-2 ring-primary/40" : "bg-background text-foreground hover:bg-muted"}`}
+                  aria-pressed={cell.pressed}
+                  onClick={() => props.summary.onPick(cell.key)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border bg-background px-3 text-xs transition-colors hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
                 >
-                  {chip.label}
-                  <b className={`tabular-nums ${chip.value ? TONE_TEXT[chip.tone] : "text-muted-foreground"}`}>{chip.value}</b>
+                  {cell.key ? <i className={`inline-block size-2 rounded-full ${TONE_DOT[cell.tone]}`} aria-hidden="true" /> : null}
+                  <strong className={`text-sm font-semibold tabular-nums ${cell.key && cell.value ? TONE_TEXT[cell.tone] : ""}`}>{cell.value}</strong>
+                  {cell.label}
                 </button>
-              );
-            })}
+              ))}
+            </div>
+            <AttentionMenu chips={props.chips} />
           </div>
           <div role="group" aria-label={props.filters.label} data-guide="project.filters" className="flex flex-wrap items-center gap-2">
             <FilterButton filter={props.filters.pm} />

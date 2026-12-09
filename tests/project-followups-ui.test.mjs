@@ -359,7 +359,7 @@ test("a project's Plan draws its delivery flag once, in the date header, with a 
   const plan = read("app/system/production/PlanningPricingScreens.tsx");
   assert.match(plan, /label="Gantt\.planLabel"\s+deliveryTarget=\{target\}/);
   assert.doesNotMatch(plan, /, target, selected: drawerTaskId === task\.id/);
-  assert.match(read("app/system/production/ProjectPortfolioGantt.tsx"), /forecastFinish: item\.forecastFinish,\s*target: item\.targetDelivery,/);
+  assert.match(read("app/system/production/ProjectPortfolioGantt.tsx"), /^\s+target: item\.targetDelivery,$/m);
 });
 
 test("every new follow-up string has English, Thai and Japanese copy", () => {

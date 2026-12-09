@@ -216,6 +216,14 @@
 .gantt-row.tall {
   min-height: 62px;
 }
+/* One short line per row (GanttRowSpec.compact): the Projects timeline in the Card Schedule look (owner 2026-12-09). */
+.gantt-row.compact {
+  min-height: 30px;
+}
+.gantt-row.compact .gantt-label {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
 .gantt-label-foot {
   display: flex;
   align-items: center;
@@ -665,6 +673,33 @@ button.gantt-label:focus-visible {
   bottom: 7px;
   background: var(--red);
 }
+/* The days past a due date up to today: hatched across the middle of the row, behind the bars. */
+.gantt-alert.overdue {
+  top: calc(50% - 5px);
+  bottom: auto;
+  height: 10px;
+  border-radius: 0 var(--r-xs) var(--r-xs) 0;
+  background: repeating-linear-gradient(45deg, var(--red-line) 0 3px, var(--red-soft) 3px 6px);
+}
+/* Text on the track after a date (GanttRowSpec.note): a short bar's name, or how late it is at today. */
+.gantt-note {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  color: var(--ink-soft);
+  font-size: var(--fs-3xs);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.gantt-note.red {
+  color: var(--red-text);
+}
+/* A segment's own words after its end (GanttSegment.labelOutside); top is set per lane when lanes stack. */
+.gantt-note.gantt-seg-label {
+  font-weight: 500;
+}
 
 .gantt-bar {
   position: absolute;
@@ -792,6 +827,16 @@ button.gantt-label:focus-visible {
   background: var(--n-400);
 }
 /* A phase: a labelled segment with its own colour (the Projects timeline, one line per project, owner 2026-11-26). */
+/* A phase that starts after today, in the phase colours: pale, so the reached ones read first. */
+.gantt-bar.gantt-segment.faded {
+  opacity: 0.42;
+}
+/* Late: a red outline over the segment's own colour (the project Overview's headings and people rows). */
+.gantt-bar.gantt-segment.late {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 3px var(--red);
+}
 .gantt-bar.gantt-segment.gantt-phase {
   display: flex;
   align-items: center;

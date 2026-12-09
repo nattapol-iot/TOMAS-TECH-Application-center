@@ -161,6 +161,59 @@
 .portfolio-gantt > .gantt-legend {
   padding: 0 14px;
 }
+/* Status | Phases: two buttons joined, the picked one pressed (remembered per person). */
+.portfolio-color-by {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+.portfolio-gantt-bar .portfolio-color-by .btn {
+  height: 30px;
+  border: 0;
+  border-radius: 0;
+}
+.portfolio-gantt-bar .portfolio-color-by .btn + .btn {
+  border-left: 1px solid var(--line);
+}
+/* The phase colours, on a thin row of their own under the toolbar. */
+.portfolio-phase-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 0 14px;
+  color: var(--ink-soft);
+  font-size: var(--fs-2xs);
+}
+.portfolio-phase-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.portfolio-phase-key i {
+  width: 14px;
+  height: 8px;
+  border-radius: var(--r-pill);
+}
+.portfolio-phase-key i.overdue {
+  background: repeating-linear-gradient(45deg, var(--red-line) 0 3px, var(--red-soft) 3px 6px);
+  border: 1px solid var(--red-line);
+}
+/* One short line per project; its name stays on one line, cut with … when long. */
+.portfolio-gantt .gantt-row.project.compact {
+  background: var(--surface);
+}
+.portfolio-gantt .gantt-row.project.compact:hover {
+  background: var(--n-25);
+}
+.portfolio-gantt .gantt-row.compact .gantt-label-main {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .portfolio-gantt-status {
   margin: 0;
   padding: 0 14px;
@@ -292,4 +345,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--fs-2xs);
+}
+/* Phase mode: the project's health as a dot before its name, since the bar now carries the phase colours. */
+.portfolio-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: 1px;
 }
