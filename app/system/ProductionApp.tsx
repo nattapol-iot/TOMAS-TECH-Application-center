@@ -103,6 +103,7 @@ import {
   ScheduleTemplateMaster,
   TeamActivityScreen,
 } from "./production/LazyScreens";
+import { HubTabs } from "./production/HubTabs";
 
 import { CrmScreen, type CrmView } from "./production/CrmScreens";
 
@@ -179,6 +180,12 @@ type NavItem = {
   rateAccess?: boolean;
   orPurchaseApprover?: boolean;
   approvalInbox?: boolean;
+  /**
+   * A tab of another entry's screen (estimating library merge, owner 2026-12-09): the sidebar draws it only when the
+   * person cannot open that entry, and otherwise it is reached from the tabs at the top of that screen. Its own
+   * permission rule, link and menu-access setting stay as they were.
+   */
+  tabOf?: View;
 };
 /** What the menu rule reads from the session: permissions, every held role, and the approver duties. */
 type NavAccess = Pick<BootstrapData, "permissions" | "approverOf" | "restrictedMenuViews"> & { user: Pick<BootstrapData["user"], "role" | "roles"> };
@@ -238,12 +245,14 @@ const NAV: { group?: string; items: NavItem[] }[] = [
     group: "NavGroup.estimating",
     items: [
       { view: "estimates", label: "Estimate Cost", icon: "file", permission: "estimate.read" },
+      // Prices, supplier quotations and the prices still to chase are one screen with three tabs (owner 2026-12-09).
       { view: "price", label: "Price Library", icon: "book", permission: "estimate.read" },
-      { view: "quotations", label: "Supplier Quotation", icon: "quote", permission: "estimate.read" },
-      { view: "missing", label: "Waiting Supplier Price", icon: "clock", permission: "estimate.read" },
-      { view: "module-templates", label: "Module Templates", icon: "package", permission: "estimate.read" },
-      { view: "labor-packages", label: "Labor Packages", icon: "layers", permission: "estimate.read" },
-      { view: "rates", label: "Engineering rates", icon: "chart", permission: "master.read", rateAccess: true },
+      { view: "quotations", label: "Supplier Quotation", icon: "quote", permission: "estimate.read", tabOf: "price" },
+      { view: "missing", label: "Waiting Supplier Price", icon: "clock", permission: "estimate.read", tabOf: "price" },
+      // Module templates, labour packages and engineering rates are one screen in the module template look (owner 2026-12-09).
+      { view: "module-templates", label: "Templates & labor", icon: "package", permission: "estimate.read" },
+      { view: "labor-packages", label: "Labor Packages", icon: "layers", permission: "estimate.read", tabOf: "module-templates" },
+      { view: "rates", label: "Engineering rates", icon: "chart", permission: "master.read", rateAccess: true, tabOf: "module-templates" },
     ],
   },
   {
@@ -321,6 +330,14 @@ function landingView(next: View, permissions: readonly string[]): View {
 }
 /** Board and Timeline modes, and an old Contacts link, highlight the menu of their parent workspace. */
 const navView = (view: View): View => (view === "crm-pipeline" ? "crm-opportunities" : view === "crm-contacts" ? "crm-customers" : view === "project-timeline" ? "projects" : view);
+
+/** The screens drawn as tabs of one menu entry (NavItem.tabOf), in menu order, the entry itself first. */
+const TAB_PARENT = new Map(NAV.flatMap((section) => section.items.flatMap((item) => (item.tabOf ? [[item.view, item.tabOf] as const] : []))));
+const tabFamily = (view: View): View[] => {
+  const parent = TAB_PARENT.get(view) ?? view;
+  const children = [...TAB_PARENT].filter(([, of]) => of === parent).map(([child]) => child);
+  return children.length ? [parent, ...children] : [];
+};
 
 /** Help screens: open to everyone from the "?" menu in the top bar, not from the sidebar, and so not starrable. */
 const HELP_NAV: NavItem[] = [
@@ -1073,14 +1090,26 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
     }
   };
 
-  const allowedNav = useMemo(
-    () =>
-      NAV.map((section) => ({
-        ...section,
-        items: section.items.filter((item) => navItemAllowed(item, bootstrap ?? NO_NAV_ACCESS)),
-      })).filter((section) => section.items.length > 0),
-    [bootstrap],
-  );
+  const allowedNav = useMemo(() => {
+    const access = bootstrap ?? NO_NAV_ACCESS;
+    const openableViews = new Set(
+      NAV.flatMap((section) => section.items)
+        .filter((item) => navItemAllowed(item, access))
+        .map((item) => item.view),
+    );
+    // A tab of another entry (tabOf) is drawn on its own only for someone who cannot open that entry.
+    return NAV.map((section) => ({
+      ...section,
+      items: section.items.filter((item) => openableViews.has(item.view) && !(item.tabOf && openableViews.has(item.tabOf))),
+    })).filter((section) => section.items.length > 0);
+  }, [bootstrap]);
+  /* The tabs at the top of a merged screen: the views of its family this person may open. */
+  const hubTabs = useMemo(() => {
+    const family = tabFamily(view);
+    if (!bootstrap || !family.length) return [];
+    const allowed = allowedViews(bootstrap);
+    return family.filter((member) => allowed.includes(member));
+  }, [bootstrap, view]);
 
   /*
    * Menu favourites (owner request 2026-11-10): the entries the person starred, shown first in the sidebar. The list is
@@ -1311,7 +1340,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
    */
   const navRow = (item: NavItem, favorite?: { group?: string }) => {
     const label = item.view === "manual" ? employeeManualLabel(language) : t(item.label);
-    const isCurrent = navView(view) === item.view;
+    const isCurrent = navView(view) === item.view || TAB_PARENT.get(view) === item.view;
     const menuBadge =
       item.view === "crm-opportunities"
         ? crmActionableCount
@@ -1392,7 +1421,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
               )}
             </div>
             {allowedNav.map((section, sectionIndex) => {
-              const activeGroup = section.items.some((item) => item.view === navView(view));
+              const activeGroup = section.items.some((item) => item.view === navView(view) || item.view === TAB_PARENT.get(view));
               const collapsed = Boolean(section.group && collapsedNavGroups.includes(section.group));
               return (
                 <div className={activeGroup ? "nav-group active-group" : "nav-group"} key={section.group ?? `primary-${sectionIndex}`}>
@@ -1748,6 +1777,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
                   <ProductionVisitMasterData {...common} />
                 </SalesLookScope>
               ) : null}
+              <HubTabs views={hubTabs} active={view} onChange={(next) => void setView(next)} />
               {view === "price" ? (
                 <EstimateLookScope>
                   <ProductionPriceLibrary {...moduleProps} />

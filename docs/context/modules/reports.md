@@ -4,7 +4,7 @@
 
 แก้รายงาน workflow หลักฐาน ส่งออก PDF/PPTX และ customer acknowledgment
 
-Evidence: snapshot `e6e7a138`; source map, not a live availability claim. Test candidates use filename matching and are not exhaustive coverage.
+Evidence: snapshot `867b50b4`; source map, not a live availability claim. Test candidates use filename matching and are not exhaustive coverage.
 
 ## Read only the operation you change
 
@@ -20,31 +20,31 @@ Shared screens contain other modules: use the symbol and line range instead of r
 |---|---|---|
 | `errorText` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 37–37 |
 | `today` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 38–38 |
-| `ReportBodyEditor` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 39–42 |
-| `ReportWorkflow` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 44–48 |
-| `allows` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 53–53 |
-| `json` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 54–54 |
-| `CustomerAcknowledgmentView` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 56–62 |
-| `ReportScreens` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 64–109 |
-| `useReportSigners` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 111–121 |
-| `ParticipantFields` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 123–126 |
-| `NewReportModal` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 128–207 |
-| `ReportCoverPage` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 212–234 |
-| `ReportPrintInfoPage` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 239–254 |
-| `ReportSignOffPage` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 259–295 |
-| `ReportDocumentHeader` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 297–305 |
-| `ReportSignatureSummary` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 307–311 |
-| `ReportDetail` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 313–419 |
+| `ReportBodyEditor` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 39–77 |
+| `ReportWorkflow` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 79–93 |
+| `allows` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 98–98 |
+| `json` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 99–99 |
+| `CustomerAcknowledgmentView` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 101–118 |
+| `ReportScreens` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 120–413 |
+| `useReportSigners` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 415–433 |
+| `ParticipantFields` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 435–482 |
+| `NewReportModal` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 484–795 |
+| `ReportCoverPage` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 800–830 |
+| `ReportPrintInfoPage` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 835–870 |
+| `ReportSignOffPage` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 875–929 |
+| `ReportDocumentHeader` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 931–1008 |
+| `ReportSignatureSummary` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 1010–1056 |
+| `ReportDetail` | [app/system/production/ReportScreens.tsx](<../../../app/system/production/ReportScreens.tsx>) | 1058–1631 |
 | `object` | [app/system/production/ReportDocumentForm.tsx](<../../../app/system/production/ReportDocumentForm.tsx>) | 12–12 |
 | `text` | [app/system/production/ReportDocumentForm.tsx](<../../../app/system/production/ReportDocumentForm.tsx>) | 13–13 |
 | `FieldControl` | [app/system/production/ReportDocumentForm.tsx](<../../../app/system/production/ReportDocumentForm.tsx>) | 23–33 |
 | `EvidenceImage` | [app/system/production/ReportDocumentForm.tsx](<../../../app/system/production/ReportDocumentForm.tsx>) | 35–50 |
 | `EvidenceCard` | [app/system/production/ReportDocumentForm.tsx](<../../../app/system/production/ReportDocumentForm.tsx>) | 52–74 |
 | `ReportDocumentForm` | [app/system/production/ReportDocumentForm.tsx](<../../../app/system/production/ReportDocumentForm.tsx>) | 76–130 |
-| `messageOf` | [app/system/production/ReportTemplateLibrary.tsx](<../../../app/system/production/ReportTemplateLibrary.tsx>) | 17–17 |
-| `ReportTemplateLibrary` | [app/system/production/ReportTemplateLibrary.tsx](<../../../app/system/production/ReportTemplateLibrary.tsx>) | 20–52 |
-| `ReportTemplateEditor` | [app/system/production/ReportTemplateLibrary.tsx](<../../../app/system/production/ReportTemplateLibrary.tsx>) | 54–74 |
-| `ReportTemplatePicker` | [app/system/production/ReportTemplateLibrary.tsx](<../../../app/system/production/ReportTemplateLibrary.tsx>) | 76–97 |
+| `messageOf` | [app/system/production/ReportTemplateLibrary.tsx](<../../../app/system/production/ReportTemplateLibrary.tsx>) | 28–28 |
+| `ReportTemplateLibrary` | [app/system/production/ReportTemplateLibrary.tsx](<../../../app/system/production/ReportTemplateLibrary.tsx>) | 31–270 |
+| `ReportTemplateEditor` | [app/system/production/ReportTemplateLibrary.tsx](<../../../app/system/production/ReportTemplateLibrary.tsx>) | 272–380 |
+| `ReportTemplatePicker` | [app/system/production/ReportTemplateLibrary.tsx](<../../../app/system/production/ReportTemplateLibrary.tsx>) | 382–513 |
 | `RankSelect` | [app/system/production/InspectionReportBody.tsx](<../../../app/system/production/InspectionReportBody.tsx>) | 24–30 |
 | `JudgeSelect` | [app/system/production/InspectionReportBody.tsx](<../../../app/system/production/InspectionReportBody.tsx>) | 32–38 |
 | `PhotoThumb` | [app/system/production/InspectionReportBody.tsx](<../../../app/system/production/InspectionReportBody.tsx>) | 41–60 |

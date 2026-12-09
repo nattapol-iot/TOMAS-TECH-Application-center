@@ -1228,3 +1228,187 @@ export function ModuleTemplateListView({
     </TomasUi>
   );
 }
+
+/* ------------------------------------------------------------------ labor packages */
+
+type LaborPackageRow = {
+  id: number;
+  code: string;
+  name: string;
+  description: string;
+  costType: string;
+  department: string;
+  projectType: string;
+  status: string;
+  revision: number;
+  lineCount: number;
+  referenceManDays: number;
+  updatedByName: string;
+  updatedAt: string;
+};
+const LABOR_STATUSES = ["", "Active", "Draft", "Retired"] as const;
+
+/**
+ * Labor Packages in the Module Templates look (owner 2026-12-09: "ใช้ UI ของแม่แบบโมดูล"): one heading, one search, the
+ * status chips and a table; a package opens in a dialog, as a template does. The page (production/LaborPackageMaster.tsx)
+ * keeps the data, the permissions and the details form. A package never shows a price here: internal lines are priced
+ * from the rate master when they are applied.
+ */
+export function LaborPackageListView({
+  items,
+  total,
+  paging,
+  search,
+  onSearch,
+  status,
+  onStatus,
+  loading,
+  failed,
+  onReload,
+  canInstall,
+  onInstall,
+  onOpen,
+}: {
+  items: LaborPackageRow[];
+  total: number;
+  paging: Paging;
+  search: string;
+  onSearch: (value: string) => void;
+  status: string;
+  onStatus: (value: string) => void;
+  loading: boolean;
+  failed: boolean;
+  onReload: () => void;
+  canInstall: boolean;
+  onInstall: () => void;
+  onOpen: (id: number) => void;
+}) {
+  const tri = useTri();
+  const day = useDay();
+  const statusLabel = (value: string) =>
+    value === "Active"
+      ? tri("พร้อมใช้งาน", "Ready to use", "使用可")
+      : value === "Draft"
+        ? tri("ฉบับร่าง", "Draft", "下書き")
+        : value === "Retired"
+          ? tri("เลิกใช้งาน", "Retired", "廃止")
+          : tri("ทั้งหมด", "All", "すべて");
+  const statusTone = (value: string): KitTone => (value === "Active" ? "green" : value === "Draft" ? "amber" : "slate");
+  const columns: Column<LaborPackageRow>[] = [
+    {
+      key: "package",
+      label: tri("ชุดค่าแรง", "Package", "パッケージ"),
+      className: "min-w-60",
+      render: (row) => (
+        <span className="grid min-w-0">
+          <OpenLink onOpen={() => onOpen(row.id)} title={tri("เปิดรายละเอียด", "Open the details", "詳細を開く")}>
+            {row.name}
+          </OpenLink>
+          <span className="text-muted-foreground font-mono text-xs">{row.code}</span>
+          {row.description ? <span className="text-muted-foreground line-clamp-1 text-xs whitespace-normal">{row.description}</span> : null}
+        </span>
+      ),
+    },
+    {
+      key: "type",
+      label: tri("ประเภท", "Type", "種別"),
+      render: (row) => (
+        <span className="grid">
+          <span>{row.costType === "Installation" ? tri("งานติดตั้ง", "Installation", "据付") : tri("งานวิศวกรรม", "Engineering", "エンジニアリング")}</span>
+          <span className="text-muted-foreground text-xs">{[row.department, row.projectType].filter(Boolean).join(" · ") || tri("ทุกแผนก", "All departments", "全部門")}</span>
+        </span>
+      ),
+    },
+    {
+      key: "applies",
+      label: tri("ใส่เข้า Estimate แล้วได้", "Brings into an estimate", "見積へ追加される内容"),
+      className: "text-right",
+      render: (row) => (
+        <span className="grid justify-items-end">
+          <strong className="tabular-nums">{tri(`${row.referenceManDays} คน-วัน`, `${row.referenceManDays} person-days`, `${row.referenceManDays} 人日`)}</strong>
+          <span className="text-muted-foreground text-xs">{tri(`${row.lineCount} กิจกรรม`, `${row.lineCount} activities`, `${row.lineCount} 作業`)}</span>
+        </span>
+      ),
+    },
+    { key: "status", label: tri("สถานะ", "Status", "状態"), render: (row) => <Tag tone={statusTone(row.status)}>{statusLabel(row.status)}</Tag> },
+    {
+      key: "updated",
+      label: tri("แก้ไขล่าสุด", "Last updated", "最終更新"),
+      render: (row) => (
+        <span className="grid text-xs">
+          <span>{row.updatedByName}</span>
+          <span className="text-muted-foreground">
+            {day(row.updatedAt)} · {tri("ฉบับ", "rev.", "版")} {row.revision}
+          </span>
+        </span>
+      ),
+    },
+  ];
+  return (
+    <TomasUi className="grid gap-3">
+      <PageHead
+        title={tri("ชุดค่าแรง", "Labor Packages", "工数パッケージ")}
+        subtitle={tri(
+          "กิจกรรม จำนวนคน และคน-วันที่ใช้ซ้ำได้: บันทึกจาก Estimate → ตรวจและเผยแพร่ → เลือกใช้ในแท็บค่าแรงของ Estimate · ราคาคิดจากอัตราค่าวิศวกรรมตอนนำไปใช้",
+          "Reusable activities, staffing and person-days: save one from an estimate → review and publish → pick it on an estimate's labour tab. Prices come from the engineering rates when it is applied.",
+          "再利用できる作業・人数・人日：見積から保存 → 確認して公開 → 見積の工数タブで選択。単価は適用時に技術単価から決まります。",
+        )}
+        actions={
+          <>
+            <Button type="button" variant="ghost" size="sm" disabled={loading} onClick={onReload}>
+              <NamedIcon name="refresh-cw" className="size-4" />
+              {tri("โหลดใหม่", "Refresh", "再読み込み")}
+            </Button>
+            {canInstall ? (
+              <Button type="button" variant="outline" size="sm" data-guide="labor.install" onClick={onInstall}>
+                <NamedIcon name="layers" className="size-4" />
+                {tri("เพิ่มชุดมาตรฐานจาก Excel", "Install standard library", "標準ライブラリを追加")}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchBox link="q" value={search} onChange={onSearch} placeholder={tri("ค้นหาชื่อ รหัส หรือกิจกรรม", "Search name, code or activity", "名称・コード・作業で検索")} guide="labor.search" />
+        <div role="group" aria-label={tri("สถานะ", "Status", "状態")} className="flex flex-wrap gap-1.5" data-guide="labor.status">
+          {LABOR_STATUSES.map((value) => (
+            <Button key={value || "all"} type="button" size="sm" variant={status === value ? "default" : "outline"} aria-pressed={status === value} onClick={() => onStatus(value)}>
+              {statusLabel(value)}
+            </Button>
+          ))}
+        </div>
+      </div>
+      <section className="bg-card grid min-w-0 grid-cols-[minmax(0,1fr)] rounded-md border" data-guide="labor.list">
+        <div className="text-muted-foreground border-b px-4 py-2 text-xs">{tri(`${total} ชุด`, `${total} package(s)`, `${total}件`)}</div>
+        <RecordTable
+          label={tri("ชุดค่าแรง", "Labor Packages", "工数パッケージ")}
+          columns={columns}
+          rows={items}
+          rowKey={(row) => String(row.id)}
+          loading={loading}
+          failed={failed}
+          onRetry={onReload}
+          states={states(tri)}
+          paging={paging}
+          empty={
+            <EmptyBlock
+              icon="layers"
+              title={
+                search || status ? tri("ไม่พบชุดค่าแรงที่ตรงกัน", "No matching packages", "一致するパッケージはありません") : tri("ยังไม่มีชุดค่าแรง", "No labor packages yet", "工数パッケージはまだありません")
+              }
+              hint={
+                search || status
+                  ? tri("ลองเปลี่ยนคำค้นหรือตัวกรอง", "Try another search or filter.", "検索や絞り込みを変えてください。")
+                  : tri(
+                      "กด 'บันทึกเป็นชุดค่าแรง' บนงานค่าแรงของ Estimate แล้วชุดจะขึ้นที่นี่เป็นฉบับร่าง",
+                      "Use Save as labor package on an estimate's work package; it appears here as a draft.",
+                      "見積の作業パッケージで「工数パッケージとして保存」を使うと、ここに下書きとして表示されます。",
+                    )
+              }
+            />
+          }
+        />
+      </section>
+    </TomasUi>
+  );
+}

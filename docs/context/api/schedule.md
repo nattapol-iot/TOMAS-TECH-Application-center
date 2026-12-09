@@ -2,7 +2,7 @@
 
 [Module](../modules/planning.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `e6e7a138`; generated, do not edit. [backend-node/src/routes/schedule.ts](<../../../backend-node/src/routes/schedule.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `867b50b4`; generated, do not edit. [backend-node/src/routes/schedule.ts](<../../../backend-node/src/routes/schedule.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 
@@ -17,17 +17,17 @@ Evidence: source snapshot `e6e7a138`; generated, do not edit. [backend-node/src/
 | DELETE | `/api/v1/schedule/tasks/:id` | 664–708 |
 | PUT | `/api/v1/projects/:projectId/schedule/people` | 713–786 |
 | POST | `/api/v1/schedule/tasks/:id/move` | 790–863 |
-| POST | `/api/v1/schedule/tasks/:id/updates` | 865–927 |
-| POST | `/api/v1/schedule/tasks/:id/day-requests` | 929–962 |
-| POST | `/api/v1/schedule/day-requests/:id/answer` | 964–1038 |
-| POST | `/api/v1/schedule/tasks/:id/details` | 1040–1117 |
-| DELETE | `/api/v1/schedule/tasks/:id/details` | 1119–1169 |
-| POST | `/api/v1/projects/:projectId/schedule/baseline` | 1171–1252 |
-| PUT | `/api/v1/projects/:projectId/manhour-budget` | 1257–1276 |
-| GET | `/api/v1/schedule/day-requests/pending` | 1278–1321 |
-| GET | `/api/v1/schedule/search` | 1326–1352 |
-| GET | `/api/v1/me/work` | 1354–1481 |
-| GET | `/api/v1/me/work/updates` | 1483–1519 |
+| POST | `/api/v1/schedule/tasks/:id/updates` | 865–931 |
+| POST | `/api/v1/schedule/tasks/:id/day-requests` | 933–966 |
+| POST | `/api/v1/schedule/day-requests/:id/answer` | 968–1042 |
+| POST | `/api/v1/schedule/tasks/:id/details` | 1044–1121 |
+| DELETE | `/api/v1/schedule/tasks/:id/details` | 1123–1173 |
+| POST | `/api/v1/projects/:projectId/schedule/baseline` | 1175–1256 |
+| PUT | `/api/v1/projects/:projectId/manhour-budget` | 1261–1280 |
+| GET | `/api/v1/schedule/day-requests/pending` | 1282–1325 |
+| GET | `/api/v1/schedule/search` | 1330–1356 |
+| GET | `/api/v1/me/work` | 1358–1485 |
+| GET | `/api/v1/me/work/updates` | 1487–1523 |
 
 ## Named functions
 
@@ -45,7 +45,7 @@ Evidence: source snapshot `e6e7a138`; generated, do not edit. [backend-node/src/
 | `readFollowUpFacts` | [backend-node/src/routes/schedule.ts](<../../../backend-node/src/routes/schedule.ts>) | 339–394 |
 | `readActualByDiscipline` | [backend-node/src/routes/schedule.ts](<../../../backend-node/src/routes/schedule.ts>) | 403–416 |
 | `readRowHours` | [backend-node/src/routes/schedule.ts](<../../../backend-node/src/routes/schedule.ts>) | 418–423 |
-| `registerScheduleRoutes` | [backend-node/src/routes/schedule.ts](<../../../backend-node/src/routes/schedule.ts>) | 426–1520 |
+| `registerScheduleRoutes` | [backend-node/src/routes/schedule.ts](<../../../backend-node/src/routes/schedule.ts>) | 426–1524 |
 
 ## Direct local dependencies
 
@@ -74,7 +74,7 @@ Evidence: source snapshot `e6e7a138`; generated, do not edit. [backend-node/src/
 
 ## SQL references (literal scan, not a complete schema or write-set)
 
-`dbo.answer_schedule_day_request`, `dbo.engineer_availability`, `dbo.holidays`, `dbo.mat_prs`, `dbo.project_docs`, `dbo.project_members`, `dbo.projects`, `dbo.schedule_baselines`, `dbo.schedule_holiday_decisions`, `dbo.schedule_task_pics`, `dbo.schedule_tasks`, `dbo.schedule_updates`, `dbo.schedule_vendor_hours`, `dbo.team_task_assignees`, `dbo.team_tasks`, `dbo.users`, `dbo.work_days`, `dbo.work_hours`
+`dbo.answer_schedule_day_request`, `dbo.engineer_availability`, `dbo.holidays`, `dbo.mat_prs`, `dbo.project_docs`, `dbo.project_members`, `dbo.projects`, `dbo.resource_tasks`, `dbo.schedule_baselines`, `dbo.schedule_holiday_decisions`, `dbo.schedule_task_pics`, `dbo.schedule_tasks`, `dbo.schedule_updates`, `dbo.schedule_vendor_hours`, `dbo.team_task_assignees`, `dbo.team_tasks`, `dbo.users`, `dbo.work_days`, `dbo.work_hours`
 
 ## Change boundary
 

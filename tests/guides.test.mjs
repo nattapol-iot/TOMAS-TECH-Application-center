@@ -118,6 +118,8 @@ test("the catalog holds the guides the owner chose, in the order the work happen
       // Waiting Supplier Price as a follow-up queue (owner 2026-11-28).
       "supplier-price-followup",
       "module-template-create",
+      // Labor packages as a tab of Templates & labor (2026-12-09).
+      "labor-package-find",
       "project-create",
       "project-delete",
       "project-cost",
