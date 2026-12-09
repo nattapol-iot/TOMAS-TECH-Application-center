@@ -1495,6 +1495,7 @@ function MeetingDrawer({ bootstrap, detail, onClose, onSaved }: { bootstrap: Boo
             <LocalizedText text={"Cancel"} />
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             disabled={busy || !form.meetingDate || !form.meetingType}
@@ -1604,6 +1605,7 @@ function AssignOwnerDrawer({ bootstrap, detail, onClose, onSaved }: { bootstrap:
             <LocalizedText text={"Cancel"} />
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             data-guide="inquiry.assignOwnerSave"
@@ -1696,6 +1698,7 @@ function QualificationDrawer({ detail, onClose, onSaved }: { detail: InquiryDeta
             <LocalizedText text={"Cancel"} />
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             disabled={busy || !changed || probability < 0 || probability > 100}

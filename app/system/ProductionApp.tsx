@@ -1349,7 +1349,12 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
             <NavTruncatedLabel text={label} />
           </span>
           {favorite?.group ? <small className="nav-fav-group">{t(favorite.group)}</small> : null}
-          {menuBadge ? <em className={ACTION_COUNT_VIEWS.has(item.view) ? "hot" : undefined}>{menuBadge}</em> : null}
+          {/* Keyed by the count, so a new count remounts the badge and plays its bump (globals.css, motion phase 3). */}
+          {menuBadge ? (
+            <em key={String(menuBadge)} className={ACTION_COUNT_VIEWS.has(item.view) ? "hot" : undefined}>
+              {menuBadge}
+            </em>
+          ) : null}
         </a>
         <button type="button" className="nav-star" aria-pressed={starred} disabled={!starred && favoritesFull} aria-label={starLabel} title={starLabel} onClick={() => toggleFavorite(item.view)}>
           <Icon name="star" />

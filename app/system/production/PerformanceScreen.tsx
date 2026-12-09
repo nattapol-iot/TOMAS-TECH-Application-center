@@ -1230,6 +1230,7 @@ function AssessmentModal({
             <LocalizedText text={"Save draft"} />
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             data-guide="kpi.send"

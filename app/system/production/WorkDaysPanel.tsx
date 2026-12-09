@@ -287,6 +287,7 @@ export function WorkDayDialog({ day, data, onClose, onSaved }: { day: WorkDay; d
           </button>
           {editable ? (
             <button
+              aria-busy={busy}
               className="btn primary"
               type="button"
               data-guide="hours.save"

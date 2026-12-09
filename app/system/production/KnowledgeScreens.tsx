@@ -892,6 +892,7 @@ function ArticleEditorModal({
             {t("Cancel")}
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             disabled={busy}

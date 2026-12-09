@@ -815,7 +815,7 @@ function AssignPlanRowModal({
           <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>
             {t("Cancel")}
           </button>
-          <button type="button" className="btn primary" data-guide="alloc.assignSave" disabled={busy || !picked.length} onClick={() => void submit()}>
+          <button aria-busy={busy} type="button" className="btn primary" data-guide="alloc.assignSave" disabled={busy || !picked.length} onClick={() => void submit()}>
             <Icon name="check" />
             {busy ? t("Saving…") : `${t("Alloc.assign")}${picked.length ? ` (${picked.length})` : ""}`}
           </button>

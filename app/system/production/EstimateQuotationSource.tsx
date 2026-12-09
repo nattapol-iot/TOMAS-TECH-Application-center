@@ -487,6 +487,7 @@ export function EstimateQuotationSource({
                   <input type="number" min="0.000001" max="100000" step="0.0001" inputMode="decimal" value={rateDraft} onChange={(event) => setRateDraft(event.target.value)} />
                   {rateDraftValid && rateValue !== selected.thbRate ? (
                     <button
+                      aria-busy={savingRate}
                       className="btn default sm"
                       type="button"
                       disabled={savingRate}

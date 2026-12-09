@@ -191,7 +191,7 @@ test("lists follow the ERP: a record opens from its number, row actions are quie
   // The edit dialog's buttons sit in its divided footer, the primary one last (D.8), and its labels go through the dictionary.
   assert.match(
     master,
-    /footer=\{\s*<>\s*<button\s+className="btn ghost"\s+type="button"\s+onClick=\{\(\) => \{\s*void close\(\);\s*\}\}\s*>\s*\{uiText\("Cancel"\)\}\s*<\/button>\s*<button className="btn primary" type="submit" form="supplier-edit-form"/,
+    /footer=\{\s*<>\s*<button\s+className="btn ghost"\s+type="button"\s+onClick=\{\(\) => \{\s*void close\(\);\s*\}\}\s*>\s*\{uiText\("Cancel"\)\}\s*<\/button>\s*<button aria-busy=\{busy\} className="btn primary" type="submit" form="supplier-edit-form"/,
   );
   assert.doesNotMatch(master, /<span>(?:Code \(read-only\)|Name \*|Contact|Brands \(comma-separated\))<\/span>/);
   // Employees: Actions, then the status, then the rest (0.3).
@@ -273,7 +273,7 @@ test("the Add supplier dialog is titled New supplier and saves from its footer",
   const core = await read("app/system/production/CoreScreens.tsx");
   const form = core.slice(core.indexOf("function SupplierCreateForm"), core.indexOf("function InventoryItemMasterTab"));
   assert.match(form, /<Modal\s+title="Supplier\.new"\s+subtitle="ใช้ใน Cost item และ Preferred supplier"\s+size="md"\s+onClose=\{\(\) => \{\s*void close\(\);\s*\}\}\s+footer=\{\s*<>/);
-  assert.match(form, /<button className="btn primary" type="submit" form="supplier-create-form" disabled=\{busy\}>\s*\{localizeCopy\(busy \? "Saving…" : "Save"\)\}\s*<\/button>/);
+  assert.match(form, /<button aria-busy=\{busy\} className="btn primary" type="submit" form="supplier-create-form" disabled=\{busy\}>\s*\{localizeCopy\(busy \? "Saving…" : "Save"\)\}\s*<\/button>/);
   assert.match(form, /<form id="supplier-create-form" noValidate onSubmit=\{onSubmit\}>/);
   assert.doesNotMatch(form, /Create supplier|<Panel title="Add supplier"/);
   // Name is the record's identity: full width, after the short code and the category.

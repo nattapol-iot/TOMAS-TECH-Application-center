@@ -1101,7 +1101,7 @@ function IntakeEditor({
             <button className="btn default" type="button" disabled={busy} onClick={onBack}>
               {t("Cancel")}
             </button>
-            <button className="btn primary" type="submit" data-guide="intake.save" disabled={busy || !form.customerId || !form.subject.trim()}>
+            <button aria-busy={busy} className="btn primary" type="submit" data-guide="intake.save" disabled={busy || !form.customerId || !form.subject.trim()}>
               <Icon name="check" />
               {busy ? t("Saving…") : t("Save draft")}
             </button>
@@ -2332,6 +2332,7 @@ function TechnicalReviewDrawer({ detail, master, onClose, onDone }: { detail: Sa
             {t("Cancel")}
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             disabled={busy}
@@ -4061,6 +4062,7 @@ function RespondDrawer({
             {t("Cancel")}
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             disabled={busy}
@@ -4148,6 +4150,7 @@ function ConfirmationDrawer({ visit, onClose, onDone }: { visit: SiteVisitDetail
             {t("Cancel")}
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             disabled={busy}
@@ -4249,6 +4252,7 @@ function RescheduleDrawer({ visit, onClose, onDone }: { visit: SiteVisitDetail; 
             {t("Cancel")}
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             disabled={busy || reason.trim().length === 0}
@@ -5212,6 +5216,7 @@ function FindingDrawer({ visit, onClose, onDone }: { visit: SiteVisitDetail; onC
             {t("Cancel")}
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             disabled={busy || !title.trim()}
@@ -5886,6 +5891,7 @@ function ReviewReportModal({
             {t("Cancel")}
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             disabled={busy}
@@ -5965,6 +5971,7 @@ function AcknowledgeModal({
             {t("Cancel")}
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             disabled={busy || !name.trim()}
@@ -6034,6 +6041,7 @@ function ActionItemDrawer({ visit, bootstrap, onClose, onDone }: { visit: SiteVi
             {t("Cancel")}
           </button>
           <button
+            aria-busy={busy}
             className="btn primary"
             type="button"
             disabled={busy || !title.trim()}
