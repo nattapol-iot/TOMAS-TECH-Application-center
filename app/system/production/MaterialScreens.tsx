@@ -144,15 +144,16 @@ type ErpView = {
   poNo: string | null;
   syncedAt: string | null;
   error: string | null;
-  /** Where the request went in the ERP: one PR, or the project's Request List; null while it is not sent. */
+  /** Where the request went in the ERP: one PR, or REQUEST_LIST (by supplier: PRs to suppliers and the project's Purchase list); null while it is not sent. */
   target?: string | null;
   cancelPending?: boolean;
 };
 type ErpOutcome = { sent: boolean; prNo?: string; requestList?: boolean; message?: string; pending?: boolean; kind?: string };
 type ErpSync = { synced: boolean; cached?: boolean; status?: string; message?: string; erp: ErpView };
-/** What the ERP did with one line of a request in the project's Request List. */
+/** What the ERP did with one line of a request sent by supplier. `group`: the supplier's ERP PR it went on; none for the project's Purchase list. */
 type LineErpView = {
   lineRef: string | null;
+  group?: string | null;
   status: string | null;
   statusLabel: string | null;
   cancelledReason: string | null;
@@ -1750,14 +1751,59 @@ const PR_DETAIL_PAGE = 100;
 const ERP_FINAL = ["CONVERTED", "REJECTED", "CANCELLED"];
 const ERP_TONE: Record<string, PgTone> = { QUOTES_PENDING: "soft", PENDING_MANAGER: "warning", APPROVED: "soft", CONVERTED: "success", REJECTED: "danger", CANCELLED: "neutral" };
 
+/**
+ * "2 PR · 1 in list · 3/5 ordered" from the server, in the reader's language: the ERP PRs to suppliers, the lines in the project's
+ * Purchase list, and how many lines are ordered. A sheet uploaded by hand says only that it is in the list.
+ */
+function RoutedSummary({ label }: { label: string | null | undefined }) {
+  const text = label ?? "";
+  const prs = /(\d+) PR\b/.exec(text)?.[1],
+    listed = /(\d+) in list/.exec(text)?.[1],
+    ordered = /(\d+)\/(\d+) ordered/.exec(text);
+  const parts = [
+    prs ? (
+      <>
+        <LocalizedText text={"PR ถึงซัพ"} /> {prs}
+      </>
+    ) : null,
+    listed ? (
+      <>
+        <LocalizedText text={"รายการที่ต้องซื้อ"} /> {listed}
+      </>
+    ) : null,
+    ordered ? (
+      <>
+        <LocalizedText text={"สั่งซื้อแล้ว"} /> {ordered[1]}/{ordered[2]}
+      </>
+    ) : null,
+  ].filter(Boolean);
+  if (!parts.length) return <LocalizedText text={"รายการที่ต้องซื้อ"} />;
+  return (
+    <>
+      {parts.map((part, index) => (
+        <span key={index}>
+          {index ? " · " : ""}
+          {part}
+        </span>
+      ))}
+    </>
+  );
+}
+
 /** Where the PR stands in the ERP: its ERP number (a link into the ERP) and status, or that it still has to be sent. */
 function ErpCell({ erp, status }: { erp: PurchaseRequisition["erp"]; status: string }) {
-  // In the project's Request List there is no single ERP PR number: Purchasing raises PRs per supplier from its lines.
+  // Sent by supplier there is no single ERP PR number: one PR per supplier, and the other lines in the project's Purchase list.
   if (erp.target === "REQUEST_LIST")
     return (
       <>
-        <span className="mono">Request List</span>
-        {erp.error && status === "Approved" ? <StatusBadge status="" label="ถูกลบใน ERP" tone="danger" /> : <small className="muted">{erp.statusLabel ?? ""}</small>}
+        <span className="mono">ERP</span>
+        {erp.error && status === "Approved" ? (
+          <StatusBadge status="" label="ถูกลบใน ERP" tone="danger" />
+        ) : (
+          <small className="muted">
+            <RoutedSummary label={erp.statusLabel} />
+          </small>
+        )}
       </>
     );
   // An error beside an ERP number is the ERP having deleted the PR: the requester can take it back.
@@ -1781,7 +1827,13 @@ function ErpCell({ erp, status }: { erp: PurchaseRequisition["erp"]; status: str
 const LINE_ERP_TONE: Record<string, PgTone> = { WAITING: "neutral", IN_PR: "soft", ORDERED: "success", CANCELLED: "danger" };
 const LINE_ERP_LABEL: Record<string, string> = { WAITING: "รอจัดซื้อ", IN_PR: "อยู่ใน PR ของ ERP", ORDERED: "สั่งซื้อแล้ว", CANCELLED: "ยกเลิกใน ERP" };
 
-/** What the ERP did with one line of a request in the project's Request List: its status, then every ERP PR and PO it was ordered on. */
+/** An ERP document number with its kind in front, unless the number already starts with it (PR2612-0001). */
+const docNo = (kind: "PR" | "PO", number: string) => (number.toUpperCase().startsWith(kind) ? number : `${kind} ${number}`);
+
+/**
+ * What the ERP did with one line of a request sent by supplier: which way it went (its supplier's ERP PR, or the project's Purchase
+ * list), its status, then every ERP PR and PO it was ordered on.
+ */
 function LineErp({ erp }: { erp: LineErpView | undefined }) {
   // No answer from the ERP for this line (its sheet is not uploaded yet, or was uploaded by hand): nothing is claimed.
   if (!erp?.status) return <span className="muted">—</span>;
@@ -1789,9 +1841,12 @@ function LineErp({ erp }: { erp: LineErpView | undefined }) {
   return (
     <>
       <StatusBadge status="" label={LINE_ERP_LABEL[status] ?? erp.statusLabel ?? status} tone={LINE_ERP_TONE[status] ?? "neutral"} />
+      <small className="muted">
+        <LocalizedText text={erp.group ? "PR ถึงซัพ" : "รายการที่ต้องซื้อ"} />
+      </small>
       {erp.orders.map((order, index) => (
         <small className="muted" key={index}>
-          {[order.prNo ? `PR ${order.prNo}` : "", order.poNo ? `PO ${order.poNo}` : "", order.supplierName ?? "", order.quantity === null ? "" : `× ${quantity(order.quantity)}`]
+          {[order.prNo ? docNo("PR", order.prNo) : "", order.poNo ? docNo("PO", order.poNo) : "", order.supplierName ?? "", order.quantity === null ? "" : `× ${quantity(order.quantity)}`]
             .filter(Boolean)
             .join(" · ")}
         </small>
@@ -1890,7 +1945,7 @@ function PrDetailModal({
     try {
       const result = await apiRequest<ErpOutcome>(`/api/v1/purchase-requisitions/${id}/erp-send`, body({ department: chosenDepartment || undefined }));
       if (result.sent) {
-        notify(`${detail?.purchaseRequisition.number}: ${result.requestList ? "ERP Request List" : `ERP ${result.prNo}`}`);
+        notify(`${detail?.purchaseRequisition.number}: ${result.requestList && !result.prNo ? `ERP · ${t("รายการที่ต้องซื้อ")}` : `ERP ${result.prNo}`}`);
         reload();
         onChanged();
         return;
@@ -1925,8 +1980,6 @@ function PrDetailModal({
   const hasLineRefs = lines.some((line) => line.erp?.lineRef);
   // The ERP column is there once the ERP has answered for a line.
   const hasLineAnswers = lines.some((line) => line.erp?.status);
-  // "Request List · 2/5 ordered" from the server, said in the reader's language.
-  const orderedOf = /(\d+)\/(\d+) ordered/.exec(erp?.statusLabel ?? "");
   const downloadSheet = () => {
     if (!detail || !pr) return;
     exportXlsx(
@@ -1977,8 +2030,9 @@ function PrDetailModal({
     }
   };
   const mayAct = Boolean(pr && (pr.requestedBy === bootstrap.user.id || bootstrap.user.roles.includes("Admin")) && hasPermission(bootstrap, "procurement.request"));
+  // Only where the server hands out a sheet: lines the app sent by itself are in the ERP already, and an upload would add them again.
   const sheetButton =
-    hasLineRefs && listMode !== "off" ? (
+    hasLineRefs && listMode === "excel" ? (
       <button className="btn ghost sm" type="button" data-guide="pr.request-list-excel" onClick={downloadSheet}>
         <Icon name="download" />
         <LocalizedText text={"ดาวน์โหลด Excel สำหรับ Request List"} />
@@ -2082,14 +2136,9 @@ function PrDetailModal({
                 <Icon name="truck" />
                 <span>
                   <strong>
-                    <LocalizedText text={"อยู่ใน Request List ของโครงการใน ERP"} />
-                  </strong>
-                  {orderedOf ? (
-                    <>
-                      {" "}
-                      · <LocalizedText text={"สั่งซื้อแล้ว"} /> {orderedOf[1]}/{orderedOf[2]}
-                    </>
-                  ) : null}
+                    <LocalizedText text={"ส่งเข้า ERP แล้ว"} />
+                  </strong>{" "}
+                  · <RoutedSummary label={erp.statusLabel} />
                   {erp.cancelPending ? (
                     <>
                       {" "}

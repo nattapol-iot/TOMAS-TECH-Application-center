@@ -165,12 +165,14 @@ export const erpLineRemark = (line: ErpLine): string =>
 
 /**
  * The purchase_request_create arguments for one approved requisition. The ERP has no modules or substitutes, so a line's
- * module and what it replaces travel in its remark; fields longer than the ERP allows are shortened, never dropped.
+ * module and what it replaces travel in its remark; fields longer than the ERP allows are shortened, never dropped. `supplierId` is the
+ * ERP's id of the supplier when the requester chose one: the lines are then that supplier's alone (PEGASUS_ERP_BUY_LIST_OR_PR_TH.md).
  */
-export function erpRequestArguments(header: ErpHeader, lines: ErpLine[], appBaseUrl: string): Record<string, unknown> {
+export function erpRequestArguments(header: ErpHeader, lines: ErpLine[], appBaseUrl: string, supplierId: number | null = null): Record<string, unknown> {
   const describe = erpLineRemark;
   return {
     external_ref: header.erp_ref,
+    ...(supplierId ? { suggested_supplier_id: supplierId } : {}),
     department: header.erp_department,
     needed_by_date: dateOnly(header.required_date),
     justification: header.purpose?.trim() || `Material for ${header.project_no} ${header.project_name} (${header.pr_no})`,

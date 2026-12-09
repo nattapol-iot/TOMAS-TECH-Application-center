@@ -203,6 +203,7 @@ GO
 :r database/migrations/139_access_admin.sql
 :r database/migrations/140_menu_access_rules.sql
 :r database/migrations/141_pr_quotation_line_links.sql
+:r database/migrations/142_pr_line_erp_group.sql
 
 USE [$(DatabaseName)];
 GO
