@@ -583,6 +583,24 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
   // remounts the screen when Back, Forward or a pasted link changes that place under it.
   const screenLink = useRef<ScreenLinkState>({ view: "", path: [], params: {}, opened: {}, fromLink: false });
   const [linkRevision, setLinkRevision] = useState(0);
+  // Motion phase 1: a new screen fades in and rises 6px instead of appearing at once. The Web Animations
+  // API restarts it on the same <main> without remounting, so no screen loses its state; it leaves no
+  // transform behind when it ends.
+  const pageRef = useRef<HTMLElement>(null);
+  const shownView = useRef(view);
+  useEffect(() => {
+    if (shownView.current === view) return;
+    shownView.current = view;
+    const page = pageRef.current;
+    if (!page || typeof page.animate !== "function" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    page.animate(
+      [
+        { opacity: 0, transform: "translateY(6px)" },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
+  }, [view]);
   const screenLinkValue = useMemo(() => ({ view, base: address, userId: bootstrap?.user.id ?? 0, state: screenLink }), [view, address, bootstrap?.user.id]);
   const linkStateFor = useCallback((open: string, base: string) => {
     if (screenLink.current.view !== open) screenLink.current = screenPlace(window.location.hash, open, base);
@@ -1507,7 +1525,7 @@ export default function ProductionApp({ initialVerifyCode }: { initialVerifyCode
             </div>
           ) : null}
           <ScreenLinkProvider value={screenLinkValue}>
-            <main className="page" key={linkRevision}>
+            <main className="page" key={linkRevision} ref={pageRef}>
               {view === "dashboard" ? (
                 heldRoles.some((role) => DASHBOARD_ROLES.includes(role)) ? (
                   <ExecutiveDashboard

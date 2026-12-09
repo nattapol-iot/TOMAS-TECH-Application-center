@@ -6,7 +6,7 @@
    ========================================================================== */
 
 import { promptDialog } from "./dialogs";
-import { useEffect, useId, useRef } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useT } from "./i18n";
 import { useLinkedControl } from "./screen-link";
 
@@ -663,16 +663,56 @@ export function Tabs<T extends string>({
   const t = useT();
   const ids = tabs.map((tab) => tab.id as string).join("|");
   useLinkedControl(link === undefined ? (tabs[0] ? `tab-${tabs[0].id}` : null) : link, active, onChange as (id: string) => void, { empty: "", valid: (id) => ids.split("|").includes(id) });
+  const listRef = useTabsInk(active, ids);
   return (
-    <div className="tabs" role="tablist">
+    <div className="tabs" role="tablist" ref={listRef}>
       {tabs.map((tab) => (
         <button key={tab.id} role="tab" type="button" aria-selected={active === tab.id} data-tab={tab.id} className={active === tab.id ? "tab active" : "tab"} onClick={() => onChange(tab.id)}>
           {tab.raw ? tab.label : t(tab.label)}
           {tab.count !== undefined ? <em>{tab.count}</em> : null}
         </button>
       ))}
+      <i className="tabs-ink" aria-hidden="true" />
     </div>
   );
+}
+
+/**
+ * One underline that slides to the picked tab (motion phase 1, globals.css .tabs-ink).
+ * It measures the active tab against the list, so every skin's tab size works; until it
+ * has measured, or when the active tab is hidden, the tabs keep their own bottom border.
+ */
+function useTabsInk(active: string, ids: string) {
+  const listRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const place = () => {
+      const tab = list.querySelector<HTMLElement>(":scope > .tab.active");
+      if (!tab || tab.offsetWidth === 0) {
+        list.classList.remove("has-ink");
+        return;
+      }
+      const box = list.getBoundingClientRect();
+      const mark = tab.getBoundingClientRect();
+      list.style.setProperty("--ink-x", `${mark.left - box.left - list.clientLeft + list.scrollLeft}px`);
+      list.style.setProperty("--ink-y", `${mark.bottom - box.top - list.clientTop + list.scrollTop - 2}px`);
+      list.style.setProperty("--ink-w", `${mark.width}px`);
+      list.classList.add("has-ink");
+    };
+    place();
+    const frame = requestAnimationFrame(() => list.classList.add("ink-ready"));
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    if (observer) {
+      observer.observe(list);
+      list.querySelectorAll(":scope > .tab").forEach((tab) => observer.observe(tab));
+    }
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
+  }, [active, ids]);
+  return listRef;
 }
 
 /* --------------------------------------------------------------------------
@@ -929,6 +969,38 @@ function useOverlay(onClose: () => void) {
   return closeButton;
 }
 
+/** How long the exit animation runs (globals.css .overlay.is-closing) before the overlay unmounts. */
+const OVERLAY_EXIT_MS = { modal: 120, drawer: 200 } as const;
+
+function prefersLessMotion() {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/**
+ * Closing by the X, the backdrop or Escape plays a short exit, then calls onClose. If the
+ * owner keeps the overlay open (an unsaved-changes question, say), it shows again as it was.
+ * Buttons the screen puts in the footer still call onClose straight away.
+ */
+function useOverlayExit(onClose: () => void, exitMs: number) {
+  const [closing, setClosing] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const requestClose = useCallback(() => {
+    if (timer.current !== undefined) return;
+    if (prefersLessMotion()) {
+      onClose();
+      return;
+    }
+    setClosing(true);
+    timer.current = window.setTimeout(() => {
+      timer.current = undefined;
+      setClosing(false);
+      onClose();
+    }, exitMs);
+  }, [onClose, exitMs]);
+  return [closing, requestClose] as const;
+}
+
 export function Modal({
   title,
   subtitle,
@@ -945,18 +1017,19 @@ export function Modal({
   size?: "sm" | "md" | "lg" | "xl" | "wide" | "full";
 }) {
   const t = useT();
-  const closeButton = useOverlay(onClose);
+  const [closing, requestClose] = useOverlayExit(onClose, OVERLAY_EXIT_MS.modal);
+  const closeButton = useOverlay(requestClose);
   const labelId = useId();
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby={labelId}>
-      <button type="button" className="overlay-backdrop" aria-label={t("Close dialog")} onClick={onClose} />
+    <div className={closing ? "overlay is-closing" : "overlay"} role="dialog" aria-modal="true" aria-labelledby={labelId}>
+      <button type="button" className="overlay-backdrop" aria-label={t("Close dialog")} onClick={requestClose} />
       <div className={`modal ${size}`}>
         <header className="overlay-head">
           <div>
             <h2 id={labelId}>{t(title)}</h2>
             {subtitle ? <p>{t(subtitle)}</p> : null}
           </div>
-          <button ref={closeButton} type="button" className="icon-btn" onClick={onClose} aria-label={t("Close")}>
+          <button ref={closeButton} type="button" className="icon-btn" onClick={requestClose} aria-label={t("Close")}>
             <Icon name="x" />
           </button>
         </header>
@@ -983,18 +1056,19 @@ export function Drawer({
   width?: number;
 }) {
   const t = useT();
-  const closeButton = useOverlay(onClose);
+  const [closing, requestClose] = useOverlayExit(onClose, OVERLAY_EXIT_MS.drawer);
+  const closeButton = useOverlay(requestClose);
   const labelId = useId();
   return (
-    <div className="overlay drawer-overlay" role="dialog" aria-modal="true" aria-labelledby={labelId}>
-      <button type="button" className="overlay-backdrop" aria-label={t("Close drawer")} onClick={onClose} />
+    <div className={closing ? "overlay drawer-overlay is-closing" : "overlay drawer-overlay"} role="dialog" aria-modal="true" aria-labelledby={labelId}>
+      <button type="button" className="overlay-backdrop" aria-label={t("Close drawer")} onClick={requestClose} />
       <aside className="drawer" style={{ width }}>
         <header className="overlay-head">
           <div>
             <h2 id={labelId}>{t(title)}</h2>
             {subtitle ? <p>{t(subtitle)}</p> : null}
           </div>
-          <button ref={closeButton} type="button" className="icon-btn" onClick={onClose} aria-label={t("Close")}>
+          <button ref={closeButton} type="button" className="icon-btn" onClick={requestClose} aria-label={t("Close")}>
             <Icon name="x" />
           </button>
         </header>

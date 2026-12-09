@@ -40,6 +40,15 @@
   --brand-sky: #189be0;
   --brand-gold: #ffc20e;
 
+  /* Motion (2026-12-09): one speed and one feel for every screen. Things
+     arriving ease out and land softly; things leaving ease in and go faster. */
+  --motion-fast: 120ms; /* hover, press, small colour changes */
+  --motion-base: 200ms; /* page change, tabs, dialogs, dropdowns */
+  --motion-slow: 320ms; /* drawers, larger panels */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1); /* same curve as --pg-ease */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
   /* Semantic */
   --blue: #2563eb;
   --blue-hover: #1d4ed8;
@@ -1709,7 +1718,7 @@ a {
 }
 .nav-group-toggle .icon {
   font-size: 13px;
-  transition: transform 160ms ease;
+  transition: transform var(--motion-base) var(--ease-out);
 }
 .nav-group-toggle[aria-expanded="false"] .icon {
   transform: rotate(-90deg);
@@ -1729,8 +1738,9 @@ a {
   font-size: var(--fs-sm);
   text-align: left;
   transition:
-    background 120ms ease,
-    color 120ms ease;
+    background var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
 }
 
 .nav-item .icon {
@@ -2129,9 +2139,11 @@ a {
   font-weight: 550;
   white-space: nowrap;
   transition:
-    background 120ms ease,
-    border-color 120ms ease,
-    color 120ms ease;
+    background var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
 }
 .btn .icon {
   font-size: 15px;
@@ -4695,6 +4707,9 @@ tbody tr.subtotal-row:hover td {
   font-size: var(--fs-sm);
   font-weight: 550;
   white-space: nowrap;
+  transition:
+    color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out);
 }
 .tab:hover {
   color: var(--ink);
@@ -4736,7 +4751,7 @@ body.fullscreen-overlay-open {
   padding: 24px;
   background: rgb(15 23 42 / 0.42);
   backdrop-filter: blur(2px);
-  animation: fade 140ms ease;
+  animation: fade var(--motion-base) var(--ease-out);
 }
 .overlay.drawer-overlay {
   place-items: stretch;
@@ -4777,12 +4792,143 @@ body.fullscreen-overlay-open {
 }
 @keyframes pop {
   from {
-    transform: translateY(8px) scale(0.99);
+    transform: translateY(8px) scale(0.98);
     opacity: 0;
   }
   to {
     transform: none;
     opacity: 1;
+  }
+}
+
+/* Motion phase 1 (2026-12-09) — one shared feel for the whole app.
+   Leaving: Modal and Drawer add .is-closing when closed by the X, the
+   backdrop or Escape, and unmount when this short animation ends (ui.tsx). */
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pop-out {
+  to {
+    transform: translateY(6px) scale(0.98);
+    opacity: 0;
+  }
+}
+@keyframes slide-out {
+  to {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+}
+@keyframes toast-in {
+  from {
+    translate: 0 12px;
+    opacity: 0;
+  }
+}
+@keyframes nav-open {
+  from {
+    transform: translateY(-4px);
+    opacity: 0;
+  }
+}
+.overlay.is-closing {
+  animation: fade-out var(--motion-fast) var(--ease-in) forwards;
+  pointer-events: none;
+}
+.overlay.is-closing > .modal {
+  animation: pop-out var(--motion-fast) var(--ease-in) forwards;
+}
+.overlay.is-closing > .drawer {
+  animation: slide-out var(--motion-base) var(--ease-in) forwards;
+}
+/* The Pegasus skin sets its own entrances on .pg-skin .overlay / .modal; these win by one class. */
+.pg-skin .overlay.is-closing {
+  animation: fade-out var(--motion-fast) var(--ease-in) forwards;
+}
+.pg-skin .overlay.is-closing > .modal {
+  animation: pop-out var(--motion-fast) var(--ease-in) forwards;
+}
+.pg-skin .overlay.is-closing > .drawer {
+  animation: slide-out var(--motion-base) var(--ease-in) forwards;
+}
+
+/* Press feedback: a button gives a little under the pointer. */
+.btn:not(:disabled):active,
+.icon-btn:not(:disabled):active,
+.nav-item:active {
+  transform: scale(0.97);
+}
+/* Pegasus buttons list only colours in their transition; add the press. */
+.pg-skin .btn:not(:disabled) {
+  transition:
+    background-color 150ms var(--pg-ease),
+    color 150ms var(--pg-ease),
+    transform var(--motion-fast) var(--ease-out);
+}
+
+/* A menu group that opens lets its entries drop in instead of popping up. */
+.nav-subitems:not([hidden]) {
+  animation: nav-open var(--motion-base) var(--ease-out);
+}
+
+/* The shared Tabs slide one underline to the picked tab (ui.tsx sets --ink-x,
+   --ink-y and --ink-w). Until it has measured, the tabs keep their own border. */
+.tabs.has-ink {
+  position: relative;
+}
+.tabs.has-ink > .tab.active {
+  border-bottom-color: transparent !important;
+}
+.tabs-ink {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--ink-w, 0);
+  height: 2px;
+  border-radius: 2px;
+  background: var(--tab-ink, var(--pg-primary, var(--blue)));
+  transform: translate(var(--ink-x, 0), var(--ink-y, 0));
+  pointer-events: none;
+}
+.tabs:not(.has-ink) > .tabs-ink {
+  display: none;
+}
+.tabs.ink-ready > .tabs-ink {
+  transition:
+    transform var(--motion-base) var(--ease-out),
+    width var(--motion-base) var(--ease-out);
+}
+
+/* One rule for people who ask the system for less motion: transitions finish
+   at once and the entrances above are skipped. Spinners keep their own slower
+   rule (.spinner), so loading still shows. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  .overlay,
+  .overlay > .modal,
+  .overlay > .drawer,
+  .overlay.is-closing,
+  .overlay.is-closing > .modal,
+  .overlay.is-closing > .drawer,
+  .pg-skin .overlay.is-closing,
+  .pg-skin .overlay.is-closing > .modal,
+  .pg-skin .overlay.is-closing > .drawer,
+  .toast,
+  .nav-subitems:not([hidden]) {
+    animation: none;
+  }
+  .btn:not(:disabled):active,
+  .icon-btn:not(:disabled):active,
+  .nav-item:active {
+    transform: none;
   }
 }
 
@@ -4794,7 +4940,7 @@ body.fullscreen-overlay-open {
   background: var(--surface);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-xl);
-  animation: pop 160ms ease;
+  animation: pop var(--motion-base) var(--ease-out);
 }
 .modal.sm {
   max-width: 460px;
@@ -4843,7 +4989,7 @@ body.fullscreen-overlay-open {
   background: var(--surface);
   border-left: 1px solid var(--line);
   box-shadow: var(--shadow-xl);
-  animation: slide-in 160ms ease;
+  animation: slide-in var(--motion-slow) var(--ease-out);
 }
 
 .overlay-head {
@@ -5298,7 +5444,8 @@ tbody tr.diff-change:hover td {
   color: #fff;
   font-size: var(--fs-sm);
   box-shadow: var(--shadow-lg);
-  animation: pop 160ms ease;
+  /* toast-in moves translate, not transform, so the centring translateX(-50%) holds. */
+  animation: toast-in var(--motion-slow) var(--ease-out);
 }
 .toast .icon {
   color: #4ade80;
