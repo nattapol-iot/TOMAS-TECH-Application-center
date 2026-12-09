@@ -50,7 +50,6 @@ import {
   findOrCreateSupplier,
   updateSupplierQuotation,
   listAllQuotationLinesForPriceLibrary,
-  listEstimates,
   listMyEstimateAssignments,
   listProjects,
   listQuotationLines,
@@ -60,11 +59,9 @@ import {
   listSupplierQuotations,
   listSupplierPriceHistory,
   listWaitingSupplierPrices,
-  loadEstimateCostWorkspace,
+  listEstimatePriceLines,
   saveQuotationLines,
   type BootstrapData,
-  type EstimateCostItem,
-  type EstimateSummary,
   type MyEstimateAssignment,
   type PagedResult,
   type ProjectHealth,
@@ -72,7 +69,7 @@ import {
   type QuotationLineForPriceLibrary,
   type QuotationLineItem,
   type SupplierQuotationRecord,
-  type SupplierPriceHistoryRecord,
+  type WaitingSupplierPriceLine,
 } from "../api-client";
 import { CopyLinkButton, Badge, Drawer, EmptyState, Field, Icon, Modal, PageHeader, Panel, Pill, ProgressCell, SearchInput, Tabs, Toolbar, LoadingBlock } from "../ui";
 import { COST_ITEM_LOOKUP_MIN_CHARS } from "../../../lib/cost-item-lookup";
@@ -468,17 +465,6 @@ function PermissionNotice({ permission, message }: { permission: string; message
   );
 }
 
-async function loadAllEstimates() {
-  const items: EstimateSummary[] = [];
-  let page = 1;
-  while (true) {
-    const result = await listEstimates({ page, pageSize: 100 });
-    items.push(...result.items);
-    if (items.length >= result.total || result.items.length === 0) return items;
-    page += 1;
-  }
-}
-
 async function loadAllProjects() {
   const items: ProjectSummary[] = [];
   let page = 1;
@@ -490,15 +476,18 @@ async function loadAllProjects() {
   }
 }
 
+/* The first page gives the total; the rest are read four at a time rather than one after another. */
 async function loadAllSupplierPriceHistory() {
-  const items: SupplierPriceHistoryRecord[] = [];
-  let page = 1;
-  while (true) {
-    const result = await listSupplierPriceHistory({ page, pageSize: 200 });
-    items.push(...result.items);
-    if (items.length >= result.total || result.items.length === 0) return items;
-    page += 1;
-  }
+  const pageSize = 200;
+  const first = await listSupplierPriceHistory({ page: 1, pageSize });
+  const pages = Math.ceil(first.total / pageSize);
+  const rest = await mapSettledLimited(
+    Array.from({ length: Math.max(0, pages - 1) }, (_, index) => index + 2),
+    4,
+    (page) => listSupplierPriceHistory({ page, pageSize }),
+  );
+  if (rest.some((result) => !result.ok)) throw new Error("Price history could not be loaded completely. Refresh to try again.");
+  return [...first.items, ...rest.flatMap((result) => (result.ok ? result.value.items : []))];
 }
 
 async function mapSettledLimited<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>) {
@@ -519,50 +508,46 @@ async function mapSettledLimited<T, R>(items: T[], limit: number, work: (item: T
   return results;
 }
 
+/** One estimate line as a Price Library / follow-up record. */
+function estimateLineRecord(item: WaitingSupplierPriceLine): PriceRecord {
+  return {
+    key: `${item.estimateId}:${item.id}`,
+    sourceKind: "Estimate",
+    estimateId: item.estimateId,
+    estimateNo: item.estimateNo,
+    estimateStatus: item.estimateStatus,
+    projectName: item.projectName,
+    customerName: item.customerName,
+    itemId: item.id,
+    itemCode: item.itemCode,
+    description: item.description,
+    brand: item.brand,
+    model: item.model,
+    supplierId: item.supplierId,
+    supplierName: item.supplierName,
+    quantity: item.quantity,
+    unit: item.unit,
+    unitCost: item.unitCost,
+    lineTotal: item.lineTotal,
+    priceSource: item.priceSource,
+    referenceNumber: item.referenceNumber,
+    priceDate: item.priceDate,
+    ownerName: item.ownerName,
+    lineStatus: item.lineStatus,
+    ageDays: ageInDays(item.priceDate),
+    sourceUrl: null,
+  };
+}
+
+/* The Price Library reads the priced estimate lines in one request (owner 2026-12-09: it hung while it opened every
+   estimate's workspace, five at a time; and requests left running after the tab changed held up Supplier Quotation). */
 async function loadPriceRecords(): Promise<PriceLoadState> {
-  const [estimates, historical, quotationLines] = await Promise.all([
-    loadAllEstimates(),
+  const [estimateLines, historical, quotationLines] = await Promise.all([
+    listEstimatePriceLines(),
     loadAllSupplierPriceHistory(),
     listAllQuotationLinesForPriceLibrary().catch(() => [] as QuotationLineForPriceLibrary[]),
   ]);
-  const settled = await mapSettledLimited(estimates, 5, async (estimate) => ({
-    estimate,
-    workspace: await loadEstimateCostWorkspace(estimate.id),
-  }));
-  const records: PriceRecord[] = [];
-  settled.forEach((result) => {
-    if (!result.ok) return;
-    const { estimate, workspace } = result.value;
-    workspace.costItems.forEach((item: EstimateCostItem) =>
-      records.push({
-        key: `${estimate.id}:${item.id}`,
-        sourceKind: "Estimate",
-        estimateId: estimate.id,
-        estimateNo: estimate.number,
-        estimateStatus: estimate.status,
-        projectName: estimate.projectName,
-        customerName: estimate.customerName,
-        itemId: item.id,
-        itemCode: item.itemCode,
-        description: item.description,
-        brand: item.brand,
-        model: item.model,
-        supplierId: item.supplierId,
-        supplierName: item.supplierName,
-        quantity: Number(item.quantity),
-        unit: item.unit,
-        unitCost: Number(item.unitCost),
-        lineTotal: Number(item.lineTotal),
-        priceSource: item.priceSource,
-        referenceNumber: item.referenceNumber,
-        priceDate: item.priceDate,
-        ownerName: item.ownerName,
-        lineStatus: item.status,
-        ageDays: ageInDays(item.priceDate),
-        sourceUrl: null,
-      }),
-    );
-  });
+  const records: PriceRecord[] = estimateLines.items.map(estimateLineRecord);
   historical.forEach((item) =>
     records.push({
       key: `history:${item.id}`,
@@ -626,10 +611,10 @@ async function loadPriceRecords(): Promise<PriceLoadState> {
   records.sort((a, b) => (b.priceDate ?? "").localeCompare(a.priceDate ?? "") || b.itemId - a.itemId);
   return {
     records,
-    estimateCount: estimates.length,
+    estimateCount: estimateLines.estimateCount,
     historicalCount: historical.length,
     quotationLineCount: quotationLines.length,
-    skippedWorkspaces: settled.filter((item) => !item.ok).length,
+    skippedWorkspaces: 0,
   };
 }
 
@@ -5889,35 +5874,7 @@ function useWaitingSupplierPrices(enabled: boolean) {
     try {
       const result = await listWaitingSupplierPrices();
       setEstimateCount(result.estimateCount);
-      setRecords(
-        result.items.map((item) => ({
-          key: `${item.estimateId}:${item.id}`,
-          sourceKind: "Estimate",
-          estimateId: item.estimateId,
-          estimateNo: item.estimateNo,
-          estimateStatus: item.estimateStatus,
-          projectName: item.projectName,
-          customerName: item.customerName,
-          itemId: item.id,
-          itemCode: item.itemCode,
-          description: item.description,
-          brand: item.brand,
-          model: item.model,
-          supplierId: item.supplierId,
-          supplierName: item.supplierName,
-          quantity: item.quantity,
-          unit: item.unit,
-          unitCost: item.unitCost,
-          lineTotal: item.lineTotal,
-          priceSource: item.priceSource,
-          referenceNumber: item.referenceNumber,
-          priceDate: item.priceDate,
-          ownerName: item.ownerName,
-          lineStatus: item.lineStatus,
-          ageDays: ageInDays(item.priceDate),
-          sourceUrl: null,
-        })),
-      );
+      setRecords(result.items.map(estimateLineRecord));
     } catch (requestError) {
       setError(toError(requestError));
     } finally {

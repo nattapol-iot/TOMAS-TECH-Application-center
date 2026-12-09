@@ -118,3 +118,12 @@ test("Waiting Supplier Price reads its own list instead of every estimate's work
   assert.match(view, /rows=\{pageRows\}/);
   assert.match(view, /paging=\{paging\}/);
 });
+
+test("the Price Library reads estimate prices in one request and history pages in parallel (2026-12-09)", () => {
+  const screens = readFileSync(new URL("../app/system/production/PlanningPricingScreens.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const start = screens.indexOf("async function loadPriceRecords(");
+  const loader = screens.slice(start, screens.indexOf("\n}\n", start));
+  assert.match(loader, /listEstimatePriceLines\(\)/);
+  assert.doesNotMatch(screens, /loadEstimateCostWorkspace/);
+  assert.match(screens, /mapSettledLimited\(\s*Array\.from\(\{ length: Math\.max\(0, pages - 1\) \}/);
+});

@@ -48,7 +48,7 @@ type WaitingPriceRow = {
   description: string;
   brand: string;
   model: string;
-  supplier_id: number | string;
+  supplier_id: number | string | null;
   supplier_name: string | null;
   qty: number | string;
   unit: string;
@@ -61,56 +61,67 @@ type WaitingPriceRow = {
   status: string;
 };
 
+/* Estimate lines for the pricing screens, read in one query (owner 2026-12-09: the pages hung). The screens used to open
+   the full cost workspace of every estimate, five at a time. Only current-revision lines of live estimates count, as in
+   the workspace. Any estimate.read holder may open every estimate's workspace, so the same permission covers these lists.
+   - waiting: lines with a supplier and a missing, undated or old price. The 179-day cut is one day wider than the page's
+     "older than 180 days" so a time-zone edge never drops a line; the page applies the exact rule.
+   - priced: lines with a price, for the Price Library. */
+async function readEstimatePriceLines(database: Database, kind: "waiting" | "priced") {
+  const filter =
+    kind === "waiting" ? "ci.supplier_id IS NOT NULL AND (ci.unit_cost <= 0 OR ci.price_date IS NULL OR ci.price_date < DATEADD(day, -179, CONVERT(date, SYSUTCDATETIME())))" : "ci.unit_cost > 0";
+  const result = await database.query<WaitingPriceRow>(`
+    SELECT ci.id, ci.estimate_id, e.estimate_no, e.status AS estimate_status, e.project_name, c.name AS customer_name,
+           ci.item_code, ci.description, ci.brand, ci.model, ci.supplier_id, s.name AS supplier_name, ci.qty, ci.unit,
+           ci.unit_cost, ci.line_total, ci.price_source, ci.reference_no, ci.price_date, owner_user.name AS owner_name, ci.status
+    FROM dbo.cost_items ci
+    INNER JOIN dbo.estimates e ON e.id = ci.estimate_id AND e.revision = ci.revision
+    INNER JOIN dbo.customers c ON c.id = e.customer_id
+    INNER JOIN dbo.users owner_user ON owner_user.id = ci.owner_id
+    LEFT JOIN dbo.suppliers s ON s.id = ci.supplier_id
+    WHERE ci.deleted_at IS NULL AND e.deleted_at IS NULL AND e.archived_at IS NULL AND ${filter}
+    ORDER BY e.updated_at DESC, e.id DESC, ci.category_code, ci.sort_order, ci.id;
+
+    SELECT COUNT(*) AS estimate_count FROM dbo.estimates e WHERE e.deleted_at IS NULL AND e.archived_at IS NULL;
+  `);
+  const sets = result.recordsets as unknown as [WaitingPriceRow[], Array<{ estimate_count: number | string }>];
+  return {
+    estimateCount: Number(sets[1]?.[0]?.estimate_count ?? 0),
+    items: (sets[0] ?? []).map((row) => ({
+      id: Number(row.id),
+      estimateId: Number(row.estimate_id),
+      estimateNo: row.estimate_no,
+      estimateStatus: row.estimate_status,
+      projectName: row.project_name,
+      customerName: row.customer_name,
+      itemCode: row.item_code,
+      description: row.description,
+      brand: row.brand,
+      model: row.model,
+      supplierId: row.supplier_id === null ? null : Number(row.supplier_id),
+      supplierName: row.supplier_name,
+      quantity: Number(row.qty),
+      unit: row.unit,
+      unitCost: Number(row.unit_cost),
+      lineTotal: Number(row.line_total),
+      priceSource: row.price_source,
+      referenceNumber: row.reference_no,
+      priceDate: row.price_date === null ? null : typeof row.price_date === "string" ? row.price_date.slice(0, 10) : row.price_date.toISOString().slice(0, 10),
+      ownerName: row.owner_name,
+      lineStatus: row.status,
+    })),
+  };
+}
+
 export function registerPricingRoutes(app: FastifyInstance, database: Database, users: CurrentUserService): void {
-  /* Waiting Supplier Price (owner 2026-12-09: the page hung). The page used to open the full cost workspace of every
-     estimate, five at a time, and the whole price history, to keep a few lines. This reads only the current-revision
-     estimate lines that have a supplier and a missing, undated or old price, in one query. The 179-day cut is one day
-     wider than the page's "older than 180 days" so a time-zone edge never drops a line; the page applies the exact rule.
-     Any estimate.read holder may open every estimate's workspace, so the same permission covers this list. */
   app.get("/api/v1/pricing/waiting-supplier-prices", async (request) => {
     await users.demandPermission(request, "estimate.read");
-    const result = await database.query<WaitingPriceRow>(`
-      SELECT ci.id, ci.estimate_id, e.estimate_no, e.status AS estimate_status, e.project_name, c.name AS customer_name,
-             ci.item_code, ci.description, ci.brand, ci.model, ci.supplier_id, s.name AS supplier_name, ci.qty, ci.unit,
-             ci.unit_cost, ci.line_total, ci.price_source, ci.reference_no, ci.price_date, owner_user.name AS owner_name, ci.status
-      FROM dbo.cost_items ci
-      INNER JOIN dbo.estimates e ON e.id = ci.estimate_id AND e.revision = ci.revision
-      INNER JOIN dbo.customers c ON c.id = e.customer_id
-      INNER JOIN dbo.users owner_user ON owner_user.id = ci.owner_id
-      LEFT JOIN dbo.suppliers s ON s.id = ci.supplier_id
-      WHERE ci.deleted_at IS NULL AND e.deleted_at IS NULL AND e.archived_at IS NULL AND ci.supplier_id IS NOT NULL
-        AND (ci.unit_cost <= 0 OR ci.price_date IS NULL OR ci.price_date < DATEADD(day, -179, CONVERT(date, SYSUTCDATETIME())))
-      ORDER BY e.updated_at DESC, e.id DESC, ci.category_code, ci.sort_order, ci.id;
+    return readEstimatePriceLines(database, "waiting");
+  });
 
-      SELECT COUNT(*) AS estimate_count FROM dbo.estimates e WHERE e.deleted_at IS NULL AND e.archived_at IS NULL;
-    `);
-    const sets = result.recordsets as unknown as [WaitingPriceRow[], Array<{ estimate_count: number | string }>];
-    return {
-      estimateCount: Number(sets[1]?.[0]?.estimate_count ?? 0),
-      items: (sets[0] ?? []).map((row) => ({
-        id: Number(row.id),
-        estimateId: Number(row.estimate_id),
-        estimateNo: row.estimate_no,
-        estimateStatus: row.estimate_status,
-        projectName: row.project_name,
-        customerName: row.customer_name,
-        itemCode: row.item_code,
-        description: row.description,
-        brand: row.brand,
-        model: row.model,
-        supplierId: Number(row.supplier_id),
-        supplierName: row.supplier_name,
-        quantity: Number(row.qty),
-        unit: row.unit,
-        unitCost: Number(row.unit_cost),
-        lineTotal: Number(row.line_total),
-        priceSource: row.price_source,
-        referenceNumber: row.reference_no,
-        priceDate: row.price_date === null ? null : typeof row.price_date === "string" ? row.price_date.slice(0, 10) : row.price_date.toISOString().slice(0, 10),
-        ownerName: row.owner_name,
-        lineStatus: row.status,
-      })),
-    };
+  app.get("/api/v1/pricing/estimate-prices", async (request) => {
+    await users.demandPermission(request, "estimate.read");
+    return readEstimatePriceLines(database, "priced");
   });
 
   app.get("/api/v1/pricing/history", async (request) => {

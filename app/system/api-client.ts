@@ -1527,7 +1527,7 @@ export type WaitingSupplierPriceLine = {
   description: string;
   brand: string;
   model: string;
-  supplierId: number;
+  supplierId: number | null;
   supplierName: string | null;
   quantity: number;
   unit: string;
@@ -1541,6 +1541,9 @@ export type WaitingSupplierPriceLine = {
 };
 
 export const listWaitingSupplierPrices = () => apiRequest<{ items: WaitingSupplierPriceLine[]; estimateCount: number }>("/api/v1/pricing/waiting-supplier-prices");
+
+/** Every priced line of the live estimates, for the Price Library, in one request (2026-12-09). */
+export const listEstimatePriceLines = () => apiRequest<{ items: WaitingSupplierPriceLine[]; estimateCount: number }>("/api/v1/pricing/estimate-prices");
 
 export const listSupplierPriceHistory = (values: { page?: number; pageSize?: number; search?: string; supplierId?: number } = {}) =>
   apiRequest<PagedResult<SupplierPriceHistoryRecord>>(`/api/v1/pricing/history${queryString(values)}`);

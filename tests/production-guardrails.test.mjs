@@ -838,9 +838,12 @@ test("the Item type-ahead searches the same price feeds the Price Library shows"
   for (const feed of ["cost_items", "supplier_price_history", "supplier_quotation_lines"]) {
     assert.match(lookup, new RegExp(`FROM dbo\\.${feed}\\b`), `the Item type-ahead does not search ${feed}`);
   }
-  for (const loader of ["loadAllSupplierPriceHistory", "listAllQuotationLinesForPriceLibrary", "loadEstimateCostWorkspace"]) {
+  // Estimate prices come from GET /api/v1/pricing/estimate-prices since 2026-12-09, which reads cost_items in one query.
+  for (const loader of ["loadAllSupplierPriceHistory", "listAllQuotationLinesForPriceLibrary", "listEstimatePriceLines"]) {
     assert.ok(library.includes(loader), `the Price Library no longer reads ${loader}; the feeds have drifted apart`);
   }
+  const pricing = await readFile(new URL("backend-node/src/routes/pricing.ts", root), "utf8");
+  assert.match(pricing, /FROM dbo\.cost_items ci\s/, "the Price Library's estimate feed no longer reads cost_items");
 
   // A pick is useless if the API then rejects the provenance it stamped on the line.
   const mapStart = lib.indexOf("const PRICE_SOURCE_OF");
