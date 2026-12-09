@@ -36,6 +36,7 @@
   min-width: 2146px;
 }
 
+/* The QT column (165px, room for "QT-2026-0113 · 1.1 +1") takes its extra 20px from the description, so the sheet fits a 1920 screen as before. */
 .pg-skin .pr-plan-table.with-qt {
   min-width: 1631px;
 }
@@ -60,4 +61,36 @@
 .pg-skin .pr-plan-table td.pg-in input[aria-invalid="true"] {
   color: var(--pg-red-fg);
   background: var(--pg-danger-bg);
+}
+
+/* The QT cell: the first linked QT line by name and the rest as +n, cut to the column (all of them on hover). */
+.pg-skin .pr-plan-table .btn.pr-qt-linked {
+  display: inline-flex;
+  max-width: 100%;
+  gap: 3px;
+  align-items: center;
+  padding-inline: 7px;
+}
+
+.pg-skin .pr-plan-table .pr-qt-linked > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pg-skin .pr-plan-table .pr-qt-linked > small {
+  flex: none;
+  color: var(--pg-muted-fg);
+}
+
+/* A line still to link says so in red (the ghost button's own colour would win over .red-text). */
+.pg-skin .pr-plan-table .btn.ghost.red-text {
+  color: var(--pg-red-fg);
+  border-color: color-mix(in srgb, var(--pg-red-fg) 45%, transparent);
+}
+
+/* "No QT yet" is a choice, not a fault: quiet, unlike a line still to link. */
+.pg-skin .pr-plan-table .pr-qt-none {
+  color: var(--pg-muted-fg);
 }

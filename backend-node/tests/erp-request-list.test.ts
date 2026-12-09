@@ -109,6 +109,23 @@ test("lines with a supplier the ERP knows go on one PR per supplier; the others 
   assert.deepEqual(routeLines([]), { groups: [], list: [] });
 });
 
+test("a line marked no QT yet goes to the Purchase list even with a supplier the ERP knows (owner 2026-12-09)", () => {
+  // The ERP makes no PR through MCP with a line that names no QT of a project that has QTs; the Purchase list takes it.
+  const routed = routeLines([
+    { supplierId: 3, supplierName: "Keyence", erpSupplierId: 117, noQuotation: true, tag: "a" },
+    { supplierId: 3, supplierName: "Keyence", erpSupplierId: 117, tag: "b" },
+    { supplierId: 3, supplierName: "Keyence", erpSupplierId: 117, noQuotation: false, tag: "c" },
+  ]);
+  assert.deepEqual(
+    routed.groups.map((group) => [group.supplierId, group.lines.map(({ line, index }) => `${line.tag}${index}`)]),
+    [[3, ["b1", "c2"]]],
+  );
+  assert.deepEqual(
+    routed.list.map(({ line, index }) => `${line.tag}${index}`),
+    ["a0"],
+  );
+});
+
 test("a supplier's ERP PR carries suggested_supplier_id; a request sent as one PR carries none", () => {
   const withSupplier = erpRequestArguments({ ...header, erp_ref: supplierGroupRef(header.erp_ref, 3) }, [line()], "https://app.example/", 117);
   assert.equal(withSupplier.suggested_supplier_id, 117);

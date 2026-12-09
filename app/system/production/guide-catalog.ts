@@ -6121,9 +6121,9 @@ export const GUIDES: readonly Guide[] = [
         view: "purchase",
         title: { th: "ผูกรายการใบเสนอราคา (QT)", en: "Link quotation lines (QT)", jp: "見積明細（QT）を関連付ける" },
         body: {
-          th: "ถ้าโปรเจกต์มี QT ใน ERP ให้กด 'เลือก QT' ในแต่ละแถว ค้นด้วยเลข QT เลขบรรทัด หรือชื่อรายการ ติ๊กได้หลายรายการแล้วกด 'ใช้รายการที่เลือก' ทำให้ครบก่อนส่งอนุมัติ ถ้ายังไม่พร้อมให้บันทึกร่างไว้ได้",
-          en: "If the project has a quotation in ERP, press Select QT in each row. Search by QT number, line number or item. Tick one or more results and apply the selection. Link every line before submitting, or save a draft to finish later.",
-          jp: "ERPに見積がある案件では、各行で「見積明細を選択」を押します。見積番号・行番号・品目で検索し、1件以上にチェックして適用します。承認申請前に全行を関連付けます。途中で下書き保存もできます。",
+          th: "ถ้าโปรเจกต์มี QT ใน ERP ให้กด 'เลือก QT' ในแต่ละแถว กดเลข QT เพื่อดูรายการทั้งใบ (รายละเอียด จำนวน และต้นทุนใน QT) หรือค้นด้วยเลข QT เลขบรรทัด หรือชื่อรายการ ติ๊กได้หลายรายการแล้วกด 'ใช้รายการที่เลือก' ถ้าของนี้ยังไม่อยู่ใน QT เลือก 'ยังไม่มี QT' แถวนั้นจะเข้ารายการที่ต้องซื้อของโครงการใน ERP ให้จัดซื้อผูก QT ตอนออก PR ทุกแถวต้องเลือกอย่างใดอย่างหนึ่งก่อนส่งอนุมัติ ถ้ายังไม่พร้อมให้บันทึกร่างไว้ได้",
+          en: "If the project has a quotation in ERP, press Select QT in each row. Open a QT number to see all its lines (item, quantity and quoted cost), or search by QT number, line number or item. Tick one or more lines and apply the selection. If the item is on no quotation yet, choose No QT yet: the line goes to the project's Purchase list in the ERP, and Purchasing links a QT when they raise the PR. Every line needs one or the other before submitting; save a draft to finish later.",
+          jp: "ERPに見積がある案件では、各行で「見積明細を選択」を押します。見積番号を開くと全明細（品目・数量・見積原価）を確認でき、見積番号・行番号・品目で検索もできます。1件以上にチェックして適用します。まだ見積にない品目は「見積なし」を選ぶと、その行はERPの案件購入リストに入り、購買部がPR作成時に見積を関連付けます。承認申請前に全行でどちらかを選びます。途中で下書き保存もできます。",
         },
         missing: { th: "ส่วนนี้ขึ้นเมื่อเลือก BOM ของโปรเจกต์", en: "This step appears once you select a project BOM.", jp: "案件のBOMを選ぶと表示されます。" },
       },
