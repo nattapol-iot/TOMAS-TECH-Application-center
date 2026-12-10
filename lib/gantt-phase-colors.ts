@@ -17,6 +17,17 @@ const KINDS: [pattern: RegExp, color: PhaseColor][] = [
   [/hardware|order|purchase|procure|manufactur|assembl|fabricat|panel|ผลิต|สั่งซื้อ|ประกอบ/i, { fill: "#8b5cf6", ink: WHITE }],
   [/design|drawing|spec|concept|survey|kick|plan|requirement|ออกแบบ|สำรวจ|แบบ/i, { fill: "#6366f1", ink: WHITE }],
 ];
+/** The colour key in work order, for the timeline's legend row (Gantt.phaseKind.<key>). */
+export const PHASE_KEY: { key: string; fill: string }[] = [
+  { key: "design", fill: "#6366f1" },
+  { key: "build", fill: "#8b5cf6" },
+  { key: "software", fill: "#ec4899" },
+  { key: "internal", fill: "#e11d48" },
+  { key: "install", fill: "#16a34a" },
+  { key: "teach", fill: "#f59e0b" },
+  { key: "customer", fill: "#f97316" },
+  { key: "live", fill: "#eab308" },
+];
 const PALETTE: PhaseColor[] = [
   { fill: "#0ea5e9", ink: WHITE },
   { fill: "#14b8a6", ink: WHITE },

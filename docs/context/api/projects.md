@@ -2,34 +2,34 @@
 
 [Module](../modules/projects.md) · [Index](../../../AGENTS.md)
 
-Evidence: source snapshot `f257538e`; generated, do not edit. [backend-node/src/routes/projects.ts](<../../../backend-node/src/routes/projects.ts>). Ranges are hints: search symbol after edits.
+Evidence: source snapshot `f419edb6`; generated, do not edit. [backend-node/src/routes/projects.ts](<../../../backend-node/src/routes/projects.ts>). Ranges are hints: search symbol after edits.
 
 ## API operations
 
 | Method | Path | Source lines |
 |---|---|---|
-| GET | `/api/v1/projects/creation-options` | 124–178 |
-| GET | `/api/v1/projects/handover/:inquiryId` | 180–214 |
-| GET | `/api/v1/projects/contact-options` | 216–236 |
-| GET | `/api/v1/projects` | 238–274 |
-| GET | `/api/v1/projects/attention` | 331–358 |
-| GET | `/api/v1/projects/overview` | 362–448 |
-| GET | `/api/v1/projects/cost-overview` | 477–510 |
-| GET | `/api/v1/projects/:id/page-overview` | 520–573 |
-| POST | `/api/v1/projects` | 575–819 |
-| GET | `/api/v1/projects/:id/members` | 821–861 |
-| POST | `/api/v1/projects/:id/members` | 863–888 |
-| DELETE | `/api/v1/projects/:id/members/:userId` | 890–913 |
-| GET | `/api/v1/projects/:id/deletion` | 935–943 |
-| DELETE | `/api/v1/projects/:id` | 945–982 |
-| PUT | `/api/v1/projects/:id` | 984–1158 |
+| GET | `/api/v1/projects/creation-options` | 128–182 |
+| GET | `/api/v1/projects/handover/:inquiryId` | 184–218 |
+| GET | `/api/v1/projects/contact-options` | 220–240 |
+| GET | `/api/v1/projects` | 242–278 |
+| GET | `/api/v1/projects/attention` | 335–362 |
+| GET | `/api/v1/projects/overview` | 366–452 |
+| GET | `/api/v1/projects/cost-overview` | 481–514 |
+| GET | `/api/v1/projects/:id/page-overview` | 524–578 |
+| POST | `/api/v1/projects` | 580–824 |
+| GET | `/api/v1/projects/:id/members` | 826–866 |
+| POST | `/api/v1/projects/:id/members` | 868–893 |
+| DELETE | `/api/v1/projects/:id/members/:userId` | 895–918 |
+| GET | `/api/v1/projects/:id/deletion` | 940–948 |
+| DELETE | `/api/v1/projects/:id` | 950–987 |
+| PUT | `/api/v1/projects/:id` | 989–1163 |
 
 ## Named functions
 
 | Symbol | Source | Lines |
 |---|---|---|
 | `shiftDate` | [backend-node/src/routes/projects.ts](<../../../backend-node/src/routes/projects.ts>) | 89–94 |
-| `registerProjectRoutes` | [backend-node/src/routes/projects.ts](<../../../backend-node/src/routes/projects.ts>) | 122–1159 |
+| `registerProjectRoutes` | [backend-node/src/routes/projects.ts](<../../../backend-node/src/routes/projects.ts>) | 126–1164 |
 
 ## Direct local dependencies
 
@@ -64,7 +64,7 @@ Evidence: source snapshot `f257538e`; generated, do not edit. [backend-node/src/
 
 ## SQL references (literal scan, not a complete schema or write-set)
 
-`dbo.crm_opportunities`, `dbo.customer_site_contacts`, `dbo.customer_sites`, `dbo.customers`, `dbo.delete_unstarted_project`, `dbo.estimates`, `dbo.inquiries`, `dbo.manhour_lines`, `dbo.mat_prs`, `dbo.project_contacts`, `dbo.project_docs`, `dbo.project_folders`, `dbo.project_members`, `dbo.project_payment_milestones`, `dbo.projects`, `dbo.roles`, `dbo.schedule_tasks`, `dbo.schedule_updates`, `dbo.soft_delete_project`, `dbo.user_effective_permissions`, `dbo.user_effective_roles`, `dbo.users`, `dbo.work_hours`
+`dbo.crm_opportunities`, `dbo.customer_site_contacts`, `dbo.customer_sites`, `dbo.customers`, `dbo.delete_unstarted_project`, `dbo.estimates`, `dbo.inquiries`, `dbo.issue_batches`, `dbo.issue_items`, `dbo.manhour_lines`, `dbo.mat_prs`, `dbo.project_contacts`, `dbo.project_docs`, `dbo.project_folders`, `dbo.project_members`, `dbo.project_payment_milestones`, `dbo.projects`, `dbo.roles`, `dbo.schedule_tasks`, `dbo.schedule_updates`, `dbo.soft_delete_project`, `dbo.user_effective_permissions`, `dbo.user_effective_roles`, `dbo.users`, `dbo.work_hours`
 
 ## Change boundary
 

@@ -38,17 +38,20 @@ test("the overview sends each project's main headings with their dates", async (
   assert.match(route, /phases: summary\?\.phases \?\? \[\],/);
 });
 
-test("the timeline draws a card and the phases on one line, which a toggle can stack", async () => {
+test("Phases mode draws the main headings on one line in their colours; the choice is kept per person", async () => {
   const gantt = await source("app/system/production/ProjectPortfolioGantt.tsx");
-  assert.match(gantt, /oneLane: oneLine,/);
+  assert.match(gantt, /const usePhases = colorBy === "phase" && phases\.length > 0;/);
   assert.match(gantt, /const color = phaseColor\(phase\.name, index\);/);
-  assert.match(gantt, /data-guide="project\.oneLine" aria-pressed=\{oneLine\}/);
-  assert.match(gantt, /footer: \(?\s*<>\s*<HealthBadge/);
+  assert.match(gantt, /oneLane: true, segments/);
+  assert.match(gantt, /window\.localStorage\.setItem\(storageKey, next\)/);
+  const core = await source("app/system/production/CoreScreens.tsx");
+  assert.match(core, /storageKey=\{`tomas-tech-portfolio-color:\$\{bootstrap\.user\.id\}`\}/);
   const chart = await source("app/system/production/GanttChart.tsx");
   assert.match(chart, /if \(oneLane\) return \{ shown: shown\.map\(\(entry\) => \(\{ \.\.\.entry, lane: 0 \}\)\), count: 1 \};/);
-  assert.match(chart, /\{segment\.label \? <span>\{segment\.label\}<\/span> : null\}/);
+  // A short bar writes its words after it instead (labelOutside, 2026-12-09).
+  assert.match(chart, /\{segment\.label && !segment\.labelOutside \? <span>\{segment\.label\}<\/span> : null\}/);
   const guides = await source("app/system/production/guide-catalog.ts");
-  assert.match(guides, /target: "project\.oneLine",/);
+  assert.match(guides, /target: "project\.colorBy",/);
 });
 
 test("a picked year shows January to December, a column a month", () => {

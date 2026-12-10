@@ -5,19 +5,33 @@ export type PortfolioHealth = "On Track" | "At Risk" | "Delayed" | "No plan" | "
 
 /** The fields of a portfolio row these helpers read; the overview item is a superset. */
 export type PortfolioRow = {
-  id: number; number: string; name: string; customerName: string; endUserName?: string | null;
-  purchaseOrderNumber: string; managerName: string; managerId: number; leadEngineerId: number;
-  team?: string | null; status: string; health?: PortfolioHealth; targetDelivery: string | null;
-  slipDays: number | null; progress: number; lastProgressAt: string | null;
-  taskCount: number; overdueCount: number; blockedCount: number; pendingRequests: number;
+  id: number;
+  number: string;
+  name: string;
+  customerName: string;
+  endUserName?: string | null;
+  purchaseOrderNumber: string;
+  managerName: string;
+  managerId: number;
+  leadEngineerId: number;
+  team?: string | null;
+  status: string;
+  health?: PortfolioHealth;
+  targetDelivery: string | null;
+  slipDays: number | null;
+  progress: number;
+  lastProgressAt: string | null;
+  taskCount: number;
+  overdueCount: number;
+  blockedCount: number;
+  pendingRequests: number;
 };
 
 /** Worst first: the order the portfolio opens in and the order of the health bar. */
 export const PORTFOLIO_HEALTH_ORDER: readonly PortfolioHealth[] = ["Delayed", "At Risk", "No plan", "On Track", "On Hold", "Completed"];
 
 /** Closing locks unfinished tasks; their old health must not flag the project for attention. */
-export const portfolioHealth = (row: Pick<PortfolioRow, "status" | "health">): PortfolioHealth =>
-  row.status === "Closed" ? "Completed" : row.health ?? "No plan";
+export const portfolioHealth = (row: Pick<PortfolioRow, "status" | "health">): PortfolioHealth => (row.status === "Closed" ? "Completed" : (row.health ?? "No plan"));
 
 /** The teams a project belongs to (owner, 2026-10-14). */
 export const PROJECT_TEAMS = ["IoT Team", "Mechanical Team", "Application Team"] as const;
@@ -56,7 +70,8 @@ export function healthRank(health: PortfolioHealth | undefined): number {
 
 /** A missing value sorts last whichever way the column is sorted. */
 function compareNullable<T>(a: T | null | undefined, b: T | null | undefined, compare: (x: T, y: T) => number, direction: 1 | -1) {
-  const aMissing = a === null || a === undefined || a === "", bMissing = b === null || b === undefined || b === "";
+  const aMissing = a === null || a === undefined || a === "",
+    bMissing = b === null || b === undefined || b === "";
   if (aMissing || bMissing) return aMissing === bMissing ? 0 : aMissing ? 1 : -1;
   return compare(a, b) * direction;
 }
@@ -70,14 +85,22 @@ function compareTail(a: PortfolioRow, b: PortfolioRow) {
 
 export function comparePortfolio(a: PortfolioRow, b: PortfolioRow, sort: PortfolioSort = DEFAULT_PORTFOLIO_SORT): number {
   const direction = sort.direction === "asc" ? 1 : -1;
-  const primary = sort.key === "health" ? (healthRank(portfolioHealth(a)) - healthRank(portfolioHealth(b))) * direction
-    : sort.key === "number" ? byText(a.number, b.number) * direction
-    : sort.key === "name" ? byText(a.name, b.name) * direction
-    : sort.key === "pm" ? compareNullable(a.managerName, b.managerName, byText, direction)
-    : sort.key === "target" ? compareNullable(a.targetDelivery, b.targetDelivery, byText, direction)
-    : sort.key === "slip" ? compareNullable(a.slipDays, b.slipDays, byNumber, direction)
-    : sort.key === "progress" ? (a.progress - b.progress) * direction
-    : compareNullable(a.lastProgressAt ? Date.parse(a.lastProgressAt) : null, b.lastProgressAt ? Date.parse(b.lastProgressAt) : null, byNumber, direction);
+  const primary =
+    sort.key === "health"
+      ? (healthRank(portfolioHealth(a)) - healthRank(portfolioHealth(b))) * direction
+      : sort.key === "number"
+        ? byText(a.number, b.number) * direction
+        : sort.key === "name"
+          ? byText(a.name, b.name) * direction
+          : sort.key === "pm"
+            ? compareNullable(a.managerName, b.managerName, byText, direction)
+            : sort.key === "target"
+              ? compareNullable(a.targetDelivery, b.targetDelivery, byText, direction)
+              : sort.key === "slip"
+                ? compareNullable(a.slipDays, b.slipDays, byNumber, direction)
+                : sort.key === "progress"
+                  ? (a.progress - b.progress) * direction
+                  : compareNullable(a.lastProgressAt ? Date.parse(a.lastProgressAt) : null, b.lastProgressAt ? Date.parse(b.lastProgressAt) : null, byNumber, direction);
   return primary || compareTail(a, b);
 }
 
@@ -127,11 +150,16 @@ export function isProgressStale(row: PortfolioRow, nowMs: number): boolean {
 export function matchesPortfolioChip(row: PortfolioRow, chip: PortfolioChip, nowMs: number): boolean {
   if (row.status === "Closed") return false;
   switch (chip) {
-    case "overdue": return row.overdueCount > 0;
-    case "blocked": return row.blockedCount > 0;
-    case "waiting": return row.pendingRequests > 0;
-    case "stale": return isProgressStale(row, nowMs);
-    case "pastTarget": return (row.slipDays ?? 0) > 0;
+    case "overdue":
+      return row.overdueCount > 0;
+    case "blocked":
+      return row.blockedCount > 0;
+    case "waiting":
+      return row.pendingRequests > 0;
+    case "stale":
+      return isProgressStale(row, nowMs);
+    case "pastTarget":
+      return (row.slipDays ?? 0) > 0;
   }
 }
 
@@ -150,11 +178,14 @@ export const EMPTY_PORTFOLIO_FILTERS: PortfolioFilters = { search: "", managerId
 
 /** The search, PM, team, Mine and status filters: everything except the health bar and the chips. */
 export function scopePortfolio<T extends PortfolioRow>(rows: readonly T[], filters: PortfolioFilters): T[] {
-  return rows.filter((row) => matchesPortfolioSearch(row, filters.search)
-    && (filters.managerId === null || row.managerId === filters.managerId)
-    && (filters.team === null || shownProjectTeam(row.team) === filters.team)
-    && (filters.mineUserId === null || row.managerId === filters.mineUserId || row.leadEngineerId === filters.mineUserId)
-    && (filters.status === null || row.status === filters.status));
+  return rows.filter(
+    (row) =>
+      matchesPortfolioSearch(row, filters.search) &&
+      (filters.managerId === null || row.managerId === filters.managerId) &&
+      (filters.team === null || shownProjectTeam(row.team) === filters.team) &&
+      (filters.mineUserId === null || row.managerId === filters.mineUserId || row.leadEngineerId === filters.mineUserId) &&
+      (filters.status === null || row.status === filters.status),
+  );
 }
 
 export type PortfolioView<T extends PortfolioRow> = {
@@ -172,7 +203,8 @@ export function portfolioView<T extends PortfolioRow>(rows: readonly T[], filter
   const scoped = scopePortfolio(rows, filters);
   const byHealth = (row: T) => filters.health === null || portfolioHealth(row) === filters.health;
   const byChip = (row: T) => filters.chip === null || matchesPortfolioChip(row, filters.chip, nowMs);
-  const forBar = scoped.filter(byChip), forChips = scoped.filter(byHealth);
+  const forBar = scoped.filter(byChip),
+    forChips = scoped.filter(byHealth);
   const healthCounts = Object.fromEntries(PORTFOLIO_HEALTH_ORDER.map((health) => [health, 0])) as Record<PortfolioHealth, number>;
   for (const row of forBar) healthCounts[portfolioHealth(row)] += 1;
   const chipCounts = Object.fromEntries(PORTFOLIO_CHIPS.map((chip) => [chip, forChips.filter((row) => matchesPortfolioChip(row, chip, nowMs)).length])) as Record<PortfolioChip, number>;
@@ -225,4 +257,18 @@ export function rowMenuPlacement(
     return { top: anchor.bottom + gap, bottom: null, left, right, maxHeight: menuHeight <= below ? null : Math.max(0, below) };
   }
   return { top: null, bottom: viewport.height - anchor.top + gap, left, right, maxHeight: menuHeight <= above ? null : Math.max(0, above) };
+}
+
+/**
+ * How late a project is on the timeline (owner 2026-12-09, "เลย N วัน"): the customer's date, or the plan's finish
+ * when there is none, has passed and the work is not done. On hold and completed projects are never late.
+ */
+export function projectLate(
+  item: { targetDelivery?: string | null; planFinish?: string | null; progress?: number | string | null; health?: string | null },
+  today: string,
+): { from: string; days: number } | null {
+  const due = item.targetDelivery || item.planFinish;
+  if (!due || Math.round(Number(item.progress) || 0) >= 100 || item.health === "On Hold" || item.health === "Completed") return null;
+  const days = Math.round((Date.parse(`${today.slice(0, 10)}T00:00:00Z`) - Date.parse(`${due.slice(0, 10)}T00:00:00Z`)) / 86_400_000);
+  return days > 0 ? { from: due.slice(0, 10), days } : null;
 }

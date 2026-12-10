@@ -81,8 +81,13 @@ export type GanttRowSpec = {
   editor?: ReactNode;
   /** Spans marked under the bars, e.g. the days someone's work overlaps (amber) or is more than they have (red). */
   alerts?: GanttAlert[];
+  /** One short line, name only and no meta: the Projects timeline in the Card Schedule look (owner 2026-12-09). */
+  compact?: boolean;
+  /** Plain text written just after a date on the track, e.g. a short bar's name or "12 days late" at today. */
+  note?: { at: string; text: string; tone?: "red" };
 };
-export type GanttAlert = { key: string; start: string; finish: string; tone: "amber" | "red"; title: string };
+/** overdue: the days past a due date up to today, hatched across the row's middle (the Projects timeline). */
+export type GanttAlert = { key: string; start: string; finish: string; tone: "amber" | "red" | "overdue"; title: string };
 /** Where a dragged row is dropped: between two rows, some levels in (lib/gantt.ts ganttDropChoices). */
 export type GanttRowDrop = GanttDrop;
 /** Pixels of sideways drag that move a row one level out or in. */
@@ -107,6 +112,12 @@ export type GanttSegment = {
   ink?: string;
   baselineStart?: string | null;
   baselineFinish?: string | null;
+  /** Not reached yet: drawn pale (a phase that starts after today, in the timeline's phase colours). */
+  faded?: boolean;
+  /** Late (its finish has passed, work not done): outlined red over its own colour. */
+  late?: boolean;
+  /** The label is too long for the bar: written in plain text just after the bar's end instead. */
+  labelOutside?: boolean;
 };
 
 /** A row's segments that fall in the window, each with its lane. */
@@ -679,6 +690,7 @@ export function GanttChart({
         const slip = shift ? null : ganttSlip(row.finish, row.forecastFinish, range);
         const baseline = ganttSpan(row.baselineStart ?? null, row.baselineFinish ?? null, range);
         const target = ganttPoint(row.target ?? null, range);
+        const note = row.note ? ganttPoint(row.note.at, range) : null;
         const progress = row.progress === null || row.progress === undefined ? null : Math.max(0, Math.min(100, Math.round(Number(row.progress))));
         const done = progress === 100;
         // The fill is measured along the whole plan, not the part the window shows (lib/gantt.ts ganttDoneWidth).
@@ -707,7 +719,7 @@ export function GanttChart({
           <div
             key={row.key}
             data-gantt-row={row.key}
-            className={`gantt-row ${row.kind}${row.footer ? " tall" : ""}${row.accent ? ` accent-${row.accent}` : ""}${row.selected ? " selected" : ""}${dropParent === row.key ? " drop-into" : ""}${rowDrop?.key === row.key ? " row-moving" : ""}`}
+            className={`gantt-row ${row.kind}${row.footer ? " tall" : ""}${row.compact ? " compact" : ""}${row.accent ? ` accent-${row.accent}` : ""}${row.selected ? " selected" : ""}${dropParent === row.key ? " drop-into" : ""}${rowDrop?.key === row.key ? " row-moving" : ""}`}
           >
             {dropLine && dropping ? <i className={`gantt-drop-line ${dropLine}`} style={{ left: dropIndent(dropping.depth) }} aria-hidden="true" /> : null}
             <div className="gantt-side" style={{ paddingLeft: 8 + Math.min(row.depth, 6) * 16 }}>
@@ -796,7 +808,7 @@ export function GanttChart({
                 <button
                   key={segment.key}
                   type="button"
-                  className={`gantt-bar gantt-segment ${segment.tone}${segment.label ? " gantt-phase" : ""}${span.clippedStart ? " clip-start" : ""}${span.clippedEnd ? " clip-end" : ""}`}
+                  className={`gantt-bar gantt-segment ${segment.tone}${segment.label ? " gantt-phase" : ""}${segment.faded ? " faded" : ""}${segment.late ? " late" : ""}${span.clippedStart ? " clip-start" : ""}${span.clippedEnd ? " clip-end" : ""}`}
                   style={{
                     left: `${span.left}%`,
                     width: `${span.width}%`,
@@ -810,9 +822,23 @@ export function GanttChart({
                   disabled={!segment.onOpen}
                   tabIndex={-1}
                 >
-                  {segment.label ? <span>{segment.label}</span> : null}
+                  {segment.label && !segment.labelOutside ? <span>{segment.label}</span> : null}
                 </button>
               ))}
+              {segments?.shown
+                .filter(({ segment }) => segment.labelOutside && segment.label)
+                .map(({ segment, span, lane }) => (
+                  <span
+                    key={`label:${segment.key}`}
+                    className="gantt-note gantt-seg-label"
+                    style={{
+                      left: `calc(${span.left + span.width}% + 4px)`,
+                      ...(segments.count > 1 ? { top: 6 + lane * laneHeight + 9 } : {}),
+                    }}
+                  >
+                    {segment.label}
+                  </span>
+                ))}
               {segments
                 ? segmentBaselines.map(({ key, span, lane }) => (
                     <span
@@ -839,6 +865,11 @@ export function GanttChart({
                 />
               ) : null}
               {dropLabel}
+              {note !== null && (bar || diamond !== null || segments?.shown.length) ? (
+                <span className={`gantt-note${row.note?.tone ? ` ${row.note.tone}` : ""}`} style={{ left: `calc(${note}% + 6px)` }}>
+                  {row.note?.text}
+                </span>
+              ) : null}
               {target !== null ? <span className="gantt-target" style={{ left: `${target}%` }} title={`${t("Gantt.legendTarget")} ${row.target}`} aria-hidden="true" /> : null}
               {deliveryAt !== null ? <span className="gantt-target line" style={{ left: `${deliveryAt}%` }} aria-hidden="true" /> : null}
               {todayAt !== null ? <span className="gantt-today" style={{ left: `${todayAt}%` }} aria-hidden="true" /> : null}

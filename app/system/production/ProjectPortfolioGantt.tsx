@@ -7,22 +7,38 @@
    whole block, sort controls included, can go full screen; opening a plan leaves full screen first.
    "Original plan" draws each phase's last frozen baseline as a grey line under it, and the year list shows one calendar
    year, January to December, or two with the 2-year range; the column list draws the range daily to quarterly (owner
-   2026-11-27). */
+   2026-11-27).
+   Card Schedule look (owner 2026-12-09): one short line per project, its name and % on one bar coloured by health, the
+   days past its due date hatched up to today; "Phases" colours the same line by the plan's main headings instead, a
+   heading not reached yet pale. The choice is remembered per person. */
 
 import { useCallback, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { calendarYearWindow, GANTT_LONG_ZOOMS, ganttColumns, ganttUnitChoices, ganttWindow, ganttYears, shiftGanttAnchor, type GanttUnit } from "../../../lib/gantt";
-import { customerShort, phaseColor } from "../../../lib/gantt-phase-colors";
+import { calendarYearWindow, GANTT_LONG_ZOOMS, ganttColumns, ganttSpan, ganttUnitChoices, ganttWindow, ganttYears, shiftGanttAnchor, type GanttUnit } from "../../../lib/gantt";
+import { customerShort, PHASE_KEY, phaseColor } from "../../../lib/gantt-phase-colors";
+import { projectLate } from "../../../lib/project-portfolio";
 import { apiRequest } from "../api-client";
 import { currentLocale, useT } from "../i18n";
 import { searchScheduleTasks, type ProjectOverviewItem } from "../project-overview-client";
 import { Icon } from "../ui";
 import { useFullscreen } from "../use-fullscreen";
-import { GanttChart, GanttLegend, GanttToolbar, scheduleTone, type GanttRowSpec, type GanttZoomChoice } from "./GanttChart";
+import { GanttChart, GanttLegend, GanttToolbar, scheduleTone, type GanttRowSpec, type GanttSegment, type GanttZoomChoice } from "./GanttChart";
 import type { ProjectSchedule, ScheduleTask } from "./PlanningPricingScreens";
-import { HealthBadge, PROJECT_HEALTH_TONE } from "./ProjectPlanFields";
+import { PROJECT_HEALTH_TONE } from "./ProjectPlanFields";
 
 /** Loads and opens up to this many projects at once, so one click cannot fire a request per project in the company. */
 const EXPAND_LIMIT = 20;
+
+/** The bar's fill for each health, as the health chips above the timeline show it. */
+const HEALTH_FILL: Record<string, string> = { green: "var(--green)", amber: "var(--amber)", red: "var(--red)", slate: "var(--n-400)", blue: "var(--blue)" };
+type ColorBy = "status" | "phase";
+function readColorBy(key: string | undefined): ColorBy {
+  if (!key) return "status";
+  try {
+    return window.localStorage.getItem(key) === "phase" ? "phase" : "status";
+  } catch {
+    return "status";
+  }
+}
 
 type LoadedSchedule = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; schedule: ProjectSchedule };
 type TaskSearch = { query: string; matches: Map<number, Set<number>>; truncated: boolean } | { query: string; error: string };
@@ -36,6 +52,7 @@ export function ProjectPortfolioGantt({
   includeClosed = false,
   openProjectSchedule,
   controls,
+  storageKey,
 }: {
   rows: ProjectOverviewItem[];
   today: string;
@@ -44,6 +61,8 @@ export function ProjectPortfolioGantt({
   openProjectSchedule?: (id: number, taskId?: number) => void;
   /** Drawn above the zoom bar, inside the full-screen area (the portfolio's sort). */
   controls?: ReactNode;
+  /** Where the status / phases choice is kept for this person; without it the choice lasts for the visit. */
+  storageKey?: string;
 }) {
   const t = useT();
   // The ref apart from the state: React Compiler treats an object holding a ref as a ref and refuses its state reads.
@@ -57,8 +76,17 @@ export function ProjectPortfolioGantt({
     : undefined;
   // A year shows most projects' phases whole; the week view is a press away.
   const [zoom, setZoom] = useState<GanttZoomChoice>("year");
-  // The phases on one line, overlapping ones over each other; off, overlapping phases stack.
-  const [oneLine, setOneLine] = useState(true);
+  // The bar's colour: the project's health (one bar with its name), or its plan's main headings.
+  const [colorBy, setColorByState] = useState<ColorBy>(() => readColorBy(storageKey));
+  const setColorBy = (next: ColorBy) => {
+    setColorByState(next);
+    if (!storageKey) return;
+    try {
+      window.localStorage.setItem(storageKey, next);
+    } catch {
+      /* storage blocked: the choice lasts for this visit only */
+    }
+  };
   // Each phase's original plan (its last frozen baseline) as a grey line under it.
   const [showBaseline, setShowBaseline] = useState(false);
   // The colour key, under the bar when asked for; most people know it after a first look.
@@ -173,61 +201,84 @@ export function ProjectPortfolioGantt({
     const isOpen = expanded.has(item.id);
     const phases = item.phases ?? [];
     const customer = customerShort(item.customerName);
+    const percent = Math.round(Number(item.progress) || 0);
+    const tone = PROJECT_HEALTH_TONE[item.health ?? "No plan"] ?? "slate";
     const dates = item.planStart && item.planFinish ? `${day(item.planStart)} – ${day(item.planFinish)}` : null;
+    const late = projectLate(item, today);
+    const lateText = late ? t("Gantt.daysLate").replace("{n}", String(late.days)) : null;
+    const barText = `${item.name} · ${percent}%`;
+    // A bar too short for its name carries it just after its end instead.
+    const span = ganttSpan(item.planStart, item.planFinish, range);
+    const roomy = Boolean(span && span.width >= 22);
+    const usePhases = colorBy === "phase" && phases.length > 0;
+    const segments: GanttSegment[] = usePhases
+      ? phases.map((phase, index) => {
+          const color = phaseColor(phase.name, index);
+          return {
+            key: `phase:${item.id}:${phase.id}`,
+            start: phase.start,
+            finish: phase.finish,
+            tone: "blue" as const,
+            label: phase.name,
+            color: color.fill,
+            ink: color.ink,
+            faded: Boolean(phase.start && phase.start > today),
+            title: `${phase.name} · ${day(phase.start)} – ${day(phase.finish)} · ${phase.progress}%${
+              phase.baselineStart && phase.baselineFinish ? ` · ${t("Gantt.baseline")} ${day(phase.baselineStart)} – ${day(phase.baselineFinish)}` : ""
+            }`,
+            ...(showBaseline ? { baselineStart: phase.baselineStart ?? null, baselineFinish: phase.baselineFinish ?? null } : {}),
+            ...(openPlan ? { onOpen: () => openPlan(item.id, phase.id) } : {}),
+          };
+        })
+      : item.planStart && item.planFinish
+        ? [
+            {
+              key: `bar:${item.id}`,
+              start: item.planStart,
+              finish: item.planFinish,
+              tone,
+              label: roomy ? barText : "\u00a0",
+              color: HEALTH_FILL[tone] ?? "var(--n-400)",
+              ink: "var(--surface)",
+              title: `${item.number} · ${barText}${dates ? ` · ${dates}` : ""}`,
+              ...(openPlan ? { onOpen: () => openPlan(item.id) } : {}),
+            },
+          ]
+        : [];
+    const noteText = [usePhases ? `${percent}%` : roomy ? null : barText, lateText].filter(Boolean).join(" · ");
+    // After the bar, the overdue tail at today, or in phase mode the last heading (headings can run past the plan's finish).
+    const lastPhase = phases.reduce<string | null>((last, phase) => (phase.finish && (!last || phase.finish > last) ? phase.finish : last), null);
+    const barEnd = usePhases && lastPhase && (!item.planFinish || lastPhase > item.planFinish) ? lastPhase : item.planFinish;
+    const noteAt = late && (!barEnd || today > barEnd) ? today : barEnd;
     ganttRows.push({
       key: `project:${item.id}`,
       depth: 0,
       kind: "project",
+      compact: true,
       label: (
         <>
-          {customer ? `${customer} · ` : ""}
-          <span className="mono">{item.number}</span>
+          {usePhases ? <i className="portfolio-dot" style={{ background: HEALTH_FILL[tone] }} title={t(`ProjectHealth.${item.health ?? "No plan"}`)} aria-hidden="true" /> : null}
+          <b>{customer || item.number}</b>
+          {customer ? <span className="mono muted"> · {item.number}</span> : null}
         </>
       ),
-      meta: [item.name, dates].filter(Boolean).join(" · "),
-      footer: (
-        <>
-          <HealthBadge health={item.health ?? "No plan"} />
-          <span className="gantt-foot-pm">
-            <Icon name="user" /> {item.managerName} · {Math.round(Number(item.progress) || 0)}%
-          </span>
-        </>
-      ),
-      accent: PROJECT_HEALTH_TONE[item.health ?? "No plan"] ?? "slate",
-      // The plan's main headings, each in the colour of its kind of work and named on the bar.
-      ...(phases.length
-        ? {
-            oneLane: oneLine,
-            segments: phases.map((phase, index) => {
-              const color = phaseColor(phase.name, index);
-              return {
-                key: `phase:${item.id}:${phase.id}`,
-                start: phase.start,
-                finish: phase.finish,
-                tone: "blue" as const,
-                label: phase.name,
-                color: color.fill,
-                ink: color.ink,
-                title: `${phase.name} · ${day(phase.start)} – ${day(phase.finish)} · ${phase.progress}%${
-                  phase.baselineStart && phase.baselineFinish ? ` · ${t("Gantt.baseline")} ${day(phase.baselineStart)} – ${day(phase.baselineFinish)}` : ""
-                }`,
-                ...(showBaseline ? { baselineStart: phase.baselineStart ?? null, baselineFinish: phase.baselineFinish ?? null } : {}),
-                ...(openPlan ? { onOpen: () => openPlan(item.id, phase.id) } : {}),
-              };
-            }),
-          }
+      accent: tone,
+      ...(segments.length ? { oneLane: true, segments } : {}),
+      ...(late
+        ? { alerts: [{ key: `late:${item.id}`, start: late.from, finish: today, tone: "overdue" as const, title: `${lateText ?? ""} · ${t("Gantt.legendTarget")} ${day(late.from) ?? ""}` }] }
         : {}),
+      ...(noteText && noteAt ? { note: { at: noteAt, text: noteText, ...(late ? { tone: "red" as const } : {}) } } : {}),
       expandable: canReadSchedule && item.taskCount > 0,
       expanded: isOpen,
       onToggle: () => toggle(item.id),
       ...(openPlan ? { onOpen: () => openPlan(item.id) } : {}),
       start: item.planStart,
       finish: item.planFinish,
-      progress: Number(item.progress),
-      tone: PROJECT_HEALTH_TONE[item.health ?? "No plan"] ?? "slate",
-      forecastFinish: item.forecastFinish,
+      // The customer's date as a small flag on the line (the hatched tail shows it once it has passed).
       target: item.targetDelivery,
-      title: `${item.number} · ${item.name} · ${item.planStart ?? "—"} → ${item.planFinish ?? "—"} · ${Math.round(Number(item.progress) || 0)}%`,
+      progress: Number(item.progress),
+      tone,
+      title: `${item.number} · ${item.name} · ${item.managerName} · ${t(`ProjectHealth.${item.health ?? "No plan"}`)} · ${item.planStart ?? "—"} → ${item.planFinish ?? "—"} · ${percent}%`,
     });
     if (!isOpen) continue;
     const loaded = schedules.get(item.id);
@@ -344,10 +395,13 @@ export function ProjectPortfolioGantt({
               </button>
             )
           ) : null}
-          <button type="button" className="btn ghost sm" data-guide="project.oneLine" aria-pressed={oneLine} title={t("Gantt.oneLineHint")} onClick={() => setOneLine(!oneLine)}>
-            <Icon name="minus" />
-            {t("Gantt.oneLine")}
-          </button>
+          <div className="portfolio-color-by" role="group" aria-label={t("Gantt.colorBy")} title={t("Gantt.colorByHint")} data-guide="project.colorBy">
+            {(["status", "phase"] as const).map((value) => (
+              <button key={value} type="button" className="btn ghost sm" aria-pressed={colorBy === value} onClick={() => setColorBy(value)}>
+                {t(value === "status" ? "Gantt.colorStatus" : "Gantt.colorPhase")}
+              </button>
+            ))}
+          </div>
           <button type="button" className="btn ghost sm" data-guide="project.baseline" aria-pressed={showBaseline} title={t("Gantt.baselineHint")} onClick={() => setShowBaseline(!showBaseline)}>
             <Icon name="compare" />
             {t("Gantt.baseline")}
@@ -377,6 +431,22 @@ export function ProjectPortfolioGantt({
           </button>
         </div>
       </div>
+      {/* Phase mode names its colours on a thin row of their own, so the toolbar stays one line. */}
+      {colorBy === "phase" ? (
+        <div className="portfolio-phase-key" data-guide="project.phaseKey">
+          {PHASE_KEY.map((kind) => (
+            <span key={kind.key}>
+              <i style={{ background: kind.fill }} aria-hidden="true" />
+              {t(`Gantt.phaseKind.${kind.key}`)}
+            </span>
+          ))}
+          <span className="muted">{t("Gantt.phaseFaded")}</span>
+          <span>
+            <i className="overdue" aria-hidden="true" />
+            {t("Gantt.overdueKey")}
+          </span>
+        </div>
+      ) : null}
       {showLegend ? <GanttLegend baseline={expanded.size > 0 || showBaseline} target /> : null}
       {search && ("error" in search || hits) ? (
         <p className="portfolio-gantt-status">

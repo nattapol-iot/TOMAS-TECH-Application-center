@@ -61,7 +61,9 @@ test("sortable headers are buttons with aria-sort and the sort is remembered per
   for (const column of ["health", "number", "name", "pm", "target", "slip", "progress", "lastUpdate"]) assert.match(kit, new RegExp(`sortHead\\("${column}"`), column);
   assert.match(portfolio, /onSort=\{changeSort\}/);
   assert.match(portfolio, /portfolioSortStorageKey\(bootstrap\.user\.id\)/);
-  assert.match(portfolio, /try \{\s*return parsePortfolioSort\(window\.localStorage\.getItem\(sortStorageKey\)\);\s*\} catch \{\s*return DEFAULT_PORTFOLIO_SORT;\s*\}/);
+  // The list and the timeline keep a sort each; the timeline starts by delivery date (owner 2026-12-09).
+  assert.match(portfolio, /return \{ list: read\(listKey, DEFAULT_PORTFOLIO_SORT\), timeline: read\(`\$\{listKey\}:timeline`, TIMELINE_DEFAULT_SORT\) \};/);
+  assert.match(screens, /const TIMELINE_DEFAULT_SORT: PortfolioSort = \{ key: "target", direction: "asc" \};/);
   assert.match(portfolio, /try \{\s*window\.localStorage\.setItem\(sortStorageKey, JSON\.stringify\(next\)\);\s*\} catch/);
 });
 
@@ -84,7 +86,8 @@ test("SegmentBar and FilterChips are shared components; the portfolio draws its 
   assert.doesNotMatch(ui, /import\s+["'][^"']+\.css["']/, "ui.tsx stays loadable without a bundler");
   assert.match(screens, /import "\.\.\/segment-filters\.css";/);
   // The portfolio's health bar and attention chips are the kit's (ProjectListHead): a chip pressed again clears.
-  assert.match(kit, /onClick=\{\(\) => props\.chips\.onPick\(on \? null : chip\.key\)\}/);
+  // Since 2026-12-09 the attention chips are one menu (AttentionMenu); a ticked item pressed again clears.
+  assert.match(kit, /onCheckedChange=\{\(\) => chips\.onPick\(on \? null : chip\.key\)\}/);
   assert.match(kit, /disabled=\{!chip\.value && !on\}/, "an empty chip is disabled unless it is the active one");
   assert.match(portfolio, /chips=\{\{\s*label: uiText\("Portfolio\.attention"\)/);
   const css = read("app/system/segment-filters.css");

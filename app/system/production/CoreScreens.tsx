@@ -8,7 +8,6 @@ import { LocalizedText } from "../LocalizedText";
 import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { ColumnFilterSpec, ProjectListRow } from "../tomas-ui/ProjectList";
 import type { KitTone } from "../tomas-ui/tones";
-import type { OverviewBody, OverviewBox, OverviewCell } from "../tomas-ui/ProjectOverviewBoxes";
 import { menuAccessAllows } from "../../../backend-node/src/menu-access-model";
 import { MenuAccessSettings, type MenuAccessOption } from "./MenuAccessSettings";
 import {
@@ -67,6 +66,9 @@ import {
 } from "../api-client";
 import { listPendingDayRequests, listProjectOverview, type PendingDayRequest, type ProjectOverviewItem } from "../project-overview-client";
 import { ProjectPortfolioGantt } from "./ProjectPortfolioGantt";
+import { requestPlanBaseline } from "./plan-baseline-request";
+import { groupActivity, ProjectOverviewBoard, type BoardStatusItem } from "./ProjectOverviewBoard";
+import type { ProjectSchedule, ScheduleTask } from "./PlanningPricingScreens";
 import { useActivitySubView } from "../use-activity-presence";
 import { choiceLink, flagLink, idLink, numberLink, optionalChoiceLink, optionalTextLink, textLink, useLinkedState } from "../screen-link";
 import {
@@ -890,6 +892,7 @@ const PORTFOLIO_SORT_LABEL: Record<PortfolioSortKey, string> = {
 };
 // The overview's filters are on its link and remembered for each person (screen-link.tsx); codecs are made once.
 const PORTFOLIO_MODE_LINK = choiceLink(["list", "timeline"] as const);
+const TIMELINE_DEFAULT_SORT: PortfolioSort = { key: "target", direction: "asc" };
 const PORTFOLIO_HEALTH_LINK = optionalChoiceLink(PORTFOLIO_HEALTH_ORDER);
 const PORTFOLIO_CHIP_LINK = optionalChoiceLink(PORTFOLIO_CHIPS);
 /*
@@ -950,14 +953,21 @@ export function ProductionProjects({
   const [health, setHealth] = useLinkedState<ProjectHealth | null>("health", null, PORTFOLIO_HEALTH_LINK);
   const [chip, setChip] = useLinkedState<PortfolioChip | null>("attention", null, PORTFOLIO_CHIP_LINK);
   const [budgetFlag, setBudgetFlag] = useLinkedState<BudgetFlag | null>("budget", null, BUDGET_FLAG_LINK);
-  const sortStorageKey = portfolioSortStorageKey(bootstrap.user.id);
-  const [sort, setSort] = useState<PortfolioSort>(() => {
-    try {
-      return parsePortfolioSort(window.localStorage.getItem(sortStorageKey));
-    } catch {
-      return DEFAULT_PORTFOLIO_SORT;
-    }
+  // The list and the timeline each keep their own sort; the timeline starts by delivery date (owner 2026-12-09).
+  const sortStorageKey = `${portfolioSortStorageKey(bootstrap.user.id)}${timelineMode ? ":timeline" : ""}`;
+  const [sorts, setSorts] = useState<{ list: PortfolioSort; timeline: PortfolioSort }>(() => {
+    const read = (key: string, fallback: PortfolioSort) => {
+      try {
+        const raw = window.localStorage.getItem(key);
+        return raw ? parsePortfolioSort(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    };
+    const listKey = portfolioSortStorageKey(bootstrap.user.id);
+    return { list: read(listKey, DEFAULT_PORTFOLIO_SORT), timeline: read(`${listKey}:timeline`, TIMELINE_DEFAULT_SORT) };
   });
+  const sort = timelineMode ? sorts.timeline : sorts.list;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -1069,7 +1079,7 @@ export function ProductionProjects({
   };
   const changeSort = (key: PortfolioSortKey) => {
     const next = nextPortfolioSort(sort, key);
-    setSort(next);
+    setSorts((current) => (timelineMode ? { ...current, timeline: next } : { ...current, list: next }));
     setPage(1);
     try {
       window.localStorage.setItem(sortStorageKey, JSON.stringify(next));
@@ -1421,6 +1431,7 @@ export function ProductionProjects({
                 canReadSchedule={bootstrap.permissions.includes("schedule.read")}
                 includeClosed={includeClosed}
                 {...(openProjectSchedule ? { openProjectSchedule } : {})}
+                storageKey={`tomas-tech-portfolio-color:${bootstrap.user.id}`}
                 controls={
                   /* The sort sits inside the timeline so it stays at hand in full screen. */
                   <div className="portfolio-gantt-sort">
@@ -1570,7 +1581,6 @@ export const projectPageKey = (project: { id: number; number: string }) => (/^PJ
  */
 // The page's head and its Overview on @tomas-tc/ui (owner 2026-11-25), loaded with the page so the kit stays out of the
 // first load.
-const ProjectOverviewBoxes = lazy(() => import("../tomas-ui/ProjectOverviewBoxes").then((module) => ({ default: module.ProjectOverviewBoxes })));
 const ProjectPageHeader = lazy(() => import("../tomas-ui/ProjectPageHeader").then((module) => ({ default: module.ProjectPageHeader })));
 const ProjectDocumentsTab = lazy(() => import("../tomas-ui/ProjectDocumentsTab").then((module) => ({ default: module.ProjectDocumentsTab })));
 
@@ -1683,6 +1693,20 @@ export function ProjectPage({
   const actions: PortfolioAction[] = [
     ...(canWrite ? [{ key: "edit", label: "Edit project", icon: "edit" as const, guide: "project.edit", onSelect: () => setEditing(true) }] : []),
     { key: "members", label: "Portfolio.members", icon: "users", onSelect: () => setMembers(true) },
+    // Moved here from the Plan's tools (owner 2026-12-09); the Plan tab opens and checks the right to it.
+    ...(canWrite
+      ? [
+          {
+            key: "baseline",
+            label: "Create baseline",
+            icon: "gitBranch" as const,
+            onSelect: () => {
+              requestPlanBaseline(item.id);
+              onTab("plan");
+            },
+          },
+        ]
+      : []),
     ...(canWrite && canEditEndUser(item.status) ? [{ key: "end-user", label: "Portfolio.editEndUser", icon: "user" as const, onSelect: () => setEndUser(true) }] : []),
     ...(canDelete(item) ? [{ key: "delete", label: "CRM.deleteProject", icon: "trash" as const, danger: true, onSelect: () => setDeleting(true) }] : []),
   ];
@@ -1788,6 +1812,8 @@ type PageOverview = {
   team: { id: number; name: string; role: string; weekHours: number }[];
   documents: { id: number; name: string; folderCode: string; documentType: string; uploadedAt: string; uploadedBy: string; copy?: { number: number; of: number } }[];
   activity: { id: number; field: string; from?: string | null; to?: string | null; comment: string | null; at: string; actor: string; task: string | null }[];
+  /** An older API omits it. */
+  counts?: { documents: number; openIssues: number };
 };
 /** A comment the app writes, in the reader's language; anything typed by a person shows as typed. */
 const ACTIVITY_COMMENTS: Record<string, [th: string, en: string, jp: string]> = {
@@ -1851,204 +1877,125 @@ function ProjectOverviewTab({
     };
   }, [item.id, attempt]);
   const toPlan = () => onTab("plan");
-  const dates: [string, string | null][] = [
-    [copy("เริ่มโปรเจกต์", "Project start", "開始日"), item.startDate],
-    [copy("PO ลูกค้า", "Customer PO", "顧客PO"), item.purchaseOrderDate],
-    [copy("แผนเสร็จ", "Plan finish", "計画完了"), item.planFinish],
-    [copy("คาดว่าเสร็จ", "Forecast finish", "完了見込み"), item.forecastFinish],
-    ["Portfolio.colTarget", item.targetDelivery],
-  ];
+  // The plan's rows, for who does what; a reader who may not read the plan sees the headings only.
+  const [tasks, setTasks] = useState<ScheduleTask[] | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void apiRequest<ProjectSchedule>(`/api/v1/projects/${item.id}/schedule`)
+      .then((answer) => {
+        if (!cancelled) setTasks(answer.tasks);
+      })
+      .catch(() => {
+        if (!cancelled) setTasks(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [item.id, attempt]);
+  // Until the overview answers with the server's day, the day the tab opened.
+  const [openedOn] = useState(() => new Date().toISOString().slice(0, 10));
   const paid = new Set(item.paymentsReceived ?? []);
-  const milestone = item.nextMilestone ? `${item.nextMilestone.name} · ${formatDate(item.nextMilestone.date)}` : "–";
-  // While the read failed, the boxes wait quietly under the error instead of showing a skeleton.
-  const loaded = (build: (answer: PageOverview) => OverviewBody): OverviewBody => (data ? build(data) : error ? { kind: "list", empty: "–", rows: [] } : { kind: "loading" });
-  // The figures row (task doc 5.2): where the plan stands, each a way to the Plan tab.
-  const slip = formatSlip(item.status === "Closed" ? null : item.slipDays);
-  const over = Boolean(item.budgetHours && (item.actualHours ?? 0) > item.budgetHours);
+  const today = data?.today ?? openedOn;
   const actual = Math.round(Number(item.progress) || 0);
   const planned = item.plannedProgress === null || item.plannedProgress === undefined ? null : Math.round(item.plannedProgress);
-  // Slip is the forecast finish measured against the target delivery, so the cell says which way as well as how far.
-  const slipDays = item.status === "Closed" ? null : item.slipDays;
-  const slipWay = slipDays === null ? null : slipDays > 0 ? "Late" : slipDays < 0 ? "Ahead" : "OnTime";
-  const slipAway = String(Math.abs(slipDays ?? 0));
+  const behind = planned !== null && actual < planned ? planned - actual : 0;
+  const health = item.status === "Closed" ? "Completed" : (item.health ?? "No plan");
+  const healthTone = health === "Delayed" ? "red" : health === "At Risk" ? "amber" : health === "Completed" ? "green" : undefined;
   /*
    * A project with no plan, or one whose plan the server could not read, has no figure to show. A 0 there reads as
-   * "nothing to chase" and sent people looking for work that was never counted, so those cells show a dash and say why.
+   * "nothing to chase" and sent people looking for work that was never counted, so those figures show a dash and say why.
    */
   const planRead = !item.scheduleError && item.taskCount > 0;
   const noFigure = uiText(item.scheduleError ? "Portfolio.scheduleError" : "Portfolio.noPlanFigure");
-  const cells: OverviewCell[] = [
+  const over = Boolean(item.budgetHours && (item.actualHours ?? 0) > item.budgetHours);
+  const delivery = item.targetDelivery;
+  const toDelivery = delivery ? Math.round((Date.parse(`${delivery}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000) : null;
+  const progressTone = actual >= 100 ? "" : behind > 0 ? (health === "Delayed" ? " red" : " amber") : "";
+  // One line (owner 2026-12-09): where the plan stands, each figure a way to the Plan tab.
+  const status: BoardStatusItem[] = [
     {
       key: "progress",
       label: uiText("Portfolio.colProgress"),
-      value: `${actual}%`,
-      // Two bare numbers side by side ("72 / 69") said nothing; the second one is named.
-      note: item.progressSource === "manual" ? uiText("Portfolio.manual") : planned === null ? undefined : uiText("Portfolio.progressNote").replace("{n}", String(planned)),
-      hint: item.progressSource === "manual" ? uiText("Portfolio.manualHint") : uiText("Portfolio.actualVsPlanned"),
-      progress: {
-        actual,
-        planned,
-        text: planned === null ? `${actual}%` : `${actual}% · ${uiText("Portfolio.plannedToday")} ${planned}%`,
-        tone: actual >= 100 ? "green" : planned !== null && actual < planned ? "amber" : "blue",
-      },
+      value: (
+        <span className="pov-progress">
+          <span className={`pov-progress-bar${progressTone}`} aria-hidden="true">
+            <i style={{ width: `${Math.max(0, Math.min(100, actual))}%` }} />
+            {planned !== null ? <b style={{ left: `${Math.max(0, Math.min(100, planned))}%` }} /> : null}
+          </span>
+          {actual}%
+        </span>
+      ),
+      ...(item.progressSource === "manual"
+        ? { note: uiText("Portfolio.manual"), title: uiText("Portfolio.manualHint") }
+        : planned === null
+          ? {}
+          : { note: copy(`ควรถึง ${planned}% วันนี้`, `${planned}% expected today`, `本日の予定 ${planned}%`), title: uiText("Portfolio.actualVsPlanned") }),
       onSelect: toPlan,
     },
     {
-      key: "slip",
-      label: uiText("Portfolio.colSlip"),
-      value: slip === null ? "–" : uiText("Portfolio.slipDays").replace("{n}", slip),
-      ...(slipWay ? { note: uiText(`Portfolio.slip${slipWay}Short`), hint: uiText(`Portfolio.slip${slipWay}`).replace("{n}", slipAway) } : { note: noFigure }),
-      ...((item.slipDays ?? 0) > 0 && item.status !== "Closed" ? { tone: "red" as const } : {}),
+      key: "health",
+      label: uiText(`ProjectHealth.${health}`),
+      value: behind > 0 ? copy(`ช้ากว่าแผน ${behind}%`, `${behind}% behind plan`, `計画より${behind}%遅れ`) : "✓",
+      ...(healthTone ? { tone: healthTone as "red" | "amber" | "green" } : {}),
+      onSelect: toPlan,
+    },
+    {
+      key: "delivery",
+      label: copy("ส่งมอบ", "Delivery", "納期"),
+      value: delivery ? formatDate(delivery) : "–",
+      ...(toDelivery === null || item.status === "Closed"
+        ? {}
+        : toDelivery < 0
+          ? { note: copy(`เลย ${-toDelivery} วัน`, `${-toDelivery} days late`, `${-toDelivery}日超過`), tone: "red" as const }
+          : { note: copy(`อีก ${toDelivery} วัน`, `in ${toDelivery} days`, `あと${toDelivery}日`) }),
       onSelect: toPlan,
     },
     {
       key: "follow",
       label: uiText("Portfolio.colFollow"),
-      hint: planRead ? uiText("Portfolio.followRule") : noFigure,
       value: planRead ? String(item.followUps ?? 0) : "–",
-      ...(planRead ? {} : { note: noFigure }),
+      title: planRead ? uiText("Portfolio.followRule") : noFigure,
       ...(planRead && item.followUps ? { tone: "amber" as const } : {}),
       onSelect: toPlan,
     },
     {
       key: "hours",
-      label: uiText("Portfolio.colHours"),
-      value: `${Math.round(item.actualHours ?? 0)} / ${item.budgetHours ? Math.round(item.budgetHours) : "–"}`,
+      label: uiText("Man-hour"),
+      value: `${Math.round(item.actualHours ?? 0)} / ${item.budgetHours ? Math.round(item.budgetHours).toLocaleString(currentLocale()) : "–"} ${uiText("Plan.mhHours")}`,
+      title: uiText("Portfolio.colHours"),
       ...(over ? { tone: "red" as const } : {}),
       onSelect: toPlan,
     },
-    { key: "milestone", label: uiText("ProjectPage.nextMilestone"), value: milestone, onSelect: toPlan },
-    { key: "requests", label: uiText("ProjectPage.dayRequests"), value: String(item.pendingRequests), ...(item.pendingRequests ? { tone: "amber" as const } : {}), onSelect: toPlan },
-  ];
-  const toThePlan = uiText("ProjectPage.open.plan");
-  // The plan first and two columns wide: it is what the page is read for, and its names and dates were the ones cut off.
-  const boxes: OverviewBox[] = [
     {
-      key: "headings",
-      title: copy("ความคืบหน้าตามหัวข้อ", "Progress by heading", "見出し別の進捗"),
-      openLabel: toThePlan,
-      wide: true,
-      onOpen: toPlan,
-      body: loaded((answer) => ({
-        kind: "bars",
-        empty: uiText("Not planned"),
-        rows: answer.headings.map((heading) => ({
-          key: String(heading.id),
-          label: heading.name,
-          sub: heading.planStart ? `${formatDate(heading.planStart)} – ${formatDate(heading.planFinish ?? heading.planStart)}` : copy("ยังไม่แตกแผน", "Not broken down", "未展開"),
-          late: heading.late,
-          progress: heading.progress,
-          planned: heading.plannedProgress,
-          title: `${heading.progress ?? 0}% / ${uiText("Portfolio.plannedToday")} ${heading.plannedProgress ?? 0}%`,
-        })),
-      })),
-    },
-    {
-      key: "dates",
-      title: copy("วันสำคัญ", "Key dates", "主要日程"),
-      openLabel: toThePlan,
-      onOpen: null,
-      body: {
-        kind: "facts",
-        rows: [
-          ...dates.map(([label, value]) => ({ label: uiText(label), value: value ? formatDate(value) : "—" })),
-          { label: uiText("ProjectPage.nextMilestone"), value: milestone === "–" ? "—" : milestone },
-        ],
-      },
-    },
-    {
-      key: "hours",
-      title: copy("ชั่วโมงตามสาขา", "Hours by discipline", "分野別の時間"),
-      openLabel: toThePlan,
-      onOpen: null,
-      body: loaded((answer) => ({
-        kind: "table",
-        empty: copy("ยังไม่มีงบหรือชั่วโมง", "No budget or hours yet", "予算・時間はまだありません"),
-        head: ["", copy("งบ", "Budget", "予算"), copy("แผน", "Plan", "計画"), copy("จริง", "Actual", "実績")],
-        rows: answer.disciplines.map((row) => ({
-          key: row.discipline,
-          // The Plan sheet's names for the same split (one rule for both: project-cost-model.ts rowDisciplines).
-          cells: [
-            uiText(row.discipline === "Unassigned" ? "Plan.mhDiscipline.Other" : `Discipline.${row.discipline}`),
-            row.budgetHours ? String(Math.round(row.budgetHours)) : "–",
-            String(Math.round(row.planHours)),
-            String(Math.round(row.actualHours)),
-          ],
-          over: Boolean(row.budgetHours && row.actualHours > row.budgetHours),
-        })),
-      })),
-    },
-    {
-      key: "purchase",
-      title: copy("ใบขอซื้อ (PR)", "Purchase requests", "購買依頼"),
-      openLabel: uiText("ProjectPage.open.purchase"),
-      // Counts only: the amounts are read on the purchase request itself (owner 2026-12-09).
-      onOpen: null,
-      body: loaded((answer) => ({
-        kind: "counts",
-        empty: copy("ยังไม่มีใบขอซื้อ", "No purchase request yet", "購買依頼はまだありません"),
-        rows: answer.purchaseRequests.map((row) => ({ key: row.status, label: uiText(row.status), value: String(row.count) })),
-      })),
-    },
-    {
-      key: "team",
-      title: copy("ทีมและชั่วโมงสัปดาห์นี้", "Team and hours this week", "チームと今週の時間"),
-      openLabel: uiText("ProjectPage.open.team"),
-      onOpen: onMembers,
-      body: loaded((answer) => ({
-        kind: "counts",
-        empty: "–",
-        rows: answer.team.map((person) => ({
-          key: String(person.id),
-          label: person.name,
-          ...(person.role !== "Member" ? { sub: person.role } : {}),
-          value: person.weekHours ? `${person.weekHours} ${uiText("Plan.mhHours")}` : "–",
-        })),
-      })),
-    },
-    {
-      key: "documents",
-      title: copy("เอกสารล่าสุด", "Latest documents", "最新の文書"),
-      openLabel: uiText("ProjectPage.open.documents"),
-      onOpen: () => onTab("documents"),
-      body: loaded((answer) => ({
-        kind: "list",
-        empty: copy("ยังไม่มีเอกสาร", "No documents yet", "文書はまだありません"),
-        rows: answer.documents.map((document) => ({
-          key: String(document.id),
-          label: document.copy ? `${document.name} · ${copy("ฉบับที่", "copy", "版")} ${document.copy.number}/${document.copy.of}` : document.name,
-          // The time as well as the day: files saved the same day under one name are told apart (QA 2026-11-26).
-          sub: `${document.folderCode} · ${document.documentType} · ${document.uploadedBy} · ${formatDateTime(document.uploadedAt)}`,
-        })),
-      })),
-    },
-    {
-      key: "payments",
-      title: uiText("CRM.customerPayments"),
-      openLabel: uiText("ProjectPage.open.payments"),
-      onOpen: onEdit,
-      body: { kind: "counts", empty: "–", rows: PAYMENT_STEPS.map((step) => ({ key: step.code, label: uiText(step.label), value: "–", done: paid.has(step.code) })) },
-    },
-    {
-      key: "activity",
-      title: copy("ความเคลื่อนไหวล่าสุด", "Latest activity", "最近の動き"),
-      openLabel: toThePlan,
-      onOpen: null,
-      body: loaded((answer) => ({
-        kind: "list",
-        empty: copy("ยังไม่มีความเคลื่อนไหว", "Nothing yet", "まだありません"),
-        rows: answer.activity.map((entry) => ({
-          key: String(entry.id),
-          label: `${entry.actor} · ${entry.task ?? copy("ทั้งแผน", "the plan", "計画全体")}`,
-          sub: `${activityText(entry, copy, { lang, t: uiText, day: formatDay })} · ${formatDay(entry.at)}`,
-        })),
-      })),
+      key: "requests",
+      label: uiText("ProjectPage.dayRequests"),
+      value: String(item.pendingRequests),
+      ...(item.pendingRequests ? { tone: "amber" as const } : {}),
+      onSelect: toPlan,
     },
   ];
+  const purchaseCount = data ? data.purchaseRequests.reduce((total, row) => total + row.count, 0) : null;
   return (
-    <Suspense fallback={<LoadingBlock />}>
-      <ProjectOverviewBoxes cells={cells} error={error ? { message: error, retryLabel: uiText("Try again"), onRetry: () => setAttempt((value) => value + 1) } : null} boxes={boxes} />
-    </Suspense>
+    <ProjectOverviewBoard
+      today={today}
+      status={{ items: status, pm: item.managerName, lead: item.leadEngineerName ?? null }}
+      people={data?.team ?? null}
+      headings={data?.headings ?? null}
+      tasks={tasks}
+      target={item.targetDelivery}
+      payments={{ steps: PAYMENT_STEPS.map((step) => ({ key: step.code, label: uiText(step.label), done: paid.has(step.code) })), onEdit }}
+      week={data?.team ?? null}
+      activity={data ? groupActivity(data.activity, (entry) => activityText(entry, copy, { lang, t: uiText, day: formatDay }), copy("ทั้งแผน", "the plan", "計画全体")) : null}
+      counts={[
+        { key: "documents", label: copy("เอกสาร", "Documents", "文書"), value: data?.counts?.documents ?? null, onOpen: () => onTab("documents") },
+        // Purchase requests are counted, never priced, and open nothing here (the Cost tab is gone, owner 2026-12-09).
+        { key: "purchase", label: copy("ใบขอซื้อ (PR)", "Purchase requests", "購買依頼"), value: purchaseCount, onOpen: null },
+        { key: "issues", label: copy("Issue ลูกค้า", "Customer issues", "顧客課題"), value: data?.counts?.openIssues ?? null, onOpen: () => onTab("issues") },
+      ]}
+      error={error ? { message: error, retryLabel: uiText("Try again"), onRetry: () => setAttempt((value) => value + 1) } : null}
+      onPlan={toPlan}
+      onMembers={onMembers}
+    />
   );
 }
 

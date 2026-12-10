@@ -1,0 +1,336 @@
+/* A project's Overview on one screen (ProjectOverviewBoard.tsx, owner 2026-12-09). Tokens only. */
+.pov {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* One status line: each figure a way to the plan; the PM and lead at its end. */
+.pov-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.pov-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pov-stat:hover {
+  background: var(--n-50);
+}
+.pov-stat-label {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.pov-stat strong {
+  font-variant-numeric: tabular-nums;
+}
+.pov-stat small {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.pov-stat.red strong,
+.pov-stat.red small {
+  color: var(--red-text);
+}
+.pov-stat.amber strong {
+  color: var(--amber-text);
+}
+.pov-stat.green strong {
+  color: var(--green-text);
+}
+/* The progress figure carries its bar with a tick where it should be today. */
+.pov-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.pov-progress-bar {
+  position: relative;
+  display: inline-block;
+  width: 84px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--n-100);
+}
+.pov-progress-bar > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: var(--r-pill);
+  background: var(--blue);
+}
+.pov-progress-bar.amber > i {
+  background: var(--amber);
+}
+.pov-progress-bar.red > i {
+  background: var(--red);
+}
+.pov-progress-bar > b {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--ink);
+}
+.pov-people {
+  margin-left: auto;
+  padding: 0 8px;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.pov-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The plan beside a narrow column of small cards. */
+.pov-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  align-items: start;
+  gap: 12px;
+}
+.pov-card {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.pov-card > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.pov-card > header h3 {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+.pov-card > header > .muted {
+  font-size: var(--fs-xs);
+}
+.pov-card > header > .btn {
+  margin-left: auto;
+}
+.pov-empty {
+  margin: 0;
+  padding: 12px;
+  font-size: var(--fs-sm);
+}
+.pov-plan .gantt {
+  border: 0;
+  border-radius: 0 0 var(--r-md) var(--r-md);
+  max-height: none;
+}
+.pov-section {
+  color: var(--muted);
+  font-size: var(--fs-2xs);
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+.pov-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 2px;
+  vertical-align: 1px;
+}
+
+.pov-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+/* Payment stages as a stepper: a filled circle for each stage the customer has paid. */
+.pov-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 12px 8px 10px;
+  list-style: none;
+}
+.pov-steps li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--fs-2xs);
+  text-align: center;
+}
+.pov-steps li::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  left: -50%;
+  right: 50%;
+  height: 2px;
+  background: var(--line);
+}
+.pov-steps li:first-child::before {
+  content: none;
+}
+.pov-steps li.done::before {
+  background: var(--green);
+}
+.pov-steps i {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--n-300);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--surface);
+}
+.pov-steps li.done i {
+  border-color: var(--green);
+  background: var(--green);
+}
+.pov-steps li.done {
+  color: var(--ink);
+}
+.pov-steps i .icon {
+  width: 12px;
+  height: 12px;
+}
+.pov-hours {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  list-style: none;
+}
+.pov-hours li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px 52px;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-sm);
+}
+.pov-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pov-meter {
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--n-100);
+}
+.pov-meter > i {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--blue);
+}
+.pov-num {
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pov-activity ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pov-activity li {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--fs-sm);
+}
+.pov-activity li:last-child {
+  border-bottom: 0;
+}
+.pov-who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pov-activity small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pov-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.pov-tile {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pov-tile:disabled {
+  cursor: default;
+}
+.pov-tile:not(:disabled):hover {
+  border-color: var(--blue-line);
+}
+.pov-tile span {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.pov-tile strong {
+  font-size: var(--fs-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Under 1280 px the side column goes under the plan, two cards a row. */
+@media (max-width: 1280px) {
+  .pov-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pov-side {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .pov-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pov-people {
+    margin-left: 0;
+  }
+}

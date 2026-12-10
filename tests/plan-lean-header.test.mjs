@@ -20,15 +20,19 @@ test("the Plan opens on one row: a project box that searches, the plan in brief 
   assert.match(plan, /<Panel flush>\n\s*\{rows\.length \|\| sheetView \? \(?\s*<div ref=\{fullscreenRef\}/, "the panel no longer repeats the project's name");
   // Rows are added on the Sheet itself; the old Add heading button of the Team Plan Gantt is gone (2026-11-25).
   assert.doesNotMatch(plan, /data-guide="plan\.add"/);
-  // The plan's own menu is named for what it holds; two menus both called More sat on the same project page.
-  assert.match(plan, /<RowDisclosure\s+label=\{uiText\("Plan\.tools"\)\}\s+triggerClassName="btn default"\s+guide="plan\.more"/);
+  // Plan tools is gone (owner 2026-12-09): Excel and Refresh left, Create baseline went to Project actions.
+  assert.doesNotMatch(plan, /<RowDisclosure|guide="plan\.more"|moreActions/);
 });
 
-test("More holds what is used now and then: Excel, baseline and refresh; Expand sits on the line", async () => {
+test("Create baseline is in Project actions and the Plan opens its dialog; Expand sits on the line", async () => {
   const plan = await source("app/system/production/PlanningPricingScreens.tsx");
-  const more = plan.slice(plan.indexOf("const moreActions: PortfolioAction[] = ["), plan.indexOf("const summary = activeSchedule?.summary;"));
-  for (const key of [/key: "export", label: "Schedule\.exportExcel"/, /key: "baseline"/, /key: "refresh",\s*label: "Refresh"/]) assert.match(more, key);
-  assert.doesNotMatch(more, /key: "fullscreen"/, "Expand is a button on the line, not buried in Plan tools");
+  const core = await source("app/system/production/CoreScreens.tsx");
+  assert.match(core, /key: "baseline",\s*label: "Create baseline",\s*icon: "gitBranch" as const,\s*onSelect: \(\) => \{\s*requestPlanBaseline\(item\.id\);\s*onTab\("plan"\);/);
+  // Taken before the screen's permission guard returns, so the hook runs on every render.
+  assert.match(plan, /if \(!loadedPlan \|\| !takePlanBaseline\(loadedPlan\.projectId\)\) return;\s*if \(mayBaseline\) setBaselineOpen\(true\);\s*else notify/);
+  assert.ok(plan.indexOf("takePlanBaseline(loadedPlan") < plan.indexOf("  if (!allowed)\n"), "the request hook sits above the early return");
+  assert.match(plan, /const canBaseline = Boolean\(activeSchedule\?\.canBaseline && rows\.length\);/, "a baseline is offered only to those who may take one");
+  assert.match(plan, /\{canBaseline && !lockedProject && !fullscreenActive \? \(?\s*<button[^>]*data-guide="plan\.baseline"/, "the standalone Plan keeps it as a button");
   assert.match(plan, /planDrawn && !fullscreenActive \? \(?\s*<button[^>]*data-guide="plan\.expand"/);
   assert.match(plan, /onClick=\{\(\) => void toggleFullscreen\(\)\}>\s*<Icon name="maximize" \/>\s*\{uiText\("Plan\.expand"\)\}/);
   // Expanded is remembered per person: restored once the plan is drawn, saved only after that, so the first render's
@@ -39,11 +43,8 @@ test("More holds what is used now and then: Excel, baseline and refresh; Expand 
     /if \(expandRestored\.current \|\| !planDrawn\) return;\s*expandRestored\.current = true;\s*if \(readStored\(expandedKey\) === "1" && !fullscreenActive\) void toggleFullscreen\(\);/,
   );
   assert.match(plan, /if \(expandRestored\.current\) writeStored\(expandedKey, fullscreenActive \? "1" : "0"\);/);
-  assert.match(more, /activeSchedule\?\.canBaseline && rows\.length/, "a baseline is offered only to those who may take one");
-  assert.match(plan, /const exportPlan = \(\) => \{\n\s*if \(!activeSchedule\) return;/);
   // The Gantt covers the page in full screen, More included, so the way back stays on the Gantt.
   assert.match(plan, /\{fullscreenActive \? \(?\s*<button\s+type="button"\s+className="btn ghost sm"\s+title=\{uiText\("Plan\.expandExit"\)\}/);
-  const core = await source("app/system/production/CoreScreens.tsx");
   assert.match(core, /export function RowDisclosure\(/);
 });
 
@@ -66,12 +67,13 @@ test("the new words are in three languages and the guide says where things went"
   assert.match(copy, /\["Plan\.more", "More", "เพิ่มเติม", "その他"\]/);
   assert.match(copy, /\["Plan\.legendToggle", "Colour key", "คำอธิบายสี", "色の説明"\]/);
   const i18n = await source("app/system/i18n.ts");
-  assert.match(i18n, /"Plan\.tools": \{ en: "Plan tools", th: "เครื่องมือแผนงาน", jp: "計画ツール" \}/);
+  assert.match(i18n, /"Plan\.levelDays": \{ en: "Person-days", th: "ตารางคน-วัน", jp: "人日表" \}/);
   const guide = await source("app/system/production/guide-catalog.ts");
-  const step = guide.slice(guide.indexOf('target: "plan.view"'), guide.indexOf('target: "plan.view"') + 2200);
-  assert.match(step, /Export Excel, Create baseline และ Refresh อยู่ในปุ่ม 'เครื่องมือแผนงาน'/);
-  assert.match(step, /Create baseline and Refresh are under Plan tools\./);
-  assert.match(step, /「計画ツール」にあります/);
+  assert.doesNotMatch(guide, /เครื่องมือแผนงาน|Plan tools|計画ツール/, "no guide still sends people to Plan tools");
+  const step = guide.slice(guide.indexOf('target: "plan.level"'), guide.indexOf('target: "plan.level"') + 2600);
+  assert.match(step, /'สร้างแผนตั้งต้น' อยู่ในเมนู 'จัดการโครงการ'/);
+  assert.match(step, /Create baseline is in Project actions/);
+  assert.match(step, /「プロジェクト操作」にあります/);
   // Expand left Plan tools for a button of its own, and has a step of its own in three languages.
   const expand = guide.slice(guide.indexOf('target: "plan.expand"'), guide.indexOf('target: "plan.expand"') + 1400);
   assert.match(expand, /กด 'ขยาย'[\s\S]*ย่อกลับ \(Esc\)/);

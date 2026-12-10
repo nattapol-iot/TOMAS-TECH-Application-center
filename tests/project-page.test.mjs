@@ -5,36 +5,18 @@ import test from "node:test";
 const root = new URL("../", import.meta.url);
 const source = async (path) => (await readFile(new URL(path, root), "utf8")).replace(/\r\n/g, "\n");
 
-test("the project page's Overview is the @tomas-tc/ui boxes: the figures row and the eight boxes, and one way on to the plan (task doc 5.3)", async () => {
-  const [core, kit] = await Promise.all([source("app/system/production/CoreScreens.tsx"), source("app/system/tomas-ui/ProjectOverviewBoxes.tsx")]);
+test("the project page's Overview is one screen: a status line, the plan with its people, and the side column (owner 2026-12-09)", async () => {
+  const [core, board] = await Promise.all([source("app/system/production/CoreScreens.tsx"), source("app/system/production/ProjectOverviewBoard.tsx")]);
   const tab = core.slice(core.indexOf("function ProjectOverviewTab("), core.indexOf("// Deleting is offered only after the API"));
-  assert.match(core, /const ProjectOverviewBoxes = lazy\(\(\) => import\("\.\.\/tomas-ui\/ProjectOverviewBoxes"\)/);
   assert.match(tab, /apiRequest<PageOverview>\(`\/api\/v1\/projects\/\$\{item\.id\}\/page-overview`\)/);
-  for (const key of ["dates", "headings", "hours", "purchase", "team", "documents", "payments", "activity"]) assert.match(tab, new RegExp(`key: "${key}",`), key);
-  for (const key of ["progress", "slip", "follow", "hours", "milestone", "requests"]) assert.match(tab, new RegExp(`key: "${key}",`), key);
-  // Purchase requests open the Cost tab only for those who see it; payments open Edit project only for writers.
-  // Purchase requests are counted, never priced, and open nothing: the Cost tab is gone (owner 2026-12-09).
-  assert.match(tab, /key: "purchase",[\s\S]{0,300}onOpen: null,/);
-  assert.match(tab, /onOpen: onEdit,/);
-  /*
-   * Key dates, Hours by discipline and Latest activity all carried the same "View the plan" button as the plan's own
-   * box, with the Plan tab one click above them: four buttons to one place. The plan box keeps it, the other three
-   * report what the plan holds and say so (owner 2026-12-08).
-   */
-  assert.strictEqual((tab.match(/onOpen: toPlan,/g) ?? []).length, 1, "only one box opens the plan");
-  const headings = tab.slice(tab.indexOf('key: "headings",'), tab.indexOf('key: "dates",'));
-  assert.match(headings, /onOpen: toPlan,/, "and it is the box the plan's own progress is in");
-  // Money is never shown here.
+  assert.match(tab, /apiRequest<ProjectSchedule>\(`\/api\/v1\/projects\/\$\{item\.id\}\/schedule`\)/);
+  for (const key of ["progress", "health", "delivery", "follow", "hours", "requests"]) assert.match(tab, new RegExp(`key: "${key}",`), key);
+  // Purchase requests are counted, never priced, and open nothing (owner 2026-12-09).
+  assert.match(tab, /key: "purchase",[^\n]*onOpen: null \}/);
+  assert.match(tab, /onEdit \}\}/, "payments are ticked in Edit project, for writers only");
   const code = tab.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
-  assert.doesNotMatch(code, /amount|baht|THB|฿/i);
-  // A box is a kit Card keyed by data-box, never a class its own content uses (a box once became .po-dates).
-  assert.match(kit, /<Card key=\{box\.key\} className=\{`gap-3 py-4\$\{box\.wide \? " md:col-span-2" : ""\}`\} data-box=\{box\.key\}>/);
-  // Three columns at most and the plan box across two of them: five columns cut the heading names and their dates in half.
-  assert.match(kit, /className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3" data-guide="projectPage\.boxes"/);
-  // Every box's button names where it goes, and carries the box it leads from, because several lead to the plan.
-  assert.match(kit, /aria-label=\{`\$\{box\.openLabel\} · \$\{box\.title\}`\}/);
-  assert.doesNotMatch(tab, /openLabel: uiText\("ProjectPage\.open\.short"\)/);
-  for (const mark of ["projectPage.summary", "projectPage.boxes"]) assert.ok(kit.includes(`data-guide="${mark}"`), mark);
+  assert.doesNotMatch(code, /amount|baht|THB|฿/i, "money is never shown here");
+  for (const mark of ["projectPage.summary", "projectPage.boxes"]) assert.ok(board.includes(`data-guide="${mark}"`), mark);
 });
 
 test("Create project as a page: head, source choice and the right-hand column on @tomas-tc/ui (task doc 5.4)", async () => {
