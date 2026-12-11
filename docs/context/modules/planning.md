@@ -4,7 +4,7 @@
 
 แผนงาน timeline กำลังคน lifecycle งานและคำขอปรับวัน
 
-Evidence: snapshot `f419edb6`; source map, not a live availability claim. Test candidates use filename matching and are not exhaustive coverage.
+Evidence: snapshot `4b907811`; source map, not a live availability claim. Test candidates use filename matching and are not exhaustive coverage.
 
 ## Read only the operation you change
 
@@ -252,7 +252,7 @@ Shared screens contain other modules: use the symbol and line range instead of r
 | `IssueActionDialog` | [app/system/production/IssueBatchScreen.tsx](<../../../app/system/production/IssueBatchScreen.tsx>) | 1189–1282 |
 | `BatchDialog` | [app/system/production/IssueBatchScreen.tsx](<../../../app/system/production/IssueBatchScreen.tsx>) | 1288–1617 |
 | `ExportDialog` | [app/system/production/IssueBatchScreen.tsx](<../../../app/system/production/IssueBatchScreen.tsx>) | 1621–1724 |
-| `IssueBatchScreen` | [app/system/production/IssueBatchScreen.tsx](<../../../app/system/production/IssueBatchScreen.tsx>) | 1730–1936 |
+| `IssueBatchScreen` | [app/system/production/IssueBatchScreen.tsx](<../../../app/system/production/IssueBatchScreen.tsx>) | 1730–1937 |
 | `fill` | [app/system/production/MyIssues.tsx](<../../../app/system/production/MyIssues.tsx>) | 18–18 |
 | `today` | [app/system/production/MyIssues.tsx](<../../../app/system/production/MyIssues.tsx>) | 19–19 |
 | `errorText` | [app/system/production/MyIssues.tsx](<../../../app/system/production/MyIssues.tsx>) | 20–20 |
@@ -378,6 +378,7 @@ Shared screens contain other modules: use the symbol and line range instead of r
 - [tests/customer-schedule-template.test.mjs](<../../../tests/customer-schedule-template.test.mjs>)
 - [tests/customer-schedule-workbook.test.mjs](<../../../tests/customer-schedule-workbook.test.mjs>)
 - [tests/issue-batches.test.mjs](<../../../tests/issue-batches.test.mjs>)
+- [tests/issue-list-scroll.test.mjs](<../../../tests/issue-list-scroll.test.mjs>)
 - [tests/my-week.test.mjs](<../../../tests/my-week.test.mjs>)
 - [tests/resource-planning.test.mjs](<../../../tests/resource-planning.test.mjs>)
 - [tests/schedule-workbook.test.mjs](<../../../tests/schedule-workbook.test.mjs>)

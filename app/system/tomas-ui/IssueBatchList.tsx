@@ -9,6 +9,10 @@ import { Badge, Button, Checkbox, EmptyState, NamedIcon, Notice, SearchInput, Sk
 import { TONE_BADGE, type KitTone } from "./tones";
 import { TomasUi } from "./TomasUi";
 
+/** The table's own container scrolls; its header sticks to the top of it. */
+export const ISSUE_TABLE_SCROLL =
+  "[&_[data-slot=table-container]]:max-h-[max(16rem,calc(100dvh-26rem))] [&_[data-slot=table-container]]:overflow-y-auto [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:bg-card [&_thead]:shadow-[0_1px_0_var(--border)]";
+
 export type IssueSummaryCell<Key extends string> = { key: Key; label: string; sub: string; value: string; warn: boolean };
 export type IssueBatchRow = {
   id: number;
@@ -125,7 +129,9 @@ export function IssueBatchList<Key extends string>(props: IssueBatchListProps<Ke
           ) : props.empty !== null ? (
             <EmptyState className="py-10 text-center text-sm text-muted-foreground">{props.empty}</EmptyState>
           ) : (
-            <div className="grid grid-cols-[minmax(0,1fr)]">
+            // The rows scroll inside their own box under a header that stays put, so a long list never pushes the
+            // pager and the summary off the window (owner 2026-12-11). 26rem is the page above the table (about 350 px) and the pager below it.
+            <div className={`grid grid-cols-[minmax(0,1fr)] ${ISSUE_TABLE_SCROLL}`} data-scroll="issues">
               <Table>
                 <TableHeader>
                   <TableRow>

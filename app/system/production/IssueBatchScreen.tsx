@@ -81,7 +81,7 @@ type Props = {
 };
 
 const TABS: readonly IssueBatchTab[] = ["all", "open", "approval", "mine", "closed"];
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 25;
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (match, key: string) => (values[key] === undefined ? match : String(values[key])));
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 export const issueToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -1891,7 +1891,8 @@ export function IssueBatchScreen({ bootstrap, notify, openProjectSchedule, openP
         onOpen={openBatch}
         onExport={(ids) => void exportSelected(ids)}
         pager={
-          list && list.total > list.pageSize
+          // Always shown once there is a batch, so the count stays in view under the table (owner 2026-12-11).
+          list && list.total > 0
             ? {
                 text: fill(t("Issues.pageOf"), { from: (list.page - 1) * list.pageSize + 1, to: Math.min(list.page * list.pageSize, list.total), total: list.total }),
                 canPrev: page > 1,
