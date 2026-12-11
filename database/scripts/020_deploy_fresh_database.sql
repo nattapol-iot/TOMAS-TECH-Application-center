@@ -206,6 +206,7 @@ GO
 :r database/migrations/142_pr_line_erp_group.sql
 :r database/migrations/143_module_template_labor_package.sql
 :r database/migrations/144_pr_line_no_quotation.sql
+:r database/migrations/145_siam_chuyo_erp_relink.sql
 
 USE [$(DatabaseName)];
 GO
