@@ -128,6 +128,9 @@ export function EntityPicker({
     }));
   }, [options, term]);
   const selected = options.find((option) => option.value === value);
+  // A badge sits at the start of the second line, so a row keeps the kit's measured two-line height.
+  const badges = useMemo(() => new Map(options.filter((option) => option.badge).map((option) => [option.value, option.badge!])), [options]);
+  const badge = (text?: string) => (text ? <span className="border-primary/40 text-primary me-1.5 inline-block rounded border px-1 text-[10px] leading-4 font-semibold">{text}</span> : null);
   return (
     <div className={className ? `grid gap-1 ${className}` : "grid gap-1"}>
       <ComboboxControl
@@ -151,9 +154,30 @@ export function EntityPicker({
         renderSelected={() => (
           <span className="flex min-w-0 flex-1 items-baseline gap-1.5 text-start">
             <span className="truncate">{selected?.label}</span>
-            {selected?.detail ? <span className="text-muted-foreground truncate text-xs">{selected.detail}</span> : null}
+            {selected?.detail || selected?.badge ? (
+              <span className="text-muted-foreground truncate text-xs">
+                {badge(selected.badge)}
+                {selected.detail}
+              </span>
+            ) : null}
           </span>
         )}
+        renderOption={
+          badges.size
+            ? (option) =>
+                !option.description && !badges.has(option.value) ? (
+                  option.label
+                ) : (
+                  <span className="flex min-w-0 flex-col">
+                    <span>{option.label}</span>
+                    <span className="text-muted-foreground text-xs">
+                      {badge(badges.get(option.value))}
+                      {option.description}
+                    </span>
+                  </span>
+                )
+            : undefined
+        }
         onSearch={(typed) => {
           setTerm(typed);
           onSearch?.(typed);

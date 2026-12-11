@@ -94,8 +94,8 @@ export function useCrmPages(base: string | null, pages: number) {
   return { items: current?.items ?? state?.items ?? [], total: current?.total ?? state?.total ?? 0, loading: Boolean(base) && !current && !error, error, refresh };
 }
 
-/** A picker entry: the name, a second line that tells look-alikes apart, and words it is also found by. */
-export type CrmOption = { value: string; label: string; detail?: string; keywords?: string };
+import { customerOption, type CrmOption } from "./customer-option";
+export { customerOption, erpCustomersFirst, type CrmOption } from "./customer-option";
 
 /** Lower case, one space, full-width forms folded, so "ＩＳＨＩＤＡ  thai" finds "Ishida (Thailand)". */
 export const normalizeSearch = (value: string) => value.normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").trim();
@@ -107,16 +107,6 @@ export function matchesSearch(option: CrmOption, typed: string): boolean {
   return words.every((word) => haystack.includes(word));
 }
 
-/**
- * A customer is found by its Thai, English and Japanese names, its short name, its code and its ERP code (CRM-12); the
- * second line shows the code, the ERP code and the site, so two companies with one name read apart.
- */
-export const customerOption = (customer: BootstrapData["customers"][number]): CrmOption => ({
-  value: String(customer.id),
-  label: customer.name,
-  detail: [customer.code, customer.erpCode ? `ERP ${customer.erpCode}` : "", customer.site].filter(Boolean).join(" · "),
-  keywords: [customer.nameTh, customer.nameEn, customer.nameJa, customer.shortName, customer.code, customer.erpCode].filter(Boolean).join(" "),
-});
 export const customerOptions = (bootstrap: BootstrapData): CrmOption[] => bootstrap.customers.map(customerOption);
 // People as two-line entries: the name, then the department; found by nickname and email too.
 export const teamOptions = (bootstrap: BootstrapData): CrmOption[] =>

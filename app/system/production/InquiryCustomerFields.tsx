@@ -8,6 +8,7 @@ import type { BusinessCardExtraction } from "../../../lib/business-card";
 import { apiRequest, type BootstrapData } from "../api-client";
 import { Field, Icon, Modal } from "../ui";
 import { BusinessCardScanner } from "./BusinessCardScanner";
+import { customerOption, erpCustomersFirst } from "./customer-option";
 import { canonicalLocalizedName, contactNameLines, localizedNamesFromCard, type ContactTitles } from "./customer-localized-names";
 
 type Customer = BootstrapData["customers"][number];
@@ -54,10 +55,23 @@ export function InquiryCustomerFields({ customers, permissions, customerId, cont
   const [selectedKey, setSelectedKey] = useState("");
   const [modal, setModal] = useState<"customer" | "contact" | null>(null);
   const canCreate = permissions.includes("intake.write") || permissions.includes("master.write");
-  const allCustomers = useMemo(
-    () => [...customers, ...createdCustomers.filter((created) => !customers.some((item) => item.id === created.id))].sort((a, b) => a.name.localeCompare(b.name)),
-    [customers, createdCustomers],
-  );
+  const allCustomers = useMemo(() => [...customers, ...createdCustomers.filter((created) => !customers.some((item) => item.id === created.id))].sort(erpCustomersFirst), [customers, createdCustomers]);
+  // Opening the form asks the server to read the Pegasus ERP customer register, as the CRM and Master Data customer
+  // screens do; the server reads at most once per 15 minutes app-wide. New customers show up after the refresh. Quiet:
+  // a refusal or an ERP outage leaves the list as it was.
+  const refresh = useRef(refreshBootstrap);
+  useEffect(() => {
+    refresh.current = refreshBootstrap;
+  });
+  useEffect(() => {
+    let live = true;
+    void apiRequest<{ changed?: boolean }>("/api/v1/erp/master-data/customers/sync", { method: "POST", body: JSON.stringify({ force: false }) }, 180_000)
+      .then((result) => (live && result?.changed ? refresh.current() : undefined))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
   const currentCustomer = allCustomers.find((item) => item.id === customerId);
   const activeDirectory = directory?.customerId === customerId ? directory.value : null;
   const contactChoices = activeDirectory
@@ -115,12 +129,7 @@ export function InquiryCustomerFields({ customers, permissions, customerId, cont
       <Suspense fallback={<p role="status">{localizeCopy("Loading…")}</p>}>
         <InquiryCustomerControls
           customerId={customerId ? String(customerId) : ""}
-          customers={allCustomers.map((item) => ({
-            value: String(item.id),
-            label: item.name,
-            detail: item.code,
-            keywords: [item.nameTh, item.nameEn, item.nameJa, item.shortName, item.code, item.erpCode].filter(Boolean).join(" "),
-          }))}
+          customers={allCustomers.map(customerOption)}
           contact={contact}
           contactOptions={contactChoices.map((entry) => ({
             value: entry.key,

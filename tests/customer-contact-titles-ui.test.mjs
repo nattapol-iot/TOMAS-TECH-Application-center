@@ -42,6 +42,7 @@ function mountForm(file, exportName, props, initialState = []) {
     },
     "./BusinessCardScanner": { BusinessCardScanner: "scanner" },
     "./ErpMasterPanel": { ErpMasterPanel: "erp-master-panel" },
+    "./customer-option": { customerOption: (c) => ({ value: String(c.id), label: c.name, detail: c.code }), erpCustomersFirst: (a, b) => a.name.localeCompare(b.name) },
     "./PegasusScreen": { PegasusScreen: "pegasus-screen" },
     "../tmt-id.constants": { IS_TMT_ID_MODE: false },
     "./form-bubbles": { checkFields: () => true, failureDialog: async () => {} },

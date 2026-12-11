@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { CRM_COPY } from "../app/system/production/crm-copy.ts";
 import { ApiClientError } from "../app/system/api-client.ts";
-import { crmFailure, customerOption, isDirty, matchesSearch, missingFields, normalizeSearch, teamOptions } from "../app/system/production/crm-records.ts";
+import { crmFailure, customerOption, erpCustomersFirst, isDirty, matchesSearch, missingFields, normalizeSearch, teamOptions } from "../app/system/production/crm-records.ts";
 
 /*
  * The CRM forms and pickers on @tomas-tc/ui (CRM UX audit 2026-11-26). The first tests run the shared helpers; the rest
@@ -34,14 +34,38 @@ test("a customer is found by its Thai, English and Japanese names, short name, c
   const option = customerOption(ishida);
   assert.equal(option.value, "4");
   assert.equal(option.label, "Ishida (Thailand) Co.,Ltd.");
-  // The second line tells look-alikes apart: code, ERP code and site.
-  assert.equal(option.detail, "ISHIDA-THAILAND · ERP C000123 · Bangna");
+  // The second line tells look-alikes apart: an ERP customer shows its ERP code (with the ERP badge), then the site.
+  assert.equal(option.detail, "C000123 · Bangna");
+  assert.equal(option.badge, "ERP");
   for (const typed of ["ishida", "ISHIDA", "  thailand   ishida ", "อิชิดะ", "イシダ", "isd", "c000123", "ishida-thai", "ＩＳＨＩＤＡ"]) assert.ok(matchesSearch(option, typed), typed);
   for (const typed of ["toyota", "ishida toyota"]) assert.ok(!matchesSearch(option, typed), typed);
   assert.ok(matchesSearch(option, ""), "an empty search lists everything");
   assert.equal(normalizeSearch("  A　 b  "), "a b");
   // An older API build without the short name or the ERP code still makes an entry.
-  assert.equal(customerOption({ ...ishida, shortName: undefined, erpCode: null, site: "" }).detail, "ISHIDA-THAILAND");
+  // An app-only customer (or an older API build without the ERP code) shows the app code and no badge.
+  const appOnly = customerOption({ ...ishida, shortName: undefined, erpCode: null, site: "" });
+  assert.equal(appOnly.detail, "ISHIDA-THAILAND");
+  assert.equal(appOnly.badge, undefined);
+  assert.ok(matchesSearch(appOnly, "ishida-thai"));
+  assert.ok(matchesSearch(option, "ishida-thai"), "the app code still finds an ERP customer");
+});
+
+test("the Inquiry customer list puts ERP customers first, each group by name (owner 2026-12-11)", () => {
+  const rows = [
+    { id: 1, name: "Beta app", erpCode: null },
+    { id: 2, name: "Zeta ERP", erpCode: "C2" },
+    { id: 3, name: "Alpha app", erpCode: "" },
+    { id: 4, name: "Alpha ERP", erpCode: "C4" },
+  ];
+  assert.deepEqual(
+    [...rows].sort(erpCustomersFirst).map((row) => row.id),
+    [4, 2, 3, 1],
+  );
+  const fields = read("app/system/production/InquiryCustomerFields.tsx");
+  assert.match(fields, /\.sort\(erpCustomersFirst\)/);
+  assert.match(fields, /customerOption\)/);
+  // Opening the form asks the server to read the ERP customer register (at most once per 15 minutes app-wide).
+  assert.match(fields, /\/api\/v1\/erp\/master-data\/customers\/sync/);
 });
 
 test("people are found by name, department, nickname or email", () => {
