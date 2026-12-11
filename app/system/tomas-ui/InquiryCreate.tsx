@@ -78,28 +78,11 @@ export function InquiryProjectTypeModal({
   );
 }
 
-export function InquiryCreateHeader({ busy, onBack }: { busy: boolean; onBack: () => void }) {
-  const t = useT();
-  return (
-    <TomasUi>
-      <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
-        <Button variant="ghost" size="sm" type="button" className="self-start" disabled={busy} onClick={onBack}>
-          <NamedIcon name="arrow-left" /> {t("CRM.rfqTitle")}
-        </Button>
-        <div>
-          <h1 className="text-xl font-semibold text-foreground">{t("CRM.receiveRfq")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("CRM.receiveRfqHint")}</p>
-        </div>
-      </div>
-    </TomasUi>
-  );
-}
-
 export function InquiryCreateActions({ busy, canSave, error, uploadStatus, onBack }: { busy: boolean; canSave: boolean; error: string; uploadStatus: string; onBack: () => void }) {
   const t = useT();
   return (
     <TomasUi>
-      <div className="grid gap-2 rounded-md border bg-card p-3 shadow-sm">
+      <div className="grid gap-2">
         {error ? <Notice tone="error">{error}</Notice> : null}
         <div className="flex flex-wrap items-center justify-end gap-2">
           {busy ? (

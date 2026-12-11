@@ -5344,7 +5344,11 @@ export const GUIDES: readonly Guide[] = [
         action: "click",
         view: "inquiries",
         title: { th: "กด 'รับ RFQ / สร้าง Inquiry'", en: "Press Receive RFQ / create inquiry", jp: "「RFQ受付・Inquiry作成」を押す" },
-        body: { th: "ปุ่มนี้เปิดฟอร์มรับงานใหม่", en: "It opens the intake form for a new request.", jp: "新しい依頼の受付フォームが開きます。" },
+        body: {
+          th: "ปุ่มนี้เปิดหน้าต่างฟอร์มรับงานใหม่ทับรายการ Inquiry ปิดด้วย X หรือ 'ยกเลิก' แล้วจะกลับมาที่รายการเดิม ถ้ากรอกไว้แล้วระบบจะถามก่อนทิ้ง",
+          en: "It opens the intake form in a window over the inquiry list. Close it with X or Cancel to return to the list; if you typed anything, you are asked before it is thrown away.",
+          jp: "引合一覧の上に受付フォームのウィンドウが開きます。X または「キャンセル」で閉じると一覧に戻ります。入力済みの場合は破棄する前に確認されます。",
+        },
         missing: {
           th: "ถ้ายังเปิด Inquiry เรื่องอื่นอยู่ ให้กดลิงก์ย้อนกลับด้านบนเพื่อกลับไปที่รายการ ถ้าไม่มีปุ่มนี้ แปลว่าบัญชีนี้ยังไม่มีสิทธิ์สร้าง Inquiry",
           en: "If another inquiry is open, use the back link at the top to return to the list. If the button never appears, this account cannot create inquiries.",

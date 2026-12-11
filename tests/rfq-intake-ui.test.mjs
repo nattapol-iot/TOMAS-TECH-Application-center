@@ -19,6 +19,7 @@ function harness() {
     writes = [],
     opened = [];
   let cursor = 0;
+  let effects = [];
   const runtime = { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
   const globals = {
     require: () => runtime,
@@ -34,7 +35,8 @@ function harness() {
         },
       ];
     },
-    useRef: () => ({ current: null }),
+    useRef: (initial = null) => ({ current: initial }),
+    useEffect: (effect) => effects.push(effect),
     useUiText: () => (key) => key,
     // The owner list reads every held role (backend-node/src/user-roles.ts).
     ESTIMATE_OWNER_ROLES: ["Engineer"],
@@ -57,7 +59,7 @@ function harness() {
     ...Object.fromEntries(
       [
         "Suspense",
-        "InquiryCreateHeader",
+        "Icon",
         "InquiryCreateActions",
         "InquiryCreateProjectFields",
         "InquiryCreateBasics",
@@ -76,10 +78,11 @@ function harness() {
     notify: () => {},
     refreshBootstrap: async () => {},
     onCreated: (id) => opened.push(id),
-    onBack: () => {},
+    onBack: () => opened.push("closed"),
   };
   const render = () => {
     cursor = 0;
+    effects = [];
     return globals.exports.Screen(props);
   };
   const find = (type, predicate = () => true) => nodes(render()).find((node) => node.type === type && predicate(node.props));
@@ -92,7 +95,15 @@ function harness() {
     render().props.onSubmit({ preventDefault() {} });
     for (let i = 0; i < 10; i++) await Promise.resolve();
   };
-  return { render, find, fill, submit, writes, opened };
+  // Runs the latest render's effects against a stand-in document and returns its keydown listener.
+  const keydown = () => {
+    let listener = null;
+    globalThis.document = { addEventListener: (_, handler) => (listener = handler), removeEventListener() {} };
+    render();
+    for (const effect of effects) effect();
+    return listener;
+  };
+  return { render, find, fill, submit, keydown, writes, opened };
 }
 
 const opportunity = {
@@ -146,5 +157,42 @@ test("opening a matched Inquiry respects draft confirmation and creates nothing"
     assert.deepEqual(app.writes, []);
   } finally {
     globalThis.window = previous;
+  }
+});
+
+test("the intake is a dialog over the list; closing asks first once something was typed (owner 2026-12-11)", async () => {
+  const previous = globalThis.window;
+  try {
+    const app = harness();
+    const root = app.render();
+    assert.equal(root.type, "form");
+    assert.equal(root.props.role, "dialog");
+    assert.equal(root.props["aria-modal"], "true");
+    // An untouched form closes at once, without a question.
+    let asked = 0;
+    globalThis.window = { confirm: () => (asked++, false) };
+    await app.find("InquiryCreateActions").props.onBack();
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    assert.deepEqual([asked, app.opened], [0, ["closed"]]);
+    // A typed form asks; "No" keeps it open, "Yes" closes it.
+    app.opened.length = 0;
+    app.fill();
+    await app.find("InquiryCreateActions").props.onBack();
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    assert.deepEqual([asked, app.opened], [1, []]);
+    globalThis.window.confirm = () => (asked++, true);
+    // Escape inside the dialog does the same; a key from a portalled picker (outside the dialog's DOM) is left alone.
+    const press = app.keydown();
+    const key = (inDialog) => ({ key: "Escape", defaultPrevented: false, preventDefault() {}, target: { closest: () => (inDialog ? {} : null) } });
+    press(key(false));
+    press({ ...key(true), defaultPrevented: true });
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    assert.deepEqual(app.opened, []);
+    press(key(true));
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    assert.deepEqual([asked, app.opened], [2, ["closed"]]);
+  } finally {
+    globalThis.window = previous;
+    delete globalThis.document;
   }
 });
