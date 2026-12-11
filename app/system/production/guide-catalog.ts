@@ -5353,9 +5353,9 @@ export const GUIDES: readonly Guide[] = [
         view: "inquiries",
         title: { th: "เลือกลูกค้า", en: "Choose the customer", jp: "顧客を選ぶ" },
         body: {
-          th: "พิมพ์รหัสหรือชื่อบริษัทเพื่อค้นหา แล้วเลือกผู้ติดต่อ ถ้ายังไม่มีในระบบ กด 'ลูกค้าใหม่' เพื่อเพิ่ม",
-          en: "Type the company code or name to search, then pick the contact. Not listed yet? Press the new customer button.",
-          jp: "会社コードまたは名前を入力して検索し、担当者を選びます。未登録なら新規顧客ボタンで追加します。",
+          th: "พิมพ์รหัส ERP รหัส หรือชื่อบริษัทเพื่อค้นหา ลูกค้าที่มีป้าย ERP ดึงมาจาก Pegasus ERP และอยู่บนสุดของรายการ ควรเลือกรายนี้ก่อน แล้วเลือกผู้ติดต่อ ถ้ายังไม่มีในระบบ กด 'ลูกค้าใหม่' เพื่อเพิ่ม",
+          en: "Type the ERP code, code or company name to search. Customers tagged ERP come from Pegasus ERP and are listed first, so pick one of them when you can. Then pick the contact. Not listed yet? Press the new customer button.",
+          jp: "ERPコード、コードまたは会社名を入力して検索します。ERPタグ付きの顧客はPegasus ERPから取り込んだもので、一覧の先頭に表示されます。できるだけこちらを選んでください。次に担当者を選びます。未登録なら新規顧客ボタンで追加します。",
         },
       },
       {

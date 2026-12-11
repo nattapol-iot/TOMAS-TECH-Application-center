@@ -8,8 +8,11 @@ import { bodyObject, positiveLong, requiredText } from "../http.js";
 import { hasRole } from "../user-roles.js";
 import type { CurrentUserService } from "../users.js";
 
-/** Who reads a register: customers belong to CRM and Master Data, suppliers to Master Data. */
-const READERS: Readonly<Record<MasterKind, readonly string[]>> = { customers: ["crm.read", "master.read"], suppliers: ["master.read"] };
+/**
+ * Who reads a register: customers belong to CRM and Master Data, and to whoever records an inquiry (its customer picker
+ * asks for a read when it opens, owner 2026-12-11); suppliers belong to Master Data. Settling stays with an Admin.
+ */
+const READERS: Readonly<Record<MasterKind, readonly string[]>> = { customers: ["crm.read", "master.read", "inquiry.write"], suppliers: ["master.read"] };
 
 const kindOf = (request: FastifyRequest): MasterKind => {
   const kind = (request.params as { kind?: string }).kind as MasterKind;
@@ -26,8 +29,9 @@ export function registerErpMasterDataRoutes(app: FastifyInstance, database: Data
   const master = origin.sync;
   const readable = async (request: FastifyRequest) => {
     const actor = await users.required(request);
-    const held = new Set((await database.query<{ code: string }>(`SELECT code FROM dbo.user_effective_permissions WHERE user_id=@id;`,
-      (q) => q.input("id", sql.BigInt, actor.id))).recordset.map((row) => row.code));
+    const held = new Set(
+      (await database.query<{ code: string }>(`SELECT code FROM dbo.user_effective_permissions WHERE user_id=@id;`, (q) => q.input("id", sql.BigInt, actor.id))).recordset.map((row) => row.code),
+    );
     return { actor, kinds: MASTER_KINDS.filter((kind) => READERS[kind].some((code) => held.has(code))) };
   };
   const reader = async (request: FastifyRequest, kind: MasterKind) => {
@@ -48,7 +52,8 @@ export function registerErpMasterDataRoutes(app: FastifyInstance, database: Data
   });
 
   app.post("/api/v1/erp/master-data/:kind/sync", async (request) => {
-    const kind = kindOf(request), actor = await reader(request, kind);
+    const kind = kindOf(request),
+      actor = await reader(request, kind);
     const force = request.body ? bodyObject(request.body).force === true : false;
     if (force && !hasRole(actor, "Admin")) throw new ApiError(403, "admin_required", "Only an Admin reads the ERP again before 15 minutes have passed.");
     return master.sync(kind, actor, force);
@@ -61,7 +66,8 @@ export function registerErpMasterDataRoutes(app: FastifyInstance, database: Data
   });
 
   app.post("/api/v1/erp/master-data/:kind/review/:key", async (request) => {
-    const kind = kindOf(request), actor = await admin(request, kind);
+    const kind = kindOf(request),
+      actor = await admin(request, kind);
     const key = requiredText((request.params as { key?: string }).key, 50, "ERP record");
     const body = bodyObject(request.body);
     if (body.action === "create") return master.resolve(kind, key, { action: "create" }, actor);
