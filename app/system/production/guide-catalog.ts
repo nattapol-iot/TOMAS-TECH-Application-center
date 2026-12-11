@@ -1813,7 +1813,11 @@ const PUNCHLIST_CLOSE: Guide = {
       action: "click",
       view: "projects",
       title: { th: "เปิดใบแจ้ง", en: "Open a batch", jp: "票を開く" },
-      body: { th: "กดเลขใบแจ้ง (IS-…)", en: "Press the batch number (IS-…).", jp: "票番号（IS-…）を押します。" },
+      body: {
+        th: "กดเลขใบแจ้ง (IS-…) รายการเลื่อนในกรอบของตาราง หัวตารางค้างอยู่ด้านบน และด้านล่างบอกว่ากำลังดูใบไหนถึงใบไหนจากทั้งหมด หน้าละ 25 ใบ กด 'ถัดไป' เพื่อดูหน้าต่อไป",
+        en: "Press the batch number (IS-…). The rows scroll inside the table's box under a header that stays put, and the line beneath says which batches you see of how many, 25 to a page; press Next for the next page.",
+        jp: "票番号（IS-…）を押します。行は表の枠内でスクロールし、見出しは上に固定されます。下の行に全体のうち何件目を表示しているかを示し、1ページ25件です。「次へ」で次のページを表示します。",
+      },
       missing: { th: "ยังไม่มีใบในรายการนี้ ลองกด 'ทั้งหมด' หรือกด 'จบบทสอน'", en: "No batch in this list. Try All, or press Finish.", jp: "この一覧に票がありません。「すべて」を試すか「完了」を押します。" },
     },
     {
