@@ -404,6 +404,7 @@ export const CRM_COPY: Record<string, { en: string; th: string; jp: string }> = 
       "RFQをInquiryとして受け付け、技術担当を割り当ててEstimate Costで原価を作成します。顧客の判断はCRMで追跡します。",
     ],
     ["RFQ intake & estimating", "Estimating work / Inquiry", "งานประเมินราคา / Inquiry", "見積作業・Inquiry"],
+    ["CRM.closeIntake", "Close this form? What you typed has not been saved.", "ปิดฟอร์มนี้หรือไม่ ข้อมูลที่กรอกไว้ยังไม่ได้บันทึก", "このフォームを閉じますか？入力内容はまだ保存されていません。"],
     ["CRM.leaveIntake", "Open the existing inquiry and discard this unsaved intake draft?", "เปิด Inquiry เดิมและทิ้งแบบร่างรับเรื่องที่ยังไม่ได้บันทึกหรือไม่", "既存の引合を開き、未保存の受付内容を破棄しますか？"],
     [
       "CRM.matchLimit",

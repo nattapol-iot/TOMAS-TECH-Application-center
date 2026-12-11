@@ -1,3 +1,14 @@
+/* Receive RFQ / create Inquiry: a dialog over the Inquiry list (owner 2026-12-11), header, scrolling body, fixed actions. */
+.inquiry-create-modal {
+  width: min(1440px, calc(100vw - 32px));
+  max-width: none;
+  height: calc(100vh - 32px);
+  max-height: calc(100vh - 32px);
+}
+.inquiry-create-overlay {
+  padding: 16px;
+}
+
 .inquiry-create,
 .inquiry-create-column {
   display: grid;
@@ -14,13 +25,33 @@
 }
 
 .inquiry-create-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 10;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--n-25);
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+}
+
+/* The kit's pickers, menus and its own dialogs portal to the end of <body> at z-index 50; the dialog's overlay sits at
+   100. While this dialog is open the portal root is lifted above it, so a picker opened inside the form shows on top. */
+body:has(.inquiry-create-overlay) > .tui-portal {
+  position: relative;
+  z-index: 101;
 }
 
 @media (max-width: 1280px) {
   .inquiry-create-columns {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .inquiry-create-overlay {
+    padding: 0;
+  }
+  .inquiry-create-modal {
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
   }
 }

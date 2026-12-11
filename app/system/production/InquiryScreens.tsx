@@ -132,9 +132,14 @@ export function ProductionInquiries(props: Props) {
     setScreen({ name: "list" });
     props.onSelectInquiry?.(null);
   };
-  if (screen.name === "create") return <InquiryCreate {...props} onBack={back} onCreated={open} />;
   if (screen.name === "detail") return <InquiryDetailScreen {...props} id={screen.id} onBack={back} />;
-  return <InquiryList {...props} onCreate={() => setScreen({ name: "create" })} onOpen={open} />;
+  // Receiving an RFQ opens a dialog over the list (owner 2026-12-11): closing it leaves the list where it was.
+  return (
+    <>
+      <InquiryList {...props} onCreate={() => setScreen({ name: "create" })} onOpen={open} />
+      {screen.name === "create" ? <InquiryCreate {...props} onBack={back} onCreated={open} /> : null}
+    </>
+  );
 }
 
 /*
@@ -197,7 +202,6 @@ function InquiryList({ bootstrap, notify, refreshBootstrap, onCreate, onOpen, op
   );
 }
 
-const InquiryCreateHeader = lazy(() => import("../tomas-ui/InquiryCreate").then((module) => ({ default: module.InquiryCreateHeader })));
 const InquiryCreateActions = lazy(() => import("../tomas-ui/InquiryCreate").then((module) => ({ default: module.InquiryCreateActions })));
 const InquiryCreateProjectFields = lazy(() => import("../tomas-ui/InquiryCreate").then((module) => ({ default: module.InquiryCreateProjectFields })));
 const InquiryCreateSource = lazy(() => import("../tomas-ui/InquiryCreate").then((module) => ({ default: module.InquiryCreateSource })));
@@ -213,7 +217,7 @@ function InquiryCreate({ bootstrap, notify, refreshBootstrap, onBack, onCreated 
   const t = useUiText();
   const [source, setSource] = useState<CrmRecord | null>(null);
   const engineers = bootstrap.team.filter((member) => hasRole(member, ...ESTIMATE_OWNER_ROLES));
-  const [form, setForm] = useState<CreateInquiryInput>({
+  const [start] = useState<CreateInquiryInput>(() => ({
     customerId: 0,
     endUserCustomerId: null,
     contact: "",
@@ -236,7 +240,8 @@ function InquiryCreate({ bootstrap, notify, refreshBootstrap, onBack, onCreated 
     standard: "",
     special: "",
     remark: "",
-  });
+  }));
+  const [form, setForm] = useState<CreateInquiryInput>(start);
   const selectedSource = source && Number(source.customerId) === form.customerId && source.name === form.projectName ? source : null;
   const selectSource = (row: CrmRecord) => {
     setSource(row);
@@ -265,6 +270,30 @@ function InquiryCreate({ bootstrap, notify, refreshBootstrap, onBack, onCreated 
     if (skipped.length) notify(`Not added (empty or over 50 MB): ${skipped.map((file) => file.name).join(", ")}`);
     setFiles((current) => [...current, ...accepted.map((file) => ({ file, category: "Customer RFQ" }))]);
   };
+
+  // Closing asks first when something was typed or a file added; nothing is lost by a stray Escape or X.
+  const close = async () => {
+    if (busy) return;
+    const dirty = files.length > 0 || Boolean(source) || JSON.stringify(form) !== JSON.stringify(start);
+    if (dirty && !(await confirmDialog(t("CRM.closeIntake")))) return;
+    onBack();
+  };
+  // Escape in the dialog closes it too. A key pressed in an open picker or a dialog stacked on top (both portalled to the
+  // end of <body>, outside this form) is left to them.
+  const escape = useRef(close);
+  useEffect(() => {
+    escape.current = close;
+  });
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      const target = event.target as Element | null;
+      if (event.key !== "Escape" || event.defaultPrevented || !target?.closest?.(".inquiry-create-overlay")) return;
+      event.preventDefault();
+      void escape.current();
+    };
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
+  }, []);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -322,89 +351,105 @@ function InquiryCreate({ bootstrap, notify, refreshBootstrap, onBack, onCreated 
   };
 
   return (
-    <form className="inquiry-create" data-guide="inquiry.createForm" onSubmit={(event) => void submit(event)}>
-      <Suspense fallback={<p role="status">{t("Loading…")}</p>}>
-        <InquiryCreateHeader busy={busy} onBack={onBack} />
-        <div className="inquiry-create-columns">
-          <div className="inquiry-create-column">
-            <InquiryCustomerFields
-              customers={bootstrap.customers}
-              permissions={bootstrap.permissions}
-              customerId={form.customerId}
-              contact={form.contact}
-              disabled={busy || Boolean(selectedSource)}
-              onChange={(customerId, contact) => setForm((current) => ({ ...current, customerId, contact }))}
-              refreshBootstrap={refreshBootstrap}
-              notify={notify}
-            />
-            <InquiryCreateProjectFields
-              name={form.projectName}
-              projectType={form.projectType}
-              requirement={form.requirement ?? ""}
-              types={PROJECT_TYPES}
-              linked={Boolean(selectedSource)}
-              busy={busy}
-              onName={(value) => set("projectName", value)}
-              onType={(value) => set("projectType", value)}
-              onRequirement={(value) => set("requirement", value)}
-            />
-            <InquiryCreateBasics
-              form={form}
-              minDate={today()}
-              team={bootstrap.team}
-              linked={Boolean(selectedSource)}
-              busy={busy}
-              set={set}
-              endUser={
-                <EndUserCompanyField
-                  tomas
-                  bootstrap={bootstrap}
+    <form className="overlay inquiry-create-overlay" role="dialog" aria-modal="true" aria-labelledby="inquiry-create-title" data-guide="inquiry.createForm" onSubmit={(event) => void submit(event)}>
+      {/* No close on a click outside: a long intake is not thrown away by a stray click. */}
+      <div className="overlay-backdrop" aria-hidden="true" />
+      <div className="modal inquiry-create-modal">
+        <header className="overlay-head">
+          <div>
+            <h2 id="inquiry-create-title">{t("CRM.receiveRfq")}</h2>
+            <p>{t("CRM.receiveRfqHint")}</p>
+          </div>
+          <button type="button" className="icon-btn" disabled={busy} onClick={() => void close()} aria-label={t("Close")}>
+            <Icon name="x" />
+          </button>
+        </header>
+        <div className="overlay-body inquiry-create">
+          <Suspense fallback={<p role="status">{t("Loading…")}</p>}>
+            <div className="inquiry-create-columns">
+              <div className="inquiry-create-column">
+                <InquiryCustomerFields
+                  customers={bootstrap.customers}
+                  permissions={bootstrap.permissions}
                   customerId={form.customerId}
-                  value={form.endUserCustomerId ?? null}
+                  contact={form.contact}
                   disabled={busy || Boolean(selectedSource)}
-                  onChange={(endUserCustomerId) => setForm((current) => ({ ...current, endUserCustomerId }))}
+                  onChange={(customerId, contact) => setForm((current) => ({ ...current, customerId, contact }))}
                   refreshBootstrap={refreshBootstrap}
                   notify={notify}
                 />
-              }
-            />
-            <InquiryCreateDetails form={form} minDate={today()} engineers={engineers} grades={INTEREST_GRADES} linked={Boolean(selectedSource)} busy={busy} set={set} />
-          </div>
-          <div className="inquiry-create-column">
-            <InquiryCreateSource source={selectedSource ? `${String(selectedSource.opportunityNo)} · ${String(selectedSource.name)}` : null} busy={busy} unlink={() => setSource(null)} />
-            {!selectedSource ? (
-              <ExistingRfqWork
-                bootstrap={bootstrap}
-                customerId={form.customerId}
-                name={form.projectName}
-                onSelect={selectSource}
-                onOpen={async (id) => {
-                  if (await confirmDialog(t("CRM.leaveIntake"))) onCreated(id);
-                }}
-                disabled={busy}
-              />
-            ) : null}
-            <InquiryCreateAttachments
-              fileRef={fileRef}
-              files={files}
-              categories={FILE_CATEGORIES}
-              busy={busy}
-              addFiles={addFiles}
-              changeCategory={(index, category) => setFiles((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, category } : item)))}
-              remove={(index) => setFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))}
-            />
-          </div>
+                <InquiryCreateProjectFields
+                  name={form.projectName}
+                  projectType={form.projectType}
+                  requirement={form.requirement ?? ""}
+                  types={PROJECT_TYPES}
+                  linked={Boolean(selectedSource)}
+                  busy={busy}
+                  onName={(value) => set("projectName", value)}
+                  onType={(value) => set("projectType", value)}
+                  onRequirement={(value) => set("requirement", value)}
+                />
+                <InquiryCreateBasics
+                  form={form}
+                  minDate={today()}
+                  team={bootstrap.team}
+                  linked={Boolean(selectedSource)}
+                  busy={busy}
+                  set={set}
+                  endUser={
+                    <EndUserCompanyField
+                      tomas
+                      bootstrap={bootstrap}
+                      customerId={form.customerId}
+                      value={form.endUserCustomerId ?? null}
+                      disabled={busy || Boolean(selectedSource)}
+                      onChange={(endUserCustomerId) => setForm((current) => ({ ...current, endUserCustomerId }))}
+                      refreshBootstrap={refreshBootstrap}
+                      notify={notify}
+                    />
+                  }
+                />
+                <InquiryCreateDetails form={form} minDate={today()} engineers={engineers} grades={INTEREST_GRADES} linked={Boolean(selectedSource)} busy={busy} set={set} />
+              </div>
+              <div className="inquiry-create-column">
+                <InquiryCreateSource source={selectedSource ? `${String(selectedSource.opportunityNo)} · ${String(selectedSource.name)}` : null} busy={busy} unlink={() => setSource(null)} />
+                {!selectedSource ? (
+                  <ExistingRfqWork
+                    bootstrap={bootstrap}
+                    customerId={form.customerId}
+                    name={form.projectName}
+                    onSelect={selectSource}
+                    onOpen={async (id) => {
+                      if (await confirmDialog(t("CRM.leaveIntake"))) onCreated(id);
+                    }}
+                    disabled={busy}
+                  />
+                ) : null}
+                <InquiryCreateAttachments
+                  fileRef={fileRef}
+                  files={files}
+                  categories={FILE_CATEGORIES}
+                  busy={busy}
+                  addFiles={addFiles}
+                  changeCategory={(index, category) => setFiles((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, category } : item)))}
+                  remove={(index) => setFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                />
+              </div>
+            </div>
+          </Suspense>
         </div>
         <div className="inquiry-create-actions">
-          <InquiryCreateActions
-            busy={busy}
-            canSave={canSave}
-            error={error}
-            uploadStatus={uploadNumber ? t("Inquiry.uploadProgress").replace("{current}", String(uploadNumber)).replace("{total}", String(files.length)) : ""}
-            onBack={onBack}
-          />
+          <Suspense fallback={null}>
+            <InquiryCreateActions
+              busy={busy}
+              canSave={canSave}
+              error={error}
+              uploadStatus={uploadNumber ? t("Inquiry.uploadProgress").replace("{current}", String(uploadNumber)).replace("{total}", String(files.length)) : ""}
+              onBack={() => void close()}
+            />
+          </Suspense>
         </div>
-      </Suspense>
+      </div>
     </form>
   );
 }
